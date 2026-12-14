@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lamba
+          POSTGRES_PASSWORD: lamba
+          POSTGRES_DB: lamba_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lamba -d lamba_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    # The e2e setup (test/setup) keeps a database already ending in _test,
+    # uses Redis db 15, and runs `prisma migrate deploy` itself.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://lamba:lamba@localhost:5432/lamba_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      # Fake values for CI only (never used anywhere real).
+      JWT_SECRET: ci-only-fake-jwt-secret-not-a-real-secret-0000
+      ENCRYPTION_MASTER_KEY: Y2ktb25seS1mYWtlLW1hc3Rlci1rZXktMzJieXRlcyE= # "ci-only-fake-master-key-32bytes!"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:e2e

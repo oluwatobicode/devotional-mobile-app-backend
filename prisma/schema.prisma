@@ -1,0 +1,1026 @@
+// Lamba API — Prisma schema (PostgreSQL, Prisma 7)
+// See docs/backend.md for the reasoning behind this design.
+//
+// Rules used everywhere:
+// - Days the user "lives in" are DATE columns holding the user's LOCAL calendar day.
+// - Timestamps are UTC.
+// - Books are USFM codes ("GEN", "JHN", "1CO").
+// - Rows the phone creates use an id generated on the phone (UUID), so re-sending is harmless.
+// - Synced rows are never hard-deleted by sync: they get deletedAt (a tombstone) and the server's
+//   tombstonedAt; the cleanup job purges tombstones 90 days after tombstonedAt (see SyncPurge).
+// - Synced rows carry `rev`, a number from one shared Postgres sequence, set by a trigger
+//   on every insert and update (see the sync_rev migration). GET /sync/pull?since=<rev>.
+//   Writers take a per-user advisory lock first (withUserSyncLock), so one user's revs commit in order.
+// - Everything a user writes (prayer points, notes, testimonies, circle requests) is encrypted (Bytes, *Enc).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+//  Enums 
+
+enum Track {
+  BIBLE
+  PRAYER
+  SERMONS
+}
+
+enum QuietTime {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum AuthProvider {
+  GOOGLE
+  APPLE
+}
+
+enum EmailTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum Platform {
+  IOS
+  ANDROID
+}
+
+enum HighlightColor {
+  TINT_PRAYER
+  TINT_GREEN
+  TINT_BIBLE
+  TINT_SERMON
+}
+
+enum SermonTopic {
+  FAITH
+  PRAYER
+  PURPOSE
+  FAMILY
+  FINANCE
+  PURITY
+}
+
+enum TopicSource {
+  AUTO
+  ADMIN
+}
+
+enum CircleType {
+  FAMILY
+  GROUP
+  PARTNER
+}
+
+enum CircleRole {
+  DOER
+  SUPPORTER
+}
+
+enum CircleBadge {
+  OWNER
+  ADMIN
+}
+
+enum ChallengeKind {
+  PRAYER
+  READING
+}
+
+enum OutboxStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum VerseFeedbackKind {
+  SPOKE_TO_ME
+  SAVED
+  SHARED
+  SKIPPED
+}
+
+enum WordSource {
+  PERSONAL
+  SHARED_LIST
+}
+
+enum VerseStatus {
+  DRAFT
+  APPROVED
+  RETIRED
+}
+
+// Admin and churches
+enum StaffRole {
+  SUPER_ADMIN
+  MODERATOR
+  CONTENT_EDITOR
+  SUPPORT
+}
+
+enum EngagementSegment {
+  NEW
+  ACTIVE
+  SLIPPING
+  INACTIVE
+  LAPSED
+}
+
+enum OrgStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum OrgAdminRole {
+  OWNER
+  PASTOR
+  FOLLOW_UP
+}
+
+enum MessageChannel {
+  EMAIL
+  PUSH
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+}
+
+enum RecipientStatus {
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+enum ReportTarget {
+  TESTIMONY
+  CIRCLE_REQUEST
+  CIRCLE
+  USER
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+enum ActorType {
+  STAFF
+  ORG_ADMIN
+  SYSTEM
+}
+
+//  Users and auth 
+
+model User {
+  id              String     @id @default(uuid())
+  email           String     @unique
+  emailVerifiedAt DateTime?
+  passwordHash    String?
+  name            String
+  campus          String?
+  timezone        String     @default("Africa/Lagos")
+  dekWrapped      Bytes // this user's data key, encrypted with the master key
+  staffRole       StaffRole? // set only for Lamba staff (admin panel)
+  localImportAt   DateTime? // first sign-in upload of the phone's history (block 3.5): set by the first import push
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  identities     AuthIdentity[]
+  emailTokens    EmailToken[]
+  pushTokens     PushToken[]
+  preferences    Preferences?
+  dayTracks      DayTrack[]
+  graceDays      GraceDay[]
+  chapterReads   ChapterRead[]
+  biblePosition  BiblePosition?
+  highlights     Highlight[]
+  bookmarks      Bookmark[]
+  prayerPoints   PrayerPoint[]
+  prayerSessions PrayerSession[]
+  sermonProgress SermonProgress[]
+  sermonNotes    SermonNote[]
+  planProgress   PlanProgress[]
+  milestones     MilestoneSeen[]
+  inboxItems     InboxItem[]
+  memberships    CircleMember[]
+  themeScores    UserThemeScore[]
+  wordsOfTheDay  WordOfTheDay[]
+  verseFeedback  VerseFeedback[]
+  engagement     UserEngagement?
+  orgMemberships OrgMember[]
+  orgAdminRoles  OrgAdmin[]
+  orgChallenges  OrgChallengeMember[]
+  reportsMade    Report[]             @relation("ReportReporter")
+  campaignsSent  CampaignRecipient[]
+  testimonies    Testimony[]
+  amens          TestimonyAmen[]
+  circleRequests CircleRequest[]
+  requestPrayers RequestPrayer[]
+  nudgesSent     Nudge[]              @relation("NudgeFrom")
+  nudgesReceived Nudge[]              @relation("NudgeTo")
+  gapCoversGiven GapCover[]           @relation("GapCoverBy")
+  gapCoversGot   GapCover[]           @relation("GapCoverFor")
+  pushOutbox     PushOutbox[]
+  syncPurge      SyncPurge?
+}
+
+model AuthIdentity {
+  id                   String       @id @default(uuid())
+  userId               String
+  provider             AuthProvider
+  providerUserId       String // Google "sub" / Apple "sub"
+  email                String? // may be an Apple private relay address
+  appleRefreshTokenEnc Bytes? // needed to revoke Sign in with Apple on account deletion
+  createdAt            DateTime     @default(now())
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model EmailToken {
+  id        String         @id @default(uuid())
+  userId    String
+  type      EmailTokenType
+  tokenHash String         @unique // SHA-256 of the token in the link
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}
+
+model PushToken {
+  id         String   @id @default(uuid())
+  userId     String
+  token      String   @unique // ExponentPushToken[...]
+  platform   Platform
+  lastSeenAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ─── Preferences and settings (one row per user, latest edit wins) ──
+
+model Preferences {
+  userId              String    @id
+  tracks              Track[]
+  quietTime           QuietTime @default(MORNING)
+  theme               String    @default("system") // system | light | dark
+  avatar              String?
+  wardrobe            String[] // at most one item each for head, face, neck
+  prayerSettings      Json // { minutes, splitRounds, gentleBell, keepScreenOn }
+  notifyDailyReminder Boolean   @default(true)
+  notifyStreakAlerts  Boolean   @default(true)
+  notifyCircles       Boolean   @default(true)
+  notifyChurch        Boolean   @default(true) // messages from churches the user joined
+  askedNotifications  Boolean   @default(false)
+  offeredWidget       Boolean   @default(false)
+  personalWordOptIn   Boolean   @default(true)
+  updatedAt           DateTime // from the phone; latest edit wins
+  rev                 BigInt    @default(0)
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Daily progress (append-only, merges without conflicts) ──
+
+// One row per user per local day per track. This is what streaks and circle boards read.
+model DayTrack {
+  id        String   @id // client-generated
+  userId    String
+  localDate DateTime @db.Date
+  track     Track
+  doneAt    DateTime // when it was done (UTC)
+  createdAt DateTime @default(now())
+  rev       BigInt   @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, localDate, track])
+  @@index([localDate, track])
+  @@index([userId, rev])
+}
+
+model GraceDay {
+  id        String   @id // client-generated
+  userId    String
+  localDate DateTime @db.Date
+  createdAt DateTime @default(now())
+  rev       BigInt   @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, localDate])
+  @@index([userId, rev])
+}
+
+model MilestoneSeen {
+  userId String
+  days   Int // 7, 30, 100
+  seenAt DateTime @default(now())
+  rev    BigInt   @default(0)
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, days])
+  @@index([userId, rev])
+}
+
+// ─── Bible ──────────────────────────────────────────────
+
+model ChapterRead {
+  userId      String
+  book        String // USFM
+  chapter     Int
+  firstReadAt DateTime
+  lastReadAt  DateTime
+  rev         BigInt   @default(0)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, book, chapter])
+  @@index([userId, rev])
+}
+
+model BiblePosition {
+  userId    String   @id
+  book      String
+  chapter   Int
+  updatedAt DateTime // from the phone; latest edit wins
+  rev       BigInt   @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Highlight {
+  id           String         @id // client-generated
+  userId       String
+  book         String
+  chapter      Int
+  verse        Int
+  color        HighlightColor
+  createdAt    DateTime
+  updatedAt    DateTime
+  deletedAt    DateTime?
+  tombstonedAt DateTime? // server time the delete was stored; cleanup purges by this
+  rev          BigInt         @default(0)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, book, chapter, verse])
+  @@index([userId, rev])
+}
+
+model Bookmark {
+  id           String    @id // client-generated
+  userId       String
+  book         String
+  chapter      Int
+  verse        Int
+  createdAt    DateTime
+  deletedAt    DateTime?
+  tombstonedAt DateTime? // server time the delete was stored; cleanup purges by this
+  rev          BigInt    @default(0)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, book, chapter, verse])
+  @@index([userId, rev])
+}
+
+// ─── Prayer (private, encrypted) ────────────────────────
+
+model PrayerPoint {
+  id           String // client-generated; unique per user (primary key is userId + id)
+  userId       String
+  textEnc      Bytes
+  themes       String[] // e.g. ["provision","work"], worked out when saved; used by word of the day
+  testimonyEnc Bytes?
+  createdAt    DateTime
+  answeredAt   DateTime?
+  updatedAt    DateTime
+  deletedAt    DateTime?
+  tombstonedAt DateTime? // server time the delete was stored; cleanup purges by this
+  rev          BigInt               @default(0)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verses       PrayerPointVerse[]
+  sessions     PrayerSessionPoint[]
+
+  @@id([userId, id])
+  @@index([userId, rev])
+}
+
+model PrayerPointVerse {
+  id        String      @id @default(uuid())
+  userId    String // the point's owner (part of the point's key)
+  pointId   String
+  book      String
+  chapter   Int
+  verse     Int
+  verseEnd  Int?
+  suggested Boolean // true = suggested by the app, false = added by the user
+  position  Int         @default(0) // order in the point's list (the app shows them in order)
+  point     PrayerPoint @relation(fields: [userId, pointId], references: [userId, id], onDelete: Cascade)
+
+  @@index([userId, pointId])
+}
+
+model PrayerSession {
+  id         String // client-generated; unique per user (primary key is userId + id)
+  userId     String
+  localDate  DateTime             @db.Date
+  minutes    Int
+  pointCount Int
+  noteEnc    Bytes? // "What God said"
+  startedAt  DateTime
+  finishedAt DateTime? // only finished sessions tick Prayer and can cover a gap
+  rev        BigInt               @default(0)
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points     PrayerSessionPoint[]
+  gapCover   GapCover?
+
+  @@id([userId, id])
+  @@index([userId, localDate])
+  @@index([userId, rev])
+}
+
+model PrayerSessionPoint {
+  userId    String // the owner of both the session and the point
+  sessionId String
+  pointId   String
+  session   PrayerSession @relation(fields: [userId, sessionId], references: [userId, id], onDelete: Cascade)
+  point     PrayerPoint   @relation(fields: [userId, pointId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, sessionId, pointId])
+  @@index([userId, pointId])
+}
+
+// ─── Sermons ────────────────────────────────────────────
+
+model Sermon {
+  id          String           @id // YouTube video id; never changes
+  orgId       String? // the church whose playlist it came from
+  hidden      Boolean          @default(false) // hidden by an admin
+  rawTitle    String
+  title       String
+  preacher    String?
+  series      String?
+  part        Int?
+  topic       SermonTopic?
+  topicSource TopicSource      @default(AUTO)
+  durationSec Int
+  publishedAt DateTime
+  embeddable  Boolean          @default(true)
+  removedAt   DateTime? // left the playlist; kept so old notes still have a title
+  updatedAt   DateTime         @updatedAt
+  org         Organization?    @relation(fields: [orgId], references: [id])
+  progress    SermonProgress[]
+  notes       SermonNote[]
+
+  @@index([orgId, publishedAt])
+}
+
+model SermonSyncRun {
+  id         String    @id @default(uuid())
+  orgId      String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  added      Int       @default(0)
+  updated    Int       @default(0)
+  removed    Int       @default(0)
+  error      String?
+}
+
+model SermonProgress {
+  userId      String
+  sermonId    String
+  watchedAt   DateTime?
+  positionSec Int       @default(0)
+  updatedAt   DateTime
+  rev         BigInt    @default(0)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sermon      Sermon    @relation(fields: [sermonId], references: [id])
+
+  @@id([userId, sermonId])
+  @@index([userId, rev])
+}
+
+// The highest rev of this user's tombstones the cleanup job has hard-deleted. A pull whose
+// `since` is below it (and above 0) may have missed a delete: it answers `resync: true`.
+model SyncPurge {
+  userId    String   @id
+  purgedRev BigInt // not `rev`: this table isn't synced
+  purgedAt  DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SermonNote {
+  userId       String
+  sermonId     String
+  stoodOutEnc  Bytes? // encrypted
+  versesEnc    Bytes? // encrypted JSON list of the references the user typed ("Hebrews 11:1"): free text
+  actionEnc    Bytes? // encrypted
+  updatedAt    DateTime
+  deletedAt    DateTime?
+  tombstonedAt DateTime? // server time the delete was stored; cleanup purges by this
+  rev          BigInt    @default(0)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sermon       Sermon    @relation(fields: [sermonId], references: [id])
+
+  @@id([userId, sermonId])
+  @@index([userId, rev])
+}
+
+// ─── Reading plans ──────────────────────────────────────
+
+model ReadingPlan {
+  id       String         @id // "gospels-30"
+  title    String
+  days     Json // the app's plan days: [{ book, from, to, title }] (prisma/data/reading-plans.json)
+  progress PlanProgress[]
+}
+
+model PlanProgress {
+  userId    String
+  planId    String
+  startedAt DateTime
+  daysDone  Int[]
+  active    Boolean     @default(false)
+  updatedAt DateTime
+  rev       BigInt      @default(0)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      ReadingPlan @relation(fields: [planId], references: [id])
+
+  @@id([userId, planId])
+  @@index([userId, rev])
+}
+
+// ─── Inbox and push ─────────────────────────────────────
+
+model InboxItem {
+  id          String       @id // "srv-..." for server items, client id for local ones
+  userId      String
+  title       String
+  body        String
+  href        String
+  icon        String?
+  avatar      Json? // { letter, color }
+  kind        String? // "invite"
+  createdAt   DateTime     @default(now())
+  readAt      DateTime?
+  dismissedAt DateTime?
+  rev         BigInt       @default(0)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outbox      PushOutbox[]
+
+  @@index([userId, createdAt])
+  @@index([userId, rev])
+}
+
+// Written in the same transaction as the thing that caused it; a worker sends it.
+model PushOutbox {
+  id          String       @id @default(uuid())
+  userId      String
+  inboxItemId String?
+  channelId   String // "circles" | "reminders"
+  payload     Json
+  batchKey    String? // e.g. "prayed:<requestId>"; first one waits 15 min so later ones merge into it
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  sendAfter   DateTime     @default(now())
+  sentAt      DateTime?
+  error       String?
+  inboxItem   InboxItem?   @relation(fields: [inboxItemId], references: [id], onDelete: SetNull)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, sendAfter])
+}
+
+// ─── Circles ────────────────────────────────────────────
+
+model Challenge {
+  id            String         @id // "prayer-21"
+  title         String
+  kind          ChallengeKind
+  days          Int
+  rule          String
+  minutes       Int?
+  featuredFrom  DateTime?      @db.Date // shown as "This week" in the app
+  featuredTo    DateTime?      @db.Date
+  circles       Circle[]
+  orgChallenges OrgChallenge[]
+}
+
+model Circle {
+  id                String          @id @default(uuid())
+  name              String
+  type              CircleType
+  maxMembers        Int // 12, or 2 for partner circles
+  standInGapPerWeek Int             @default(1)
+  challengeId       String?
+  challengeStartOn  DateTime?       @db.Date
+  createdAt         DateTime        @default(now())
+  deletedAt         DateTime?
+  closedByStaffId   String? // closed by moderation
+  closedReason      String?
+  challenge         Challenge?      @relation(fields: [challengeId], references: [id])
+  members           CircleMember[]
+  invites           CircleInvite[]
+  nudges            Nudge[]
+  gapCovers         GapCover[]
+  testimonies       Testimony[]
+  requests          CircleRequest[]
+}
+
+model CircleInvite {
+  code      String    @id // "LAMBA-7Q2K"
+  circleId  String
+  expiresOn DateTime  @db.Date // 7 days
+  revokedAt DateTime? // set when an owner asks for a new code
+  createdAt DateTime  @default(now())
+  circle    Circle    @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@index([circleId])
+}
+
+model CircleMember {
+  id             String       @id @default(uuid())
+  circleId       String
+  userId         String
+  role           CircleRole
+  badge          CircleBadge?
+  joinedAt       DateTime     @default(now())
+  leftAt         DateTime?
+  notifyFinishes Boolean      @default(true)
+  notifyNudges   Boolean      @default(true)
+  notifyEvening  Boolean      @default(true)
+  circle         Circle       @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([circleId, userId])
+  @@index([userId])
+}
+
+model Nudge {
+  id         String   @id @default(uuid())
+  circleId   String
+  fromUserId String
+  toUserId   String
+  localDate  DateTime @db.Date // sender's local day
+  createdAt  DateTime @default(now())
+  circle     Circle   @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  fromUser   User     @relation("NudgeFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User     @relation("NudgeTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([circleId, fromUserId, toUserId, localDate]) // 1 a day per person
+}
+
+model GapCover {
+  id           String        @id @default(uuid())
+  circleId     String
+  byUserId     String
+  forUserId    String
+  forLocalDate DateTime      @db.Date
+  weekStart    DateTime      @db.Date // Monday of the week, for the weekly limit
+  sessionId    String // must be a FINISHED prayer session by byUserId (one cover per session)
+  createdAt    DateTime      @default(now())
+  circle       Circle        @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  session      PrayerSession @relation(fields: [byUserId, sessionId], references: [userId, id], onDelete: Cascade)
+  byUser       User          @relation("GapCoverBy", fields: [byUserId], references: [id], onDelete: Cascade)
+  forUser      User          @relation("GapCoverFor", fields: [forUserId], references: [id], onDelete: Cascade)
+
+  @@unique([byUserId, sessionId]) // one session covers one person once
+  @@unique([circleId, forUserId, forLocalDate]) // a member is covered once a day
+  @@index([circleId, byUserId, weekStart]) // weekly limit checked in the same transaction
+}
+
+model Testimony {
+  id        String          @id @default(uuid())
+  circleId  String
+  userId    String
+  pointId   String? // same pointId again updates this testimony
+  answered  Boolean         @default(true)
+  textEnc   Bytes
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  deletedAt DateTime?
+  circle    Circle          @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amens     TestimonyAmen[]
+
+  @@unique([circleId, pointId])
+}
+
+model TestimonyAmen {
+  testimonyId String
+  userId      String
+  createdAt   DateTime  @default(now())
+  testimony   Testimony @relation(fields: [testimonyId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([testimonyId, userId])
+}
+
+model CircleRequest {
+  id         String          @id @default(uuid())
+  circleId   String
+  userId     String
+  pointId    String? // the asker's own prayer point it came from
+  textEnc    Bytes // max 200 chars before encryption; a shared copy, separate from the private point
+  createdAt  DateTime        @default(now())
+  answeredAt DateTime?
+  deletedAt  DateTime?
+  circle     Circle          @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  prayers    RequestPrayer[]
+
+  @@index([circleId, createdAt])
+  @@index([pointId])
+}
+
+model RequestPrayer {
+  requestId String
+  userId    String
+  localDate DateTime      @db.Date
+  createdAt DateTime      @default(now())
+  request   CircleRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, userId, localDate]) // once a day per member per request
+}
+
+// ─── Personal word of the day ───────────────────────────
+
+// Curated verse library. The algorithm only ever picks from here.
+model Verse {
+  id         String          @id // "PHP.4.13" or "LAM.3.22-23"
+  book       String
+  chapter    Int
+  verse      Int
+  verseEnd   Int?
+  text       String // KJV
+  thought    String // short reflection, written and reviewed by people
+  themes     String[] // from the fixed theme list in docs/backend.md
+  seasons    String[] // "advent", "easter", "new-year"
+  status     VerseStatus     @default(DRAFT)
+  reviewedBy String? // pastor or editor who approved it
+  reviewedAt DateTime?
+  updatedAt  DateTime        @updatedAt
+  // Phase 2 of the algorithm: embedding Unsupported("vector(1536)")?
+  words      WordOfTheDay[]
+  feedback   VerseFeedback[]
+
+  @@index([book, chapter])
+}
+
+model UserThemeScore {
+  userId    String
+  theme     String
+  score     Float
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, theme])
+}
+
+model WordOfTheDay {
+  userId    String
+  localDate DateTime   @db.Date
+  verseId   String
+  reason    String? // null for the shared list
+  source    WordSource
+  signals   Json // what made it win, for debugging and tuning
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verse     Verse      @relation(fields: [verseId], references: [id])
+
+  @@id([userId, localDate])
+  @@index([userId, verseId])
+}
+
+model VerseFeedback {
+  id        String            @id @default(uuid())
+  userId    String
+  verseId   String
+  kind      VerseFeedbackKind
+  createdAt DateTime          @default(now())
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verse     Verse             @relation(fields: [verseId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+// ─── Engagement (computed daily; feeds admin and church lists) ──
+
+model UserEngagement {
+  userId       String            @id
+  lastActiveOn DateTime?         @db.Date // last local day with any DayTrack
+  segment      EngagementSegment
+  streak       Int               @default(0)
+  activeDays30 Int               @default(0) // days active in the last 30
+  tracksUsed   Track[]
+  updatedAt    DateTime          @updatedAt
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([segment])
+  @@index([lastActiveOn])
+}
+
+// ─── Churches (stage 2: church portal) ──────────────────
+
+model Organization {
+  id                String         @id @default(uuid())
+  name              String // "Celebration Church International"
+  slug              String         @unique // "cci"
+  joinCode          String         @unique // "CCI-LEKKI"-style code members type in the app
+  status            OrgStatus      @default(PENDING)
+  country           String         @default("NG")
+  city              String?
+  website           String?
+  contactEmail      String
+  youtubePlaylistId String?
+  logoUrl           String?
+  reviewedAt        DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  campuses          OrgCampus[]
+  admins            OrgAdmin[]
+  members           OrgMember[]
+  invites           OrgInvite[]
+  challenges        OrgChallenge[]
+  campaigns         Campaign[]
+  sermons           Sermon[]
+}
+
+model OrgCampus {
+  id      String       @id @default(uuid())
+  orgId   String
+  name    String // "CCI Lekki"
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  members OrgMember[]
+
+  @@unique([orgId, name])
+}
+
+model OrgAdmin {
+  id        String       @id @default(uuid())
+  orgId     String
+  userId    String
+  role      OrgAdminRole
+  createdAt DateTime     @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+}
+
+// A member only exists after they agree. consentVersion records exactly what they were shown.
+model OrgMember {
+  id             String       @id @default(uuid())
+  orgId          String
+  userId         String
+  campusId       String?
+  consentedAt    DateTime
+  consentVersion String // e.g. "2027-01": name, email, campus, active / last active, streak, tracks
+  messagesOptIn  Boolean      @default(true)
+  joinedVia      String // "code" | "invite"
+  leftAt         DateTime?
+  createdAt      DateTime     @default(now())
+  org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campus         OrgCampus?   @relation(fields: [campusId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, userId])
+  @@index([orgId, leftAt])
+}
+
+model OrgInvite {
+  id         String       @id @default(uuid())
+  orgId      String
+  email      String?
+  phone      String?
+  tokenHash  String       @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime     @default(now())
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+}
+
+// Church-run challenge, e.g. "21 Days of Prayer" for the whole church. Members see totals, not each other.
+model OrgChallenge {
+  id          String               @id @default(uuid())
+  orgId       String
+  challengeId String
+  title       String
+  startsOn    DateTime             @db.Date
+  endsOn      DateTime             @db.Date
+  createdBy   String
+  createdAt   DateTime             @default(now())
+  org         Organization         @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  challenge   Challenge            @relation(fields: [challengeId], references: [id])
+  members     OrgChallengeMember[]
+
+  @@index([orgId, startsOn])
+}
+
+model OrgChallengeMember {
+  orgChallengeId String
+  userId         String
+  joinedAt       DateTime     @default(now())
+  orgChallenge   OrgChallenge @relation(fields: [orgChallengeId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgChallengeId, userId])
+}
+
+// ─── Messages (staff broadcasts and church campaigns) ───
+
+model Campaign {
+  id          String              @id @default(uuid())
+  orgId       String? // null = sent by Lamba staff
+  createdById String
+  channel     MessageChannel
+  subject     String?
+  body        String
+  audience    Json // { segments: ["INACTIVE"], campusIds: [], tracks: [] }
+  status      CampaignStatus      @default(DRAFT)
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime            @default(now())
+  org         Organization?       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  recipients  CampaignRecipient[]
+
+  @@index([orgId, createdAt])
+}
+
+model CampaignRecipient {
+  id         String          @id @default(uuid())
+  campaignId String
+  userId     String? // set to null when the user deletes their account, so campaign counts stay right
+  status     RecipientStatus @default(PENDING)
+  sentAt     DateTime?
+  openedAt   DateTime?
+  error      String?
+  campaign   Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, userId])
+  @@index([userId, sentAt]) // weekly frequency cap across all churches
+}
+
+// ─── Moderation, audit, settings ────────────────────────
+
+model Report {
+  id          String       @id @default(uuid())
+  reporterId  String
+  targetType  ReportTarget
+  targetId    String
+  reason      String // "spam" | "abuse" | "inappropriate" | "other"
+  note        String?
+  status      ReportStatus @default(OPEN)
+  handledById String?
+  handledAt   DateTime?
+  action      String? // what was done
+  createdAt   DateTime     @default(now())
+  reporter    User         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+}
+
+model AuditLog {
+  id         String    @id @default(uuid())
+  actorType  ActorType
+  actorId    String?
+  orgId      String? // set for church admin actions
+  action     String // "circle.close", "user.delete", "campaign.send", "member.view"
+  targetType String?
+  targetId   String?
+  meta       Json?
+  ip         String?
+  createdAt  DateTime  @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model AppSetting {
+  key         String   @id // "app_status", "today_sermon"
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}

@@ -1,0 +1,647 @@
+[
+  {
+    "id": "gospels-30",
+    "title": "Gospels in 30 days",
+    "days": [
+      {
+        "book": "MAT",
+        "from": 1,
+        "to": 3,
+        "title": "The birth and baptism of Jesus"
+      },
+      {
+        "book": "MAT",
+        "from": 4,
+        "to": 6,
+        "title": "The Sermon on the Mount"
+      },
+      {
+        "book": "MAT",
+        "from": 7,
+        "to": 9,
+        "title": "Ask, seek, knock"
+      },
+      {
+        "book": "MAT",
+        "from": 10,
+        "to": 12,
+        "title": "Jesus sends out the twelve"
+      },
+      {
+        "book": "MAT",
+        "from": 13,
+        "to": 15,
+        "title": "Parables of the kingdom"
+      },
+      {
+        "book": "MAT",
+        "from": 16,
+        "to": 18,
+        "title": "Thou art the Christ"
+      },
+      {
+        "book": "MAT",
+        "from": 19,
+        "to": 21,
+        "title": "Into Jerusalem"
+      },
+      {
+        "book": "MAT",
+        "from": 22,
+        "to": 24,
+        "title": "Questions in the temple"
+      },
+      {
+        "book": "MAT",
+        "from": 25,
+        "to": 28,
+        "title": "The cross and the empty tomb"
+      },
+      {
+        "book": "MRK",
+        "from": 1,
+        "to": 3,
+        "title": "Jesus begins his work"
+      },
+      {
+        "book": "MRK",
+        "from": 4,
+        "to": 6,
+        "title": "Peace, be still"
+      },
+      {
+        "book": "MRK",
+        "from": 7,
+        "to": 9,
+        "title": "Whom say ye that I am?"
+      },
+      {
+        "book": "MRK",
+        "from": 10,
+        "to": 12,
+        "title": "Blind Bartimaeus sees"
+      },
+      {
+        "book": "MRK",
+        "from": 13,
+        "to": 16,
+        "title": "He is risen"
+      },
+      {
+        "book": "LUK",
+        "from": 1,
+        "to": 3,
+        "title": "Good tidings of great joy"
+      },
+      {
+        "book": "LUK",
+        "from": 4,
+        "to": 6,
+        "title": "Fishers of men"
+      },
+      {
+        "book": "LUK",
+        "from": 7,
+        "to": 9,
+        "title": "Faith that heals"
+      },
+      {
+        "book": "LUK",
+        "from": 10,
+        "to": 12,
+        "title": "The good Samaritan"
+      },
+      {
+        "book": "LUK",
+        "from": 13,
+        "to": 15,
+        "title": "The lost sheep and the lost son"
+      },
+      {
+        "book": "LUK",
+        "from": 16,
+        "to": 18,
+        "title": "Men ought always to pray"
+      },
+      {
+        "book": "LUK",
+        "from": 19,
+        "to": 21,
+        "title": "Zacchaeus comes down"
+      },
+      {
+        "book": "LUK",
+        "from": 22,
+        "to": 24,
+        "title": "The road to Emmaus"
+      },
+      {
+        "book": "JHN",
+        "from": 1,
+        "to": 3,
+        "title": "The Word was made flesh"
+      },
+      {
+        "book": "JHN",
+        "from": 4,
+        "to": 6,
+        "title": "The bread of life"
+      },
+      {
+        "book": "JHN",
+        "from": 7,
+        "to": 9,
+        "title": "The light of the world"
+      },
+      {
+        "book": "JHN",
+        "from": 10,
+        "to": 12,
+        "title": "The good shepherd"
+      },
+      {
+        "book": "JHN",
+        "from": 13,
+        "to": 15,
+        "title": "I am the vine"
+      },
+      {
+        "book": "JHN",
+        "from": 16,
+        "to": 17,
+        "title": "Jesus prays for us"
+      },
+      {
+        "book": "JHN",
+        "from": 18,
+        "to": 19,
+        "title": "It is finished"
+      },
+      {
+        "book": "JHN",
+        "from": 20,
+        "to": 21,
+        "title": "Feed my sheep"
+      }
+    ]
+  },
+  {
+    "id": "proverbs-31",
+    "title": "Proverbs in a month",
+    "days": [
+      {
+        "book": "PRO",
+        "from": 1,
+        "title": "The beginning of wisdom"
+      },
+      {
+        "book": "PRO",
+        "from": 2,
+        "title": "Search for her as silver"
+      },
+      {
+        "book": "PRO",
+        "from": 3,
+        "title": "Trust in the LORD with all thine heart"
+      },
+      {
+        "book": "PRO",
+        "from": 4,
+        "title": "Keep thy heart"
+      },
+      {
+        "book": "PRO",
+        "from": 5,
+        "title": "Drink waters out of thine own cistern"
+      },
+      {
+        "book": "PRO",
+        "from": 6,
+        "title": "Go to the ant"
+      },
+      {
+        "book": "PRO",
+        "from": 7,
+        "title": "Keep my commandments, and live"
+      },
+      {
+        "book": "PRO",
+        "from": 8,
+        "title": "Doth not wisdom cry?"
+      },
+      {
+        "book": "PRO",
+        "from": 9,
+        "title": "Wisdom hath builded her house"
+      },
+      {
+        "book": "PRO",
+        "from": 10,
+        "title": "A wise son maketh a glad father"
+      },
+      {
+        "book": "PRO",
+        "from": 11,
+        "title": "A false balance"
+      },
+      {
+        "book": "PRO",
+        "from": 12,
+        "title": "Whoso loveth instruction"
+      },
+      {
+        "book": "PRO",
+        "from": 13,
+        "title": "Hope deferred"
+      },
+      {
+        "book": "PRO",
+        "from": 14,
+        "title": "Every wise woman buildeth her house"
+      },
+      {
+        "book": "PRO",
+        "from": 15,
+        "title": "A soft answer turneth away wrath"
+      },
+      {
+        "book": "PRO",
+        "from": 16,
+        "title": "Commit thy works unto the LORD"
+      },
+      {
+        "book": "PRO",
+        "from": 17,
+        "title": "A merry heart"
+      },
+      {
+        "book": "PRO",
+        "from": 18,
+        "title": "A strong tower"
+      },
+      {
+        "book": "PRO",
+        "from": 19,
+        "title": "Walking in integrity"
+      },
+      {
+        "book": "PRO",
+        "from": 20,
+        "title": "Wine is a mocker"
+      },
+      {
+        "book": "PRO",
+        "from": 21,
+        "title": "The king's heart is in the hand of the LORD"
+      },
+      {
+        "book": "PRO",
+        "from": 22,
+        "title": "A good name"
+      },
+      {
+        "book": "PRO",
+        "from": 23,
+        "title": "As he thinketh in his heart"
+      },
+      {
+        "book": "PRO",
+        "from": 24,
+        "title": "Be not envious"
+      },
+      {
+        "book": "PRO",
+        "from": 25,
+        "title": "Apples of gold"
+      },
+      {
+        "book": "PRO",
+        "from": 26,
+        "title": "Answer not a fool"
+      },
+      {
+        "book": "PRO",
+        "from": 27,
+        "title": "Iron sharpeneth iron"
+      },
+      {
+        "book": "PRO",
+        "from": 28,
+        "title": "Bold as a lion"
+      },
+      {
+        "book": "PRO",
+        "from": 29,
+        "title": "Where there is no vision"
+      },
+      {
+        "book": "PRO",
+        "from": 30,
+        "title": "The words of Agur"
+      },
+      {
+        "book": "PRO",
+        "from": 31,
+        "title": "A virtuous woman"
+      }
+    ]
+  },
+  {
+    "id": "new-believer-21",
+    "title": "New Believer · 21 days",
+    "days": [
+      {
+        "book": "JHN",
+        "from": 1,
+        "title": "The Word was made flesh"
+      },
+      {
+        "book": "JHN",
+        "from": 2,
+        "title": "Water into wine"
+      },
+      {
+        "book": "JHN",
+        "from": 3,
+        "title": "Ye must be born again"
+      },
+      {
+        "book": "JHN",
+        "from": 4,
+        "title": "Living water"
+      },
+      {
+        "book": "JHN",
+        "from": 5,
+        "title": "Rise, take up thy bed"
+      },
+      {
+        "book": "JHN",
+        "from": 6,
+        "title": "The bread of life"
+      },
+      {
+        "book": "JHN",
+        "from": 7,
+        "title": "Rivers of living water"
+      },
+      {
+        "book": "JHN",
+        "from": 8,
+        "title": "The truth shall make you free"
+      },
+      {
+        "book": "JHN",
+        "from": 9,
+        "title": "Once blind, now I see"
+      },
+      {
+        "book": "JHN",
+        "from": 10,
+        "title": "The good shepherd"
+      },
+      {
+        "book": "JHN",
+        "from": 11,
+        "title": "I am the resurrection"
+      },
+      {
+        "book": "JHN",
+        "from": 12,
+        "title": "Mary anoints Jesus"
+      },
+      {
+        "book": "JHN",
+        "from": 13,
+        "title": "Jesus washes their feet"
+      },
+      {
+        "book": "JHN",
+        "from": 14,
+        "title": "The way, the truth, and the life"
+      },
+      {
+        "book": "JHN",
+        "from": 15,
+        "title": "I am the vine"
+      },
+      {
+        "book": "JHN",
+        "from": 16,
+        "title": "The Comforter is coming"
+      },
+      {
+        "book": "JHN",
+        "from": 17,
+        "title": "Jesus prays for you"
+      },
+      {
+        "book": "JHN",
+        "from": 18,
+        "title": "Arrested in the garden"
+      },
+      {
+        "book": "JHN",
+        "from": 19,
+        "title": "It is finished"
+      },
+      {
+        "book": "JHN",
+        "from": 20,
+        "title": "He is risen"
+      },
+      {
+        "book": "JHN",
+        "from": 21,
+        "title": "Feed my sheep"
+      }
+    ]
+  },
+  {
+    "id": "psalms-comfort-14",
+    "title": "Psalms of comfort",
+    "days": [
+      {
+        "book": "PSA",
+        "from": 23,
+        "title": "The LORD is my shepherd"
+      },
+      {
+        "book": "PSA",
+        "from": 4,
+        "title": "I will lie down in peace"
+      },
+      {
+        "book": "PSA",
+        "from": 16,
+        "title": "Fulness of joy"
+      },
+      {
+        "book": "PSA",
+        "from": 27,
+        "title": "Whom shall I fear?"
+      },
+      {
+        "book": "PSA",
+        "from": 31,
+        "title": "Into thine hand"
+      },
+      {
+        "book": "PSA",
+        "from": 34,
+        "title": "He delivered me from all my fears"
+      },
+      {
+        "book": "PSA",
+        "from": 42,
+        "title": "Why art thou cast down?"
+      },
+      {
+        "book": "PSA",
+        "from": 46,
+        "title": "Be still, and know"
+      },
+      {
+        "book": "PSA",
+        "from": 62,
+        "title": "My soul waiteth upon God"
+      },
+      {
+        "book": "PSA",
+        "from": 91,
+        "title": "Under his wings"
+      },
+      {
+        "book": "PSA",
+        "from": 103,
+        "title": "Bless the LORD, O my soul"
+      },
+      {
+        "book": "PSA",
+        "from": 121,
+        "title": "My help cometh from the LORD"
+      },
+      {
+        "book": "PSA",
+        "from": 130,
+        "title": "Out of the depths"
+      },
+      {
+        "book": "PSA",
+        "from": 139,
+        "title": "Thou hast searched me"
+      }
+    ]
+  },
+  {
+    "id": "prayer-21-readings",
+    "title": "21 Days of Prayer readings",
+    "days": [
+      {
+        "book": "PSA",
+        "from": 5,
+        "title": "In the morning will I pray"
+      },
+      {
+        "book": "MAT",
+        "from": 6,
+        "title": "When ye pray"
+      },
+      {
+        "book": "LUK",
+        "from": 11,
+        "title": "Lord, teach us to pray"
+      },
+      {
+        "book": "LUK",
+        "from": 18,
+        "title": "Men ought always to pray"
+      },
+      {
+        "book": "JHN",
+        "from": 17,
+        "title": "Jesus prays for his own"
+      },
+      {
+        "book": "ACT",
+        "from": 1,
+        "title": "With one accord"
+      },
+      {
+        "book": "ACT",
+        "from": 2,
+        "title": "The day of Pentecost"
+      },
+      {
+        "book": "ACT",
+        "from": 4,
+        "title": "The place was shaken"
+      },
+      {
+        "book": "ACT",
+        "from": 12,
+        "title": "The church prayed for Peter"
+      },
+      {
+        "book": "NEH",
+        "from": 1,
+        "title": "Nehemiah fasts and prays"
+      },
+      {
+        "book": "DAN",
+        "from": 9,
+        "title": "Daniel prays for his people"
+      },
+      {
+        "book": "1KI",
+        "from": 18,
+        "title": "Elijah prays for rain"
+      },
+      {
+        "book": "2CH",
+        "from": 7,
+        "title": "If my people"
+      },
+      {
+        "book": "EPH",
+        "from": 1,
+        "title": "The eyes of your understanding"
+      },
+      {
+        "book": "EPH",
+        "from": 3,
+        "title": "Rooted and grounded in love"
+      },
+      {
+        "book": "EPH",
+        "from": 6,
+        "title": "Praying always"
+      },
+      {
+        "book": "PHP",
+        "from": 4,
+        "title": "Be careful for nothing"
+      },
+      {
+        "book": "COL",
+        "from": 1,
+        "title": "Filled with his will"
+      },
+      {
+        "book": "1TH",
+        "from": 5,
+        "title": "Pray without ceasing"
+      },
+      {
+        "book": "1TI",
+        "from": 2,
+        "title": "Prayers for all men"
+      },
+      {
+        "book": "JAS",
+        "from": 5,
+        "title": "The prayer of faith"
+      }
+    ]
+  }
+]

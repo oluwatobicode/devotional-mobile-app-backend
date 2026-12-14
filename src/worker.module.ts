@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { SentryModule } from '@sentry/nestjs/setup';
+import { LoggerModule } from 'nestjs-pino';
+import { loggerConfig } from './config/logger.config';
+import { CleanupJobModule } from './jobs/cleanup.job';
+import { QueueModule } from './jobs/queue.module';
+import { SermonSyncJobModule } from './jobs/sermon-sync.job';
+import { MailWorkerModule } from './mail/mail.processor';
+import { AppleRevokeWorkerModule } from './modules/users/apple-revoke.processor';
+import { PrismaModule } from './prisma/prisma.module';
+import { RedisModule } from './redis/redis.module';
+
+@Module({
+  imports: [
+    SentryModule.forRoot(),
+    LoggerModule.forRoot(loggerConfig),
+    PrismaModule,
+    RedisModule,
+    QueueModule,
+    SermonSyncJobModule,
+    MailWorkerModule,
+    AppleRevokeWorkerModule,
+    CleanupJobModule,
+  ],
+})
+export class WorkerModule {}

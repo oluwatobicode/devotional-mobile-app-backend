@@ -1,0 +1,742 @@
+{
+  "_source": "Built from lamb-app/src/data/sermons.json (cleaned output). The YouTube raw titles are not stored in the app repo, so rawTitle is rebuilt in the playlist format \"TITLE | EVENT | PREACHER\" (all caps). a-4A2-g0uk8 uses the real raw title quoted in lamb-app/docs/backend.md section 1.1.",
+  "playlistId": "PLgoPFqS4_psq0du-ff2pxvCn7Of8rjSJu",
+  "sermons": [
+    {
+      "id": "a-4A2-g0uk8",
+      "rawTitle": "THE SURE MERCIES OF DAVID | WOFBEC 2026 | APOSTLE EMMANUEL IREN",
+      "title": "The Sure Mercies of David",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "WOFBEC 2026",
+      "topic": "faith"
+    },
+    {
+      "id": "EAOB-FPLRgo",
+      "rawTitle": "WATCHMAN | APOSTLE EMMANUEL IREN",
+      "title": "Watchman",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "prayer"
+    },
+    {
+      "id": "CZtaqY3R_ZI",
+      "rawTitle": "YOUR MOUNTAIN | APOSTLE EMMANUEL IREN",
+      "title": "Your Mountain",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "Ogms3NzGPTg",
+      "rawTitle": "A HEALING CHURCH | APOSTLE EMMANUEL IREN",
+      "title": "A Healing Church",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "_IvzCQXGNug",
+      "rawTitle": "ON THIS ROCK | APOSTLE EMMANUEL IREN",
+      "title": "On This Rock",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "WpzzbqcxzC0",
+      "rawTitle": "TRAINING YOUR MIND FOR SUPERNATURAL RESULTS | APOSTLE EMMANUEL IREN",
+      "title": "Training Your Mind for Supernatural Results",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "siJ0RwX0nvo",
+      "rawTitle": "DURABLE RICHES AND RIGHTEOUSNESS | APOSTLE EMMANUEL IREN",
+      "title": "Durable Riches and Righteousness",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "53oy7e5CTKQ",
+      "rawTitle": "THE GRACE OF GIVING | APOSTLE EMMANUEL IREN",
+      "title": "The Grace of Giving",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "y2CFIwC3AYM",
+      "rawTitle": "WORK & DILIGENCE | APOSTLE EMMANUEL IREN",
+      "title": "Work & Diligence",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "WWDlFiYpBOY",
+      "rawTitle": "THE GOD WHO BLESSES | APOSTLE EMMANUEL IREN",
+      "title": "The God Who Blesses",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "ffxrML5Nqko",
+      "rawTitle": "BIBLICAL PRINCIPLES FOR WEALTH CREATION | APOSTLE EMMANUEL IREN",
+      "title": "Biblical Principles for Wealth Creation",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "BQ935p_0Sw8",
+      "rawTitle": "THE PRACTICE OF DIVINE SEPARATION | APOSTLE EMMANUEL IREN",
+      "title": "The Practice of Divine Separation",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purity"
+    },
+    {
+      "id": "sFCDUIkcTTQ",
+      "rawTitle": "MONEY IS A SPIRITUAL STETHOSCOPE | APOSTLE EMMANUEL IREN",
+      "title": "Money Is a Spiritual Stethoscope",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "eY8_HWwlXBc",
+      "rawTitle": "FERVENT IN SERVICE | APOSTLE EMMANUEL IREN",
+      "title": "Fervent in Service",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "x71RhblDHdE",
+      "rawTitle": "FERVENT IN SPIRIT | APOSTLE EMMANUEL IREN",
+      "title": "Fervent in Spirit",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "JyKza-SmkuA",
+      "rawTitle": "THE PRIESTHOOD OF CHRIST | ENDLESS LIFE FESTIVAL EUROPE | APOSTLE EMMANUEL IREN",
+      "title": "The Priesthood of Christ",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Endless Life Festival Europe",
+      "topic": "faith"
+    },
+    {
+      "id": "BmWJ7zdn7GU",
+      "rawTitle": "WHEN ZOE TAKES OVER | ENDLESS LIFE FESTIVAL EUROPE | APOSTLE EMMANUEL IREN",
+      "title": "When Zoe Takes Over",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Endless Life Festival Europe",
+      "topic": "faith"
+    },
+    {
+      "id": "1nAsXE_ma34",
+      "rawTitle": "THREE KINDS OF LIFE | ENDLESS LIFE FESTIVAL EUROPE | APOSTLE EMMANUEL IREN",
+      "title": "Three Kinds of Life",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Endless Life Festival Europe",
+      "topic": "faith"
+    },
+    {
+      "id": "WCq9FEm0UeI",
+      "rawTitle": "THE UTTER HELPLESSNESS OF MAN | ENDLESS LIFE FESTIVAL EUROPE | APOSTLE EMMANUEL IREN",
+      "title": "The Utter Helplessness of Man",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Endless Life Festival Europe",
+      "topic": "faith"
+    },
+    {
+      "id": "z9HLcftSgy0",
+      "rawTitle": "MORTAL MAN, AWESOME GOD | ENDLESS LIFE FESTIVAL EUROPE | APOSTLE EMMANUEL IREN",
+      "title": "Mortal Man, Awesome God",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Endless Life Festival Europe",
+      "topic": "faith"
+    },
+    {
+      "id": "Nml_RxlujLE",
+      "rawTitle": "WHAT IS THANKSGIVING? | APOSTLE EMMANUEL IREN",
+      "title": "What Is Thanksgiving?",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "vJQNQSz--VQ",
+      "rawTitle": "HERMENEUTICS | APOSTLE EMMANUEL IREN",
+      "title": "Hermeneutics",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "bWpH2yVgDX8",
+      "rawTitle": "THE PURPOSE OF THE SCRIPTURES | APOSTLE EMMANUEL IREN",
+      "title": "The Purpose of the Scriptures",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "vg0ccJAfvis",
+      "rawTitle": "LOOK INTO THE BOOK OF EPHESIANS | APOSTLE EMMANUEL IREN",
+      "title": "Look into the Book of Ephesians",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "kN6ZJyYA4FI",
+      "rawTitle": "THE ORIGIN OF THE SCRIPTURES | APOSTLE EMMANUEL IREN",
+      "title": "The Origin of the Scriptures",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "KhthvtxcS5M",
+      "rawTitle": "THE UNSEEN COLONIZATION | APOSTLE EMMANUEL IREN",
+      "title": "The Unseen Colonization",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purity"
+    },
+    {
+      "id": "en1BpVraZcI",
+      "rawTitle": "THE UNSEEN KINGDOM PART 1 | APOSTLE EMMANUEL IREN",
+      "title": "The Unseen Kingdom Part 1",
+      "preacher": "Apostle Emmanuel Iren",
+      "part": 1,
+      "topic": "faith"
+    },
+    {
+      "id": "EiFF9lK2VKg",
+      "rawTitle": "IMPORTANCE OF PROPER BIBLE INTERPRETATION | APOSTLE EMMANUEL IREN",
+      "title": "Importance of Proper Bible Interpretation",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "TFr9uitkako",
+      "rawTitle": "LET THE WATCHMEN ARISE PART 2 | TARRY IKEJA | APOSTLE EMMANUEL IREN",
+      "title": "Let the Watchmen Arise Part 2",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Tarry Ikeja",
+      "part": 2,
+      "topic": "prayer"
+    },
+    {
+      "id": "XV2-vCdlxco",
+      "rawTitle": "LET THE WATCHMEN ARISE | TARRY IKEJA | APOSTLE EMMANUEL IREN",
+      "title": "Let the Watchmen Arise",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Tarry Ikeja",
+      "topic": "prayer"
+    },
+    {
+      "id": "d3mJ9hY8B50",
+      "rawTitle": "THE HIERARCHY OF PURPOSE | APOSTLE EMMANUEL IREN",
+      "title": "The Hierarchy of Purpose",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "SbZXBN8Go_Q",
+      "rawTitle": "THE MENTALITY OF THE PILGRIMS | APOSTLE EMMANUEL IREN",
+      "title": "The Mentality of the Pilgrims",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "rrSEkYws61Q",
+      "rawTitle": "THE LIFE THAT PURPOSE BUILT | APOSTLE EMMANUEL IREN",
+      "title": "The Life That Purpose Built",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "F9hFEd3N_hs",
+      "rawTitle": "THE ORIGINAL (IMAGO DEI) | APOSTLE EMMANUEL IREN",
+      "title": "The Original (Imago Dei)",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "JPKFrJzxVJ8",
+      "rawTitle": "ENEMIES OF PURPOSE | APOSTLE EMMANUEL IREN",
+      "title": "Enemies of Purpose",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "uHVsiSLnoWk",
+      "rawTitle": "THE ULTIMATE SEARCH | APOSTLE EMMANUEL IREN",
+      "title": "The Ultimate Search",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "5smivjOqhLI",
+      "rawTitle": "HOW TO BUILD A FAITH LIFE | FAITH CONFERENCE PH | APOSTLE EMMANUEL IREN",
+      "title": "How to Build a Faith Life",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference PH",
+      "topic": "faith"
+    },
+    {
+      "id": "Zpuu6llW3VE",
+      "rawTitle": "THE PRAYER OF PETITION | FAITH CONFERENCE LAGOS | APOSTLE EMMANUEL IREN",
+      "title": "The Prayer of Petition",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference Lagos",
+      "topic": "prayer"
+    },
+    {
+      "id": "5TzluogmD5s",
+      "rawTitle": "POWER IN THE BLOOD | FAITH CONFERENCE LAGOS | APOSTLE EMMANUEL IREN",
+      "title": "Power in the Blood",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference Lagos",
+      "topic": "faith"
+    },
+    {
+      "id": "kxQsR57JWgA",
+      "rawTitle": "JESUS: SON OF MAN | APOSTLE EMMANUEL IREN",
+      "title": "Jesus: Son of Man",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "c_34ofrtuRs",
+      "rawTitle": "JESUS: SON OF GOD | APOSTLE EMMANUEL IREN",
+      "title": "Jesus: Son of God",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "q7WmBndQq6w",
+      "rawTitle": "THE RESURRECTION AND THE LIFE | APOSTLE EMMANUEL IREN",
+      "title": "The Resurrection and the Life",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "TV34tcB4iCA",
+      "rawTitle": "WORTH YOUR SALT PART 2 | APOSTLE EMMANUEL IREN",
+      "title": "Worth Your Salt Part 2",
+      "preacher": "Apostle Emmanuel Iren",
+      "part": 2,
+      "topic": "purity"
+    },
+    {
+      "id": "oacXYD8NW4U",
+      "rawTitle": "LEARNING TO OBEY | APOSTLE EMMANUEL IREN",
+      "title": "Learning to Obey",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purity"
+    },
+    {
+      "id": "1xoXibIh6MQ",
+      "rawTitle": "FINAL AUTHORITY OF SCRIPTURES | APOSTLE EMMANUEL IREN",
+      "title": "Final Authority of Scriptures",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "KNV0Uj-y0pw",
+      "rawTitle": "THE FAMILY ALTAR | APOSTLE EMMANUEL IREN",
+      "title": "The Family Altar",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "family"
+    },
+    {
+      "id": "goKOxfQS83M",
+      "rawTitle": "THE FEAR OF GOD | APOSTLE EMMANUEL IREN",
+      "title": "The Fear of God",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purity"
+    },
+    {
+      "id": "m7q5iLMOtvc",
+      "rawTitle": "LOVE OUT OF SEASON | APOSTLE EMMANUEL IREN",
+      "title": "Love out of Season",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "family"
+    },
+    {
+      "id": "sNb2hzZAk0I",
+      "rawTitle": "THE QUESTION OF GOD | APOSTLE EMMANUEL IREN",
+      "title": "The Question of God",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "0DSUTtHZbyE",
+      "rawTitle": "EMOTIONAL INTELLIGENCE FOR LASTING LOVE PART 4 | APOSTLE EMMANUEL IREN",
+      "title": "Emotional Intelligence for Lasting Love Part 4",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Emotional Intelligence for Lasting Love",
+      "part": 4,
+      "topic": "family"
+    },
+    {
+      "id": "rgxyD-BKjw0",
+      "rawTitle": "EMOTIONAL INTELLIGENCE FOR LASTING LOVE PART 3 | APOSTLE EMMANUEL IREN",
+      "title": "Emotional Intelligence for Lasting Love Part 3",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Emotional Intelligence for Lasting Love",
+      "part": 3,
+      "topic": "family"
+    },
+    {
+      "id": "60xF0Y__kQU",
+      "rawTitle": "EMOTIONAL INTELLIGENCE FOR LASTING LOVE PART 2 | APOSTLE EMMANUEL IREN",
+      "title": "Emotional Intelligence for Lasting Love Part 2",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Emotional Intelligence for Lasting Love",
+      "part": 2,
+      "topic": "family"
+    },
+    {
+      "id": "5xL651NqNcE",
+      "rawTitle": "EMOTIONAL INTELLIGENCE FOR LASTING LOVE PART 1 | APOSTLE EMMANUEL IREN",
+      "title": "Emotional Intelligence for Lasting Love Part 1",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Emotional Intelligence for Lasting Love",
+      "part": 1,
+      "topic": "family"
+    },
+    {
+      "id": "IgyAYG5D8fM",
+      "rawTitle": "HOW TO PRAY DAILY | APOSTLE EMMANUEL IREN",
+      "title": "How to Pray Daily",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "prayer"
+    },
+    {
+      "id": "-hyZ9eokM0U",
+      "rawTitle": "COMPASS | APOSTLE EMMANUEL IREN",
+      "title": "Compass",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "GVCtDh7QKv4",
+      "rawTitle": "HOW MIRACLES HAPPEN | WOFBEC 2026 | APOSTLE EMMANUEL IREN",
+      "title": "How Miracles Happen",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "WOFBEC 2026",
+      "topic": "faith"
+    },
+    {
+      "id": "St2DjJ6Kx0o",
+      "rawTitle": "WALK ON WATER | APOSTLE EMMANUEL IREN",
+      "title": "Walk on Water",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "bK49bXc1UBo",
+      "rawTitle": "ALTARS | APOSTLE EMMANUEL IREN",
+      "title": "Altars",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "prayer"
+    },
+    {
+      "id": "QuR4HyxoOB4",
+      "rawTitle": "PAIN, PURPOSE AND KINGDOM | WOFBEC 2026 | APOSTLE EMMANUEL IREN",
+      "title": "Pain, Purpose and Kingdom",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "WOFBEC 2026",
+      "topic": "purpose"
+    },
+    {
+      "id": "8Gx1b1X_SN4",
+      "rawTitle": "EBENEZER (THANKSGIVING SERVICE) | APOSTLE EMMANUEL IREN",
+      "title": "Ebenezer (Thanksgiving Service)",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "EXx0bD0gbPo",
+      "rawTitle": "EBENEZER (OVERTURE 2025) | APOSTLE EMMANUEL IREN",
+      "title": "Ebenezer (Overture 2025)",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "LTgq26b4YKc",
+      "rawTitle": "SPIRITUAL SOFT SKILLS | APOSTLE EMMANUEL IREN",
+      "title": "Spiritual Soft Skills",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "FNn3_2QJhrc",
+      "rawTitle": "FAITH IS THE LANGUAGE OF REVIVAL | APOSTLE EMMANUEL IREN",
+      "title": "Faith Is the Language of Revival",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "Qsr4G89BJ8s",
+      "rawTitle": "JESUS CALLED ME BROKE | APOSTLE EMMANUEL IREN",
+      "title": "Jesus Called Me Broke",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "zG-B0XXkrbE",
+      "rawTitle": "VITAL SIGNS | DEEPER CANADA | APOSTLE EMMANUEL IREN",
+      "title": "Vital Signs",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Deeper Canada",
+      "topic": "faith"
+    },
+    {
+      "id": "cNndz5yjM8E",
+      "rawTitle": "JESUS AND SOCIAL JUSTICE | APOSTLE EMMANUEL IREN",
+      "title": "Jesus and Social Justice",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "fxxmFOeWWfY",
+      "rawTitle": "YOUR ROLE IN THE CANADA REVIVAL | DEEPER CANADA | APOSTLE EMMANUEL IREN",
+      "title": "Your Role in the Canada Revival",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Deeper Canada",
+      "topic": "faith"
+    },
+    {
+      "id": "OAGnyWlqswo",
+      "rawTitle": "THE SAVED AND MAMMON | APOSTLE EMMANUEL IREN",
+      "title": "The Saved and Mammon",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "finance"
+    },
+    {
+      "id": "we2V-VMd-Po",
+      "rawTitle": "LEAVE AND CLEAVE: REMAINING ONE FLESH WITH YOUR SPOUSE | APOSTLE EMMANUEL IREN",
+      "title": "Leave and Cleave: Remaining One Flesh with Your Spouse",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "family"
+    },
+    {
+      "id": "B9lehu-s8f4",
+      "rawTitle": "GRACE ON MONDAY | APOSTLE EMMANUEL IREN",
+      "title": "Grace on Monday",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purity"
+    },
+    {
+      "id": "M5O_o1G4IOU",
+      "rawTitle": "THE WORKINGS OF THE SPIRIT | APOSTLE EMMANUEL IREN",
+      "title": "The Workings of the Spirit",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "VazpNjx_tA8",
+      "rawTitle": "THE WORKINGS OF FAITH | APOSTLE EMMANUEL IREN",
+      "title": "The Workings of Faith",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "MeTKbbesc7s",
+      "rawTitle": "BY FAITH WE UNDERSTAND! | APOSTLE EMMANUEL IREN",
+      "title": "By Faith We Understand!",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "LpHlnX04QRE",
+      "rawTitle": "LIVING BY FAITH | APOSTLE EMMANUEL IREN",
+      "title": "Living by Faith",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "j5CmVBUfqxc",
+      "rawTitle": "PAIN PLEASURE AND PURPOSE | APOSTLE EMMANUEL IREN",
+      "title": "Pain Pleasure and Purpose",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "FdPoEG7fybo",
+      "rawTitle": "LIVING BY THE SPIRIT | APOSTLE EMMANUEL IREN",
+      "title": "Living by the Spirit",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "5EJWLSHc4iY",
+      "rawTitle": "FUELING THE ENGINE | APOSTLE EMMANUEL IREN",
+      "title": "Fueling the Engine",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "KUE8-Rp_jng",
+      "rawTitle": "PLUG IN: FINDING YOUR PLACE IN THE MOVEMENT | APOSTLE EMMANUEL IREN",
+      "title": "Plug In: Finding Your Place in the Movement",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "LO4lnKyCfTM",
+      "rawTitle": "HETERODOXY | APOSTLE EMMANUEL IREN",
+      "title": "Heterodoxy",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purity"
+    },
+    {
+      "id": "ZaNv3OoIhqM",
+      "rawTitle": "COMM-YOU-NITY | APOSTLE EMMANUEL IREN",
+      "title": "Comm-You-Nity",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "family"
+    },
+    {
+      "id": "0SMdsyOMfAs",
+      "rawTitle": "JESUS: GOD OR JUST GOOD? | APOSTLE EMMANUEL IREN",
+      "title": "Jesus: God or Just Good?",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "RAh_SmI0yws",
+      "rawTitle": "THE POWER OF THE WORD! | APOSTLE EMMANUEL IREN",
+      "title": "The Power of the Word!",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "rfb3ZgDFf6M",
+      "rawTitle": "THE AUTHORITY OF GOD'S WORD | APOSTLE EMMANUEL IREN",
+      "title": "The Authority of God's Word",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "0sgOAznuvho",
+      "rawTitle": "HAVING A BIBLICAL WORLDVIEW | APOSTLE EMMANUEL IREN",
+      "title": "Having a Biblical Worldview",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "CQwSrNJdMUs",
+      "rawTitle": "HOW TO BE A BLESSING TO YOUR GENERATION | ACCELERATE CONFERENCE 2025 | APOSTLE EMMANUEL IREN",
+      "title": "How to Be a Blessing to Your Generation",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Accelerate Conference 2025",
+      "topic": "purpose"
+    },
+    {
+      "id": "DN27sIjsPWU",
+      "rawTitle": "INTERPRETING THE SILENCE OF GOD | APOSTLE EMMANUEL IREN",
+      "title": "Interpreting the Silence of God",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "hf1P6jnK2vY",
+      "rawTitle": "SILENCE OF GOD 1ST SERVICE | APOSTLE EMMANUEL IREN",
+      "title": "Silence of God 1st Service",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "8cGFwyf6Enw",
+      "rawTitle": "GOD IS GOOD! | ACCELERATE CONFERENCE 2025 | APOSTLE EMMANUEL IREN",
+      "title": "God Is Good!",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Accelerate Conference 2025",
+      "topic": "faith"
+    },
+    {
+      "id": "gc3wrIbwliw",
+      "rawTitle": "TIME AND CHANCE | APOSTLE EMMANUEL IREN",
+      "title": "Time and Chance",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "purpose"
+    },
+    {
+      "id": "izh3J_bgz_Y",
+      "rawTitle": "THE WIND THE EARTHQUAKE AND THE WHISPER | APOSTLE EMMANUEL IREN",
+      "title": "The Wind the Earthquake and the Whisper",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "JqRXV8Pwx_U",
+      "rawTitle": "THE GOOD SHEPHERD | APOSTLE EMMANUEL IREN",
+      "title": "The Good Shepherd",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "TdZ0QVRBrQw",
+      "rawTitle": "GROWING IN THE LOVE OF CHRIST | FAITH CONFERENCE PH | APOSTLE EMMANUEL IREN",
+      "title": "Growing in the Love of Christ",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference PH",
+      "topic": "faith"
+    },
+    {
+      "id": "FJDdKwwlecs",
+      "rawTitle": "THE POWER OF CORPORATE PRAYER | APOSTLE EMMANUEL IREN",
+      "title": "The Power of Corporate Prayer",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "prayer"
+    },
+    {
+      "id": "BCyl9MnhNNg",
+      "rawTitle": "THE ECONOMY OF FAITH PART 3 (UTTERANCE) | FAITH CONFERENCE ABUJA | APOSTLE EMMANUEL IREN",
+      "title": "The Economy of Faith Part 3 (Utterance)",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference Abuja",
+      "part": 3,
+      "topic": "finance"
+    },
+    {
+      "id": "P2BDwg8XpPc",
+      "rawTitle": "SUPERNATURAL CREATIVITY | FAITH CONFERENCE ABUJA | APOSTLE EMMANUEL IREN",
+      "title": "Supernatural Creativity",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference Abuja",
+      "topic": "faith"
+    },
+    {
+      "id": "r-Y-0ww_Z0o",
+      "rawTitle": "THE ECONOMY OF FAITH PART 2 | FAITH CONFERENCE ABUJA | APOSTLE EMMANUEL IREN",
+      "title": "The Economy of Faith Part 2",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference Abuja",
+      "part": 2,
+      "topic": "finance"
+    },
+    {
+      "id": "4LgVdN4H8-s",
+      "rawTitle": "THE ECONOMY OF FAITH PART 1 | FAITH CONFERENCE ABUJA | APOSTLE EMMANUEL IREN",
+      "title": "The Economy of Faith Part 1",
+      "preacher": "Apostle Emmanuel Iren",
+      "series": "Faith Conference Abuja",
+      "part": 1,
+      "topic": "finance"
+    },
+    {
+      "id": "XR2fGTItYGY",
+      "rawTitle": "THE PLACE OF WORSHIP | APOSTLE EMMANUEL IREN",
+      "title": "The Place of Worship",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    },
+    {
+      "id": "v2nTHTovK8Y",
+      "rawTitle": "PRAYER AS AN ANCHOR | APOSTLE EMMANUEL IREN",
+      "title": "Prayer as an Anchor",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "prayer"
+    },
+    {
+      "id": "wY9IloULd54",
+      "rawTitle": "THE GRACE MESSAGE | APOSTLE EMMANUEL IREN",
+      "title": "The Grace Message",
+      "preacher": "Apostle Emmanuel Iren",
+      "topic": "faith"
+    }
+  ]
+}

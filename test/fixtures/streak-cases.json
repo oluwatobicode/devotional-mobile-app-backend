@@ -1,0 +1,823 @@
+{
+  "$comment": [
+    "Shared streak cases for the Lamba app (src/lib/progress.ts) and API (src/modules/sync/streak.ts). Both test suites run every case; keep them in step.",
+    "Days are local calendar days as YYYY-MM-DD. Tracks are the app ids: bible, prayer, sermons.",
+    "input: plan (chosen tracks), done (tracks done per day), graceUsed (days covered by a grace day), today (the local day).",
+    "Optional input.timeZone + input.now (an ISO instant): today must equal the local day of now in that IANA zone. The app runs these with TZ set to timeZone and new Date(now) as today.",
+    "expected: streak = streakLength(progress, today); todayFull = isDayComplete(done, plan, today); todayCovered = keepsStreak(progress, today); graceDaysLeft = graceDaysLeft(graceUsed, today); missedYesterday = missedYesterday(progress, today).",
+    "Expected values were checked by running the app's own progress.ts on every case.",
+    "graceDayChecks: may a grace day covering `date` be added, given graceUsed? The app only spends a grace day on yesterday, so it is spent on date + 1, and the app allows it when graceDaysLeft(graceUsed, date + 1) > 0. The server's canAddGraceDay(graceUsed, date) must give the same answer. A date already in graceUsed is always allowed (sending it again changes nothing)."
+  ],
+  "version": 2,
+  "graceDaysPerMonth": 2,
+  "graceDayChecks": [
+    {
+      "name": "none used yet",
+      "graceUsed": [],
+      "date": "2026-12-12",
+      "allowed": true
+    },
+    {
+      "name": "one used this month",
+      "graceUsed": ["2026-12-01"],
+      "date": "2026-12-12",
+      "allowed": true
+    },
+    {
+      "name": "two used this month: a third is refused",
+      "graceUsed": ["2026-12-01", "2026-12-05"],
+      "date": "2026-12-12",
+      "allowed": false
+    },
+    {
+      "name": "the same day again is fine",
+      "graceUsed": ["2026-12-01", "2026-12-05"],
+      "date": "2026-12-05",
+      "allowed": true
+    },
+    {
+      "name": "last month's grace days don't count",
+      "graceUsed": ["2026-11-29", "2026-11-30"],
+      "date": "2026-12-01",
+      "allowed": true
+    },
+    {
+      "name": "spent on 1 January for 31 December: counts January, not December",
+      "graceUsed": ["2026-12-05", "2026-12-20"],
+      "date": "2026-12-31",
+      "allowed": true
+    },
+    {
+      "name": "spent on 1 January when January already has two",
+      "graceUsed": ["2027-01-01", "2027-01-02"],
+      "date": "2026-12-31",
+      "allowed": false
+    },
+    {
+      "name": "a grace day for the 31st spent on the 1st doesn't use up the new month",
+      "graceUsed": ["2027-01-31", "2027-02-05"],
+      "date": "2027-02-10",
+      "allowed": true
+    },
+    {
+      "name": "covering the 30th, spent on the 31st, counts the same month",
+      "graceUsed": ["2026-12-05", "2026-12-20"],
+      "date": "2026-12-30",
+      "allowed": false
+    },
+    {
+      "name": "leap day: covering 28 February 2028, spent on the 29th",
+      "graceUsed": ["2028-02-02", "2028-02-10"],
+      "date": "2028-02-28",
+      "allowed": false
+    },
+    {
+      "name": "leap day: covering 29 February 2028, spent on 1 March",
+      "graceUsed": ["2028-02-02", "2028-02-10"],
+      "date": "2028-02-29",
+      "allowed": true
+    }
+  ],
+  "cases": [
+    {
+      "name": "nothing recorded",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {},
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "only today, full",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 1,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "today, yesterday and the day before, all full",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-12": ["bible", "prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 3,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "today not started: streak still alive from yesterday",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-12": ["bible", "prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 2,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "today partly done counts from yesterday",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-12": ["bible", "prayer", "sermons"],
+          "2026-12-13": ["bible", "prayer"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 1,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "a missed day two days ago ends the run",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-12": ["bible", "prayer", "sermons"],
+          "2026-12-10": ["bible", "prayer", "sermons"],
+          "2026-12-09": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 2,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "missed yesterday, today full: only today counts",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer", "sermons"],
+          "2026-12-10": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": true,
+        "graceDaysLeft": 2,
+        "streak": 1,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "missed yesterday and nothing today: streak is 0",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-11": ["bible", "prayer", "sermons"],
+          "2026-12-10": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": true,
+        "graceDaysLeft": 2,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "missed yesterday and the day before: nothing to save",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-10": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "a partly done day does not keep the streak",
+      "note": "The app needs every chosen track; one track is not enough.",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-12": ["prayer"],
+          "2026-12-11": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": true,
+        "graceDaysLeft": 2,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "tracks outside the plan are ignored",
+      "input": {
+        "plan": ["bible"],
+        "done": {
+          "2026-12-13": ["bible"],
+          "2026-12-12": ["prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": true,
+        "graceDaysLeft": 2,
+        "streak": 1,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "single-track plan",
+      "input": {
+        "plan": ["prayer"],
+        "done": {
+          "2026-12-13": ["prayer"],
+          "2026-12-12": ["prayer", "bible"],
+          "2026-12-11": ["prayer"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 3,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "two-track plan, third track not needed",
+      "input": {
+        "plan": ["bible", "sermons"],
+        "done": {
+          "2026-12-13": ["sermons", "bible"],
+          "2026-12-12": ["bible", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 2,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "empty plan: no day is ever full",
+      "input": {
+        "plan": [],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-12": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "empty plan: grace days alone still count",
+      "input": {
+        "plan": [],
+        "done": {},
+        "graceUsed": ["2026-12-12"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 1,
+        "streak": 1,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "grace day on yesterday keeps the streak",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-11": ["bible", "prayer", "sermons"],
+          "2026-12-10": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-12-12"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 1,
+        "streak": 3,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "grace day bridges a gap, today full",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-12-12"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 1,
+        "streak": 3,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "two grace days in a row",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-10": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-12-12", "2026-12-11"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 0,
+        "streak": 3,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "grace day on a day that was also full counts once",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-12": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-12-12"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 1,
+        "streak": 2,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "grace day on today covers today",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-12": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-12-13"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 1,
+        "streak": 2,
+        "todayFull": false,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "grace days from last month do not use up this month",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-11-29", "2026-11-30"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 1,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "more than 2 grace days in the month never goes below 0",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {},
+        "graceUsed": ["2026-12-01", "2026-12-05", "2026-12-09"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 0,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "days after today are ignored",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-14": ["bible", "prayer", "sermons"],
+          "2026-12-15": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "streak across a month end",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2027-01-02": ["bible", "prayer", "sermons"],
+          "2027-01-01": ["bible", "prayer", "sermons"],
+          "2026-12-31": ["bible", "prayer", "sermons"],
+          "2026-12-30": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2027-01-02"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 4,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "streak across 29 February",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2028-03-01": ["bible", "prayer", "sermons"],
+          "2028-02-29": ["bible", "prayer", "sermons"],
+          "2028-02-28": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2028-03-01"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 3,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "first of the month: grace left counts the new month",
+      "note": "The app counts grace days in the month of today, so on 1 January it can spend a third December grace day on 31 December. The server allows it too (graceDayChecks).",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-30": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-12-05", "2026-12-20"],
+        "today": "2027-01-01"
+      },
+      "expected": {
+        "missedYesterday": true,
+        "graceDaysLeft": 2,
+        "streak": 0,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "a 45-day run",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-12": ["bible", "prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer", "sermons"],
+          "2026-12-10": ["bible", "prayer", "sermons"],
+          "2026-12-09": ["bible", "prayer", "sermons"],
+          "2026-12-08": ["bible", "prayer", "sermons"],
+          "2026-12-07": ["bible", "prayer", "sermons"],
+          "2026-12-06": ["bible", "prayer", "sermons"],
+          "2026-12-05": ["bible", "prayer", "sermons"],
+          "2026-12-04": ["bible", "prayer", "sermons"],
+          "2026-12-03": ["bible", "prayer", "sermons"],
+          "2026-12-02": ["bible", "prayer", "sermons"],
+          "2026-12-01": ["bible", "prayer", "sermons"],
+          "2026-11-30": ["bible", "prayer", "sermons"],
+          "2026-11-29": ["bible", "prayer", "sermons"],
+          "2026-11-28": ["bible", "prayer", "sermons"],
+          "2026-11-27": ["bible", "prayer", "sermons"],
+          "2026-11-26": ["bible", "prayer", "sermons"],
+          "2026-11-25": ["bible", "prayer", "sermons"],
+          "2026-11-24": ["bible", "prayer", "sermons"],
+          "2026-11-23": ["bible", "prayer", "sermons"],
+          "2026-11-22": ["bible", "prayer", "sermons"],
+          "2026-11-21": ["bible", "prayer", "sermons"],
+          "2026-11-20": ["bible", "prayer", "sermons"],
+          "2026-11-19": ["bible", "prayer", "sermons"],
+          "2026-11-18": ["bible", "prayer", "sermons"],
+          "2026-11-17": ["bible", "prayer", "sermons"],
+          "2026-11-16": ["bible", "prayer", "sermons"],
+          "2026-11-15": ["bible", "prayer", "sermons"],
+          "2026-11-14": ["bible", "prayer", "sermons"],
+          "2026-11-13": ["bible", "prayer", "sermons"],
+          "2026-11-12": ["bible", "prayer", "sermons"],
+          "2026-11-11": ["bible", "prayer", "sermons"],
+          "2026-11-10": ["bible", "prayer", "sermons"],
+          "2026-11-09": ["bible", "prayer", "sermons"],
+          "2026-11-08": ["bible", "prayer", "sermons"],
+          "2026-11-07": ["bible", "prayer", "sermons"],
+          "2026-11-06": ["bible", "prayer", "sermons"],
+          "2026-11-05": ["bible", "prayer", "sermons"],
+          "2026-11-04": ["bible", "prayer", "sermons"],
+          "2026-11-03": ["bible", "prayer", "sermons"],
+          "2026-11-02": ["bible", "prayer", "sermons"],
+          "2026-11-01": ["bible", "prayer", "sermons"],
+          "2026-10-31": ["bible", "prayer", "sermons"],
+          "2026-10-30": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 45,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "a 45-day run with two grace days inside",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-12": ["bible", "prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer", "sermons"],
+          "2026-12-10": ["bible", "prayer", "sermons"],
+          "2026-12-09": ["bible", "prayer", "sermons"],
+          "2026-12-08": ["bible", "prayer", "sermons"],
+          "2026-12-07": ["bible", "prayer", "sermons"],
+          "2026-12-06": ["bible", "prayer", "sermons"],
+          "2026-12-05": ["bible", "prayer", "sermons"],
+          "2026-12-04": ["bible", "prayer", "sermons"],
+          "2026-12-02": ["bible", "prayer", "sermons"],
+          "2026-12-01": ["bible", "prayer", "sermons"],
+          "2026-11-30": ["bible", "prayer", "sermons"],
+          "2026-11-29": ["bible", "prayer", "sermons"],
+          "2026-11-28": ["bible", "prayer", "sermons"],
+          "2026-11-27": ["bible", "prayer", "sermons"],
+          "2026-11-26": ["bible", "prayer", "sermons"],
+          "2026-11-25": ["bible", "prayer", "sermons"],
+          "2026-11-24": ["bible", "prayer", "sermons"],
+          "2026-11-23": ["bible", "prayer", "sermons"],
+          "2026-11-22": ["bible", "prayer", "sermons"],
+          "2026-11-21": ["bible", "prayer", "sermons"],
+          "2026-11-19": ["bible", "prayer", "sermons"],
+          "2026-11-18": ["bible", "prayer", "sermons"],
+          "2026-11-17": ["bible", "prayer", "sermons"],
+          "2026-11-16": ["bible", "prayer", "sermons"],
+          "2026-11-15": ["bible", "prayer", "sermons"],
+          "2026-11-14": ["bible", "prayer", "sermons"],
+          "2026-11-13": ["bible", "prayer", "sermons"],
+          "2026-11-12": ["bible", "prayer", "sermons"],
+          "2026-11-11": ["bible", "prayer", "sermons"],
+          "2026-11-10": ["bible", "prayer", "sermons"],
+          "2026-11-09": ["bible", "prayer", "sermons"],
+          "2026-11-08": ["bible", "prayer", "sermons"],
+          "2026-11-07": ["bible", "prayer", "sermons"],
+          "2026-11-06": ["bible", "prayer", "sermons"],
+          "2026-11-05": ["bible", "prayer", "sermons"],
+          "2026-11-04": ["bible", "prayer", "sermons"],
+          "2026-11-03": ["bible", "prayer", "sermons"],
+          "2026-11-02": ["bible", "prayer", "sermons"],
+          "2026-11-01": ["bible", "prayer", "sermons"],
+          "2026-10-31": ["bible", "prayer", "sermons"],
+          "2026-10-30": ["bible", "prayer", "sermons"],
+          "2026-10-29": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": ["2026-12-03", "2026-11-20"],
+        "today": "2026-12-13"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 1,
+        "streak": 45,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "Lagos: 00:30 local is already the next day",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-13": ["bible", "prayer", "sermons"],
+          "2026-12-12": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-13",
+        "timeZone": "Africa/Lagos",
+        "now": "2026-12-12T23:30:00Z"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 2,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "Lagos: 23:30 local is still the same day",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-12-12": ["bible", "prayer", "sermons"],
+          "2026-12-11": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-12-12",
+        "timeZone": "Africa/Lagos",
+        "now": "2026-12-12T22:30:00Z"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 2,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "London: clocks go forward (29 March 2026)",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-03-30": ["bible", "prayer", "sermons"],
+          "2026-03-29": ["bible", "prayer", "sermons"],
+          "2026-03-28": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-03-30",
+        "timeZone": "Europe/London",
+        "now": "2026-03-29T23:30:00Z"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 3,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "London: the night clocks go forward, before the change",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-03-28": ["bible", "prayer", "sermons"],
+          "2026-03-27": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-03-29",
+        "timeZone": "Europe/London",
+        "now": "2026-03-29T00:30:00Z"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 2,
+        "todayFull": false,
+        "todayCovered": false
+      }
+    },
+    {
+      "name": "London: clocks go back (25 October 2026), still BST",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-10-25": ["bible", "prayer", "sermons"],
+          "2026-10-24": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-10-25",
+        "timeZone": "Europe/London",
+        "now": "2026-10-24T23:30:00Z"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 2,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    },
+    {
+      "name": "London: clocks go back, late on the 25-hour day",
+      "input": {
+        "plan": ["bible", "prayer", "sermons"],
+        "done": {
+          "2026-10-25": ["bible", "prayer", "sermons"],
+          "2026-10-24": ["bible", "prayer", "sermons"],
+          "2026-10-23": ["bible", "prayer", "sermons"]
+        },
+        "graceUsed": [],
+        "today": "2026-10-25",
+        "timeZone": "Europe/London",
+        "now": "2026-10-25T23:30:00Z"
+      },
+      "expected": {
+        "missedYesterday": false,
+        "graceDaysLeft": 2,
+        "streak": 3,
+        "todayFull": true,
+        "todayCovered": true
+      }
+    }
+  ]
+}
