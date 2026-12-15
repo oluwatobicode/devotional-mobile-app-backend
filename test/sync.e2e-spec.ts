@@ -18,6 +18,7 @@ import type {
   PullResult,
   PushResult,
 } from '../src/types/sync.types';
+import { seedReadingPlans } from '../src/modules/plans/plans.seed';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
@@ -194,19 +195,15 @@ describe('Sync push and pull (e2e)', () => {
     await cleanUsers();
 
     // The seed's reading plans (prisma/data/reading-plans.json) and one sermon.
-    const plans = JSON.parse(
-      readFileSync(
-        join(__dirname, '../prisma/data/reading-plans.json'),
-        'utf8',
+    await seedReadingPlans(
+      prisma,
+      JSON.parse(
+        readFileSync(
+          join(__dirname, '../prisma/data/reading-plans.json'),
+          'utf8',
+        ),
       ),
-    ) as { id: string; title: string; days: object[] }[];
-    for (const plan of plans) {
-      await prisma.readingPlan.upsert({
-        where: { id: plan.id },
-        create: plan,
-        update: {},
-      });
-    }
+    );
     await prisma.sermon.create({
       data: {
         id: SERMON_ID,
@@ -295,7 +292,7 @@ describe('Sync push and pull (e2e)', () => {
 
   describe('two phones', () => {
     it('both push, both pull, and they end in the same state', async () => {
-      const { phoneA, phoneB } = await newUser();
+      const { userId, phoneA, phoneB } = await newUser();
 
       const a = await pushOk(phoneA, [
         up('preferences', {
@@ -419,8 +416,14 @@ describe('Sync push and pull (e2e)', () => {
           updatedAt: T(-20),
         },
         [`planProgress:${PLAN_ID}`]: { done: [1, 2], active: true },
+        // The milestone's badge, made by the server (block 4.3).
+        [`inboxItem:srv-milestone-7-${userId}`]: {
+          op: 'upsert',
+          title: 'New badge: 7-day streak',
+          read: false,
+        },
       });
-      expect(Object.keys(state)).toHaveLength(13);
+      expect(Object.keys(state)).toHaveLength(14);
 
       // Pulling on from its own cursor, phone A gets only what changed since.
       const again = await pullAll(phoneA, fromA.rev);

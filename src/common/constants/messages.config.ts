@@ -195,6 +195,125 @@ export const ERROR = {
     message:
       'We couldn’t save that private note right now. It’s still on your phone; we’ll try again.',
   },
+  // Idempotency-Key (block 4.0)
+  IDEMPOTENCY_KEY_INVALID: {
+    code: 'IDEMPOTENCY_KEY_INVALID',
+    message:
+      'That couldn’t be sent safely. Please update the app and try again.',
+  },
+  REQUEST_IN_PROGRESS: {
+    code: 'REQUEST_IN_PROGRESS',
+    message: 'We’re still working on that. Please wait a moment.',
+  },
+  IDEMPOTENCY_KEY_REUSED: {
+    code: 'IDEMPOTENCY_KEY_REUSED',
+    message: 'That doesn’t match what was sent before. Please try again.',
+  },
+  // Circles (block 4.4)
+  CIRCLE_NOT_FOUND: {
+    code: 'CIRCLE_NOT_FOUND',
+    message: 'We couldn’t find that circle. You may no longer be in it.',
+  },
+  CIRCLE_OWNER_ONLY: {
+    code: 'CIRCLE_OWNER_ONLY',
+    message: 'Only the circle’s owner can do that.',
+  },
+  CIRCLE_ADMIN_ONLY: {
+    code: 'CIRCLE_ADMIN_ONLY',
+    message: 'Only the circle’s owner or admins can do that.',
+  },
+  UNKNOWN_CHALLENGE: {
+    code: 'UNKNOWN_CHALLENGE',
+    message: 'We couldn’t find that challenge. Please pick another one.',
+  },
+  CIRCLE_LIMIT_REACHED: {
+    code: 'CIRCLE_LIMIT_REACHED',
+    message:
+      'You’re in as many circles as you can be. Leave one to start or join another.',
+  },
+  // Invites and members (block 4.5)
+  INVITE_INVALID: {
+    code: 'INVITE_INVALID',
+    message:
+      'This code is wrong or has expired. Codes last 7 days. Ask for a fresh one.',
+  },
+  CIRCLE_FULL: {
+    code: 'CIRCLE_FULL',
+    message:
+      'This circle is full. Ask the owner to make room, or start your own circle.',
+  },
+  MEMBER_NOT_FOUND: {
+    code: 'MEMBER_NOT_FOUND',
+    message: 'That person isn’t in this circle any more.',
+  },
+  CIRCLE_OWNER_PROTECTED: {
+    code: 'CIRCLE_OWNER_PROTECTED',
+    message:
+      'The circle’s owner can’t be removed or made an admin. If they leave, the oldest admin takes over.',
+  },
+  // Testimonies and requests (block 4.8)
+  TESTIMONY_NOT_FOUND: {
+    code: 'TESTIMONY_NOT_FOUND',
+    message: 'That testimony isn’t on the wall any more.',
+  },
+  REQUEST_NOT_FOUND: {
+    code: 'REQUEST_NOT_FOUND',
+    message: 'That prayer request isn’t on the board any more.',
+  },
+  REQUEST_AUTHOR_ONLY: {
+    code: 'REQUEST_AUTHOR_ONLY',
+    message: 'Only the person who asked can mark it answered.',
+  },
+  REMOVE_NOT_ALLOWED: {
+    code: 'REMOVE_NOT_ALLOWED',
+    message:
+      'Only the person who shared it, or the circle’s owner or admins, can remove it.',
+  },
+  // Nudges and stand in the gap (block 4.7)
+  NOT_FOR_YOURSELF: {
+    code: 'NOT_FOR_YOURSELF',
+    message: 'You can’t nudge or stand in the gap for yourself.',
+  },
+  MEMBER_NOT_DOER: {
+    code: 'MEMBER_NOT_DOER',
+    message:
+      'They’re cheering the circle on, not doing the challenge, so there’s nothing to cover.',
+  },
+  MEMBER_ALREADY_DONE: {
+    code: 'MEMBER_ALREADY_DONE',
+    message: 'They’re already done today. Praise God!',
+  },
+  MEMBER_ALREADY_COVERED: {
+    code: 'MEMBER_ALREADY_COVERED',
+    message: 'Someone has already stood in the gap for them today.',
+  },
+  NUDGE_ALREADY_SENT: {
+    code: 'NUDGE_ALREADY_SENT',
+    message: 'You’ve already nudged them today. You can nudge again tomorrow.',
+  },
+  SESSION_NOT_FOUND: {
+    code: 'SESSION_NOT_FOUND',
+    message:
+      'We haven’t received that prayer time yet. Please try again in a moment.',
+  },
+  SESSION_NOT_FINISHED: {
+    code: 'SESSION_NOT_FINISHED',
+    message: 'Finish your prayer time first, then stand in the gap.',
+  },
+  SESSION_NOT_TODAY: {
+    code: 'SESSION_NOT_TODAY',
+    message: 'Only a prayer time from today can stand in the gap.',
+  },
+  SESSION_ALREADY_USED: {
+    code: 'SESSION_ALREADY_USED',
+    message:
+      'That prayer time already stood in the gap for someone. Pray again to cover someone else.',
+  },
+  GAP_LIMIT_REACHED: {
+    code: 'GAP_LIMIT_REACHED',
+    message:
+      'You’ve stood in the gap as often as this circle allows this week. Thank you for carrying them.',
+  },
   INTERNAL: {
     code: 'INTERNAL',
     message: 'Something went wrong on our side. Please try again.',

@@ -91,8 +91,10 @@ const T = (minutes: number) =>
 
 function setup(today = '2026-12-13', importing = false) {
   const db = Object.fromEntries(TABLES.map((t) => [t, new FakeTable()])) as Db;
+  // notify() takes the recipient's sync lock (a no-op here).
+  const tx = Object.assign({}, db, { $executeRaw: () => Promise.resolve(0) });
   const ctx: ApplyContext = {
-    tx: db as unknown as Prisma.TransactionClient,
+    tx: tx as unknown as Prisma.TransactionClient,
     userId: USER,
     now: NOW,
     today,
@@ -375,7 +377,23 @@ describe('milestone: add-only', () => {
     expect(await push(m(30))).toEqual(OK);
     expect(await push(m(8))).toEqual(refused('VALIDATION_FAILED'));
     expect(db.milestoneSeen.rows.map((r) => r.days)).toEqual([7, 30]);
-    expect(writes()).toBe(2);
+    // Each first time also makes the badge's inbox item (the app's text), once.
+    expect(db.inboxItem.rows).toEqual([
+      expect.objectContaining({
+        id: `srv-milestone-7-${USER}`,
+        userId: USER,
+        title: 'New badge: 7-day streak',
+        body: 'A whole week with God. Lamb is throwing a party.',
+        icon: 'badge',
+        href: '/settings/badges',
+        createdAt: NOW,
+      }),
+      expect.objectContaining({
+        id: `srv-milestone-30-${USER}`,
+        title: 'New badge: 30-day streak',
+      }),
+    ]);
+    expect(writes()).toBe(4);
   });
 });
 
@@ -620,6 +638,81 @@ describe('planProgress: per plan, latest updatedAt wins (the whole row)', () => 
       active: false,
       startedAt: new Date(T(-5)),
     });
+  });
+});
+
+describe('planProgress delete (leaving a plan, block 4.0a): tombstone rules like highlights', () => {
+  const start = (data: object) => ({
+    type: 'planProgress',
+    op: 'upsert',
+    data: { planId: 'gospels-30', startedAt: T(-1000), ...data },
+  });
+  const leave = (updatedAt: string, planId = 'gospels-30') => ({
+    type: 'planProgress',
+    op: 'delete',
+    data: { planId, updatedAt },
+  });
+  const withPlan = () => {
+    const s = setup();
+    s.db.readingPlan.rows.push({ id: 'gospels-30' });
+    return s;
+  };
+
+  it('a newer delete leaves a tombstone with the progress wiped; an older tick can’t bring it back', async () => {
+    const { db, push } = withPlan();
+    await push(start({ done: [1, 2], active: true, updatedAt: T(-30) }));
+    expect(await push(leave(T(-10)))).toEqual(OK);
+    expect(db.planProgress.rows[0]).toMatchObject({
+      daysDone: [],
+      active: false,
+      deletedAt: new Date(T(-10)),
+      tombstonedAt: NOW,
+      updatedAt: new Date(T(-10)),
+    });
+    await push(start({ done: [1, 2, 3], updatedAt: T(-20) }));
+    expect(db.planProgress.rows[0]).toMatchObject({
+      deletedAt: new Date(T(-10)),
+      daysDone: [],
+    });
+  });
+
+  it('a newer start brings it back and clears the tombstone', async () => {
+    const { db, push } = withPlan();
+    await push(leave(T(-10)));
+    await push(
+      start({ startedAt: T(-2), done: [], active: true, updatedAt: T(-2) }),
+    );
+    expect(db.planProgress.rows[0]).toMatchObject({
+      startedAt: new Date(T(-2)),
+      deletedAt: null,
+      tombstonedAt: null,
+      active: true,
+    });
+  });
+
+  it('on a tie the delete wins; a repeated delete writes nothing', async () => {
+    const { db, push, writes } = withPlan();
+    await push(start({ done: [1], updatedAt: T(-10) }));
+    await push(leave(T(-10)));
+    expect(db.planProgress.rows[0].deletedAt).toEqual(new Date(T(-10)));
+    const before = writes();
+    expect(await push(leave(T(-10)))).toEqual(OK);
+    expect(await push(start({ done: [1], updatedAt: T(-10) }))).toEqual(OK);
+    expect(writes()).toBe(before);
+  });
+
+  it('a delete for a plan the user never synced leaves a tombstone; an unknown plan is refused', async () => {
+    const { db, push } = withPlan();
+    expect(await push(leave(T(-5)))).toEqual(OK);
+    expect(db.planProgress.rows[0]).toMatchObject({
+      userId: USER,
+      planId: 'gospels-30',
+      startedAt: new Date(T(-5)),
+      deletedAt: new Date(T(-5)),
+    });
+    expect(await push(leave(T(-5), 'no-such-plan'))).toEqual(
+      refused('UNKNOWN_PLAN'),
+    );
   });
 });
 

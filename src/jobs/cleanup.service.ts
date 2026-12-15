@@ -10,6 +10,22 @@ import { RedisService } from '../redis/redis.service';
  */
 export const TOMBSTONE_MAX_AGE_DAYS = 90;
 
+/**
+ * Push outbox rows that are done (SENT, SKIPPED or FAILED) are deleted this long after
+ * `settledAt` (block 4.3). 30 days covers "I never got that push" questions and a month of
+ * delivery stats, while the table stays small (one row per push). Receipts are read within
+ * a day, and the inbox items the rows point at are kept (they are the user's).
+ */
+export const PUSH_OUTBOX_MAX_AGE_DAYS = 30;
+
+/**
+ * Invite codes (block 4.5) are deleted once dead (expired, or revoked) for this long: the
+ * same 30 days after which a code may be given out again (`INVITE_REUSE_AFTER_MS`), so a
+ * purge never frees a code sooner. Counted from `expiresAt`, which a revoke leaves as it was
+ * (so a revoked code goes 30 days after the end of its 7, as `issueInvite` reuses it).
+ */
+export const INVITE_MAX_AGE_DAYS = 30;
+
 /** Rows per DELETE statement: each one is short, so it never holds locks for long. */
 export const CLEANUP_BATCH_SIZE = 1000;
 
@@ -34,6 +50,7 @@ export const TOMBSTONE_TABLES = {
   Bookmark: ['id'],
   PrayerPoint: ['userId', 'id'],
   SermonNote: ['userId', 'sermonId'],
+  PlanProgress: ['userId', 'planId'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type TombstoneTable = keyof typeof TOMBSTONE_TABLES;
@@ -43,6 +60,8 @@ export type CleanupResult =
   | {
       tombstones: Record<TombstoneTable, number>;
       emailTokens: number;
+      pushOutbox: number;
+      invites: number;
     };
 
 /**
@@ -53,7 +72,9 @@ export type CleanupResult =
  *   is recorded in `SyncPurge`; a phone whose cursor is below it may have
  *   missed a delete and is told to resync (`resync: true` on pull). Deleting
  *   a row doesn't touch any live row's `rev`, so it needs no user sync lock;
- * - deletes expired `EmailToken` rows.
+ * - deletes expired `EmailToken` rows;
+ * - deletes `PushOutbox` rows settled (SENT, SKIPPED, FAILED) over 30 days ago;
+ * - deletes `CircleInvite` rows that expired over 30 days ago (revoked ones included).
  *
  * Every delete runs in batches of CLEANUP_BATCH_SIZE rows, each its own short
  * statement, picked with FOR UPDATE SKIP LOCKED so it never waits on (or
@@ -103,14 +124,28 @@ export class CleanupService {
         'expiresAt',
         now,
       );
+      // settledAt is null while a row waits or is being sent, so those are never picked.
+      const pushOutbox = await this.deleteInBatches(
+        'PushOutbox',
+        ['id'],
+        'settledAt',
+        new Date(now.getTime() - PUSH_OUTBOX_MAX_AGE_DAYS * 24 * 3600 * 1000),
+      );
+
+      const invites = await this.deleteInBatches(
+        'CircleInvite',
+        ['code'],
+        'expiresAt',
+        new Date(now.getTime() - INVITE_MAX_AGE_DAYS * 24 * 3600 * 1000),
+      );
 
       const summary = Object.entries(tombstones)
         .map(([t, n]) => `${t}=${n}`)
         .join(' ');
       this.logger.log(
-        `Cleanup done: tombstones ${summary}; expired email tokens=${emailTokens}`,
+        `Cleanup done: tombstones ${summary}; expired email tokens=${emailTokens}; old push outbox rows=${pushOutbox}; dead invite codes=${invites}`,
       );
-      return { tombstones, emailTokens };
+      return { tombstones, emailTokens, pushOutbox, invites };
     } finally {
       await this.releaseLock(token);
     }

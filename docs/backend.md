@@ -49,7 +49,7 @@ The schema is in `prisma/schema.prisma`. The main groups:
 | Bible           | `ChapterRead`, `BiblePosition`, `Highlight`, `Bookmark`                                                                                    | USFM book codes                                     |
 | Prayer          | `PrayerPoint`, `PrayerPointVerse`, `PrayerSession`, `PrayerSessionPoint`                                                                   | Text encrypted (section 7)                          |
 | Sermons         | `Sermon`, `SermonSyncRun`, `SermonProgress`, `SermonNote`                                                                                  | Sermon id = YouTube id; note text encrypted         |
-| Plans           | `ReadingPlan`, `PlanProgress`                                                                                                              | Plans are seeded                                    |
+| Plans           | `ReadingPlan`, `PlanProgress`                                                                                                              | Plans are seeded; served by `GET /plans`            |
 | Inbox and push  | `InboxItem`, `PushOutbox`                                                                                                                  | Outbox pattern                                      |
 | Circles         | `Circle`, `CircleInvite`, `CircleMember`, `Nudge`, `GapCover`, `Testimony`, `TestimonyAmen`, `CircleRequest`, `RequestPrayer`, `Challenge` | Rules enforced by unique constraints where possible |
 | Word of the day | `Verse`, `UserThemeScore`, `WordOfTheDay`, `VerseFeedback`                                                                                 | See section 12                                      |
@@ -126,6 +126,8 @@ Their shapes (the app's stores, plus what sync needs):
 { "type": "sermonNote", "op": "delete", "data": { "sermonId": "dQw4w9WgXcQ", "updatedAt": "…" } }
 ```
 
+Leaving a reading plan (block 4.0a, a plain type) is `{ "type": "planProgress", "op": "delete", "data": { "planId": "gospels-30", "updatedAt": "…" } }`.
+
 - `prayerPoint.updatedAt` isn't in the app's store yet: the phone stamps it on every edit. `createdAt` defaults to the first `updatedAt`; `answeredAt` and `testimony` are left out of a pull when empty, as in the app.
 - Verses travel as the app's display text (the app's `parseRef` makes them); they are stored as book / chapter / verses and come back in the app's tidy form ("phil 4:6-7" → "Philippians 4:6–7"). Numbers are read as `parseRef` reads them (any number of digits: "Genesis 1:0001" is Genesis 1:1). A reference the server can't read, or that is out of range (unknown book, chapter past the book, verse 0 or past 176, end verse past 176, over 60 characters), is **dropped and the point kept** with its other verses; the drop is logged by count only, never the text. A verse item that isn't `{ ref: string, suggested: boolean }`, or more than 20 verses, still refuses the change (`VALIDATION_FAILED`).
 - `prayerSession.finishedAt` is required: the moment "Amen" was tapped, or `null` while a session is still going. `startedAt` defaults to `minutes` before it finished. The app has no session ids yet: it makes them (UUIDs).
@@ -154,19 +156,19 @@ The lock is taken before any insert or update, so the `rev` trigger runs while i
 
 ### Merging rules
 
-| Type (`type`)                  | Rule                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dayTrack`, `graceDay`         | Add-only, one per user + day (+ track). Already there = applied, nothing to do (even if the day is now outside the window, so a retried push isn't refused). New ones pass the date window; grace days also the monthly limit (section 4).                                                                                                                                                          |
-| `milestone`                    | Add-only, one per user + days (7, 30, 100).                                                                                                                                                                                                                                                                                                                                                         |
-| `chapterRead`                  | Add-only, one per user + chapter. Reading again only moves `firstReadAt` earlier or `lastReadAt` later; a chapter already there sent without times changes nothing.                                                                                                                                                                                                                                 |
-| `highlight`, `bookmark`        | One per user + verse. Latest `at` wins; a delete is a newer edit that leaves a tombstone (`deletedAt`), so an older edit from another phone can't bring it back. On a tie the delete wins. A delete for a verse the server never saw still leaves a tombstone.                                                                                                                                      |
-| `sermonProgress`               | Per sermon, latest `updatedAt` wins `positionSec`; `watchedAt` is add-only (earliest kept, never cleared). The sermon must exist.                                                                                                                                                                                                                                                                   |
-| `planProgress`                 | Per plan, latest `updatedAt` wins the whole row (`startedAt`, `done`, `active`). The plan must exist (seeded from the app's `reading-plans.json`).                                                                                                                                                                                                                                                  |
-| `biblePosition`, `preferences` | One row per user, latest `updatedAt` wins. `preferences` fields are optional: only those sent change. Sign-up's default preferences carry `updatedAt` = 1970, so the phone's own settings always win.                                                                                                                                                                                               |
-| `inboxItem`                    | Read / dismissed only (`readAt`, `dismissedAt`), add-only (earliest kept). Items are made by the server; an id the user doesn't have is refused.                                                                                                                                                                                                                                                    |
-| `prayerPoint`, `sermonNote`    | Per row, latest `updatedAt` wins the whole row (a point's verse list is replaced, in the order sent). A delete leaves a tombstone with its text wiped (and a point's themes, testimony and verses), so an older edit can't bring it back; a newer one can. On a tie the delete wins. Point ids are per user; a note's sermon must exist. Themes are recomputed from the text on every winning edit. |
-| `prayerSession`                | Written once; the only later change taken is finishing it (stored unfinished, incoming finished), which replaces minutes, points, note and `pointIds`. `finishedAt` is never cleared and the day never changes. No delete (the app never deletes one). A finished session ticks Prayer (section 5). Days after today + 1 are refused; older days are kept for the journal but tick nothing.         |
-| `dayTrack` for `prayer`        | Prayer is ticked by a finished `prayerSession` (section 5). A pushed prayer tick is applied when the tick is already there (the app pushes the session first) and refused with `PRAYER_NEEDS_SESSION` otherwise (except in the first sign-in upload).                                                                                                                                               |
+| Type (`type`)                  | Rule                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dayTrack`, `graceDay`         | Add-only, one per user + day (+ track). Already there = applied, nothing to do (even if the day is now outside the window, so a retried push isn't refused). New ones pass the date window; grace days also the monthly limit (section 4).                                                                                                                                                                                  |
+| `milestone`                    | Add-only, one per user + days (7, 30, 100).                                                                                                                                                                                                                                                                                                                                                                                 |
+| `chapterRead`                  | Add-only, one per user + chapter. Reading again only moves `firstReadAt` earlier or `lastReadAt` later; a chapter already there sent without times changes nothing.                                                                                                                                                                                                                                                         |
+| `highlight`, `bookmark`        | One per user + verse. Latest `at` wins; a delete is a newer edit that leaves a tombstone (`deletedAt`), so an older edit from another phone can't bring it back. On a tie the delete wins. A delete for a verse the server never saw still leaves a tombstone.                                                                                                                                                              |
+| `sermonProgress`               | Per sermon, latest `updatedAt` wins `positionSec`; `watchedAt` is add-only (earliest kept, never cleared). The sermon must exist.                                                                                                                                                                                                                                                                                           |
+| `planProgress`                 | Per plan, latest `updatedAt` wins the whole row (`startedAt`, `done`, `active`). Leaving a plan is a delete (`{ planId, updatedAt }`) that leaves a tombstone with the progress wiped, as for highlights: an older tick can't bring it back, a newer start or restart can, on a tie the delete wins, and a delete for a plan the server never saw still leaves one. The plan must exist (seeded, section 8), hidden or not. |
+| `biblePosition`, `preferences` | One row per user, latest `updatedAt` wins. `preferences` fields are optional: only those sent change. Sign-up's default preferences carry `updatedAt` = 1970, so the phone's own settings always win.                                                                                                                                                                                                                       |
+| `inboxItem`                    | Read / dismissed only (`readAt`, `dismissedAt`), add-only (earliest kept). Items are made by the server (`notify`, and a milestone's badge when a `milestone` is first stored, same transaction, fixed id `srv-milestone-<days>-<userId>`); an id the user doesn't have is refused. Pull sends the app's `InboxItem` shape with `createdAt` instead of `minutesAgo`.                                                        |
+| `prayerPoint`, `sermonNote`    | Per row, latest `updatedAt` wins the whole row (a point's verse list is replaced, in the order sent). A delete leaves a tombstone with its text wiped (and a point's themes, testimony and verses), so an older edit can't bring it back; a newer one can. On a tie the delete wins. Point ids are per user; a note's sermon must exist. Themes are recomputed from the text on every winning edit.                         |
+| `prayerSession`                | Written once; the only later change taken is finishing it (stored unfinished, incoming finished), which replaces minutes, points, note and `pointIds`. `finishedAt` is never cleared and the day never changes. No delete (the app never deletes one). A finished session ticks Prayer (section 5). Days after today + 1 are refused; older days are kept for the journal but tick nothing.                                 |
+| `dayTrack` for `prayer`        | Prayer is ticked by a finished `prayerSession` (section 5). A pushed prayer tick is applied when the tick is already there (the app pushes the session first) and refused with `PRAYER_NEEDS_SESSION` otherwise (except in the first sign-in upload).                                                                                                                                                                       |
 
 A change that doesn't change anything doesn't write (every write bumps `rev`), so pushing the same batch twice leaves `rev` where it was.
 
@@ -243,10 +245,12 @@ From the handoff doc, enforced here:
    - `POST /circles/:id/gaps { memberId, sessionId }` needs a **finished** session by the caller from today. The server checks `finishedAt` is set.
    - `(GapCover.byUserId, sessionId)` is unique (session ids are per user): one session covers one person once.
    - One cover per member per day (`@@unique([circleId, forUserId, forLocalDate])`).
-   - The weekly limit (`standInGapPerWeek`) is checked by counting covers for `(circleId, byUserId, weekStart)` inside a serializable transaction.
+   - The weekly limit (`standInGapPerWeek`) is checked by counting covers for `(circleId, byUserId, weekStart)` (Monday of the coverer's local week) under the circle's row lock (`FOR UPDATE`), which serializes every cover in a circle as a serializable transaction would, without a retry loop. The session's row is locked too, so one session can't cover in two circles at once.
+   - "From today" = the session's `localDate` is the coverer's local today. The covered member must be a doer, not done and not covered on their own today. Checked twice: from a fresh board before the transaction, and again inside it after the circle and session locks, holding the member's **sync lock** (the lock a sync push writes `DayTrack` under), so a session the member syncs in between is seen and the cover refused (`409 MEMBER_ALREADY_DONE` / `MEMBER_ALREADY_COVERED`). Lock order: circle, session, sync locks (the same lock `notify` takes a moment later).
    - This fixes the app's known gap: the cover is only recorded when the session is finished.
+   - The board (§8 "Boards") compares a cover's `forLocalDate` with the **covered member's** local day.
 5. **"I prayed for this"** adds a `RequestPrayer` row (unique per request, member and day). It never ticks Prayer.
-6. **Nudges:** one per sender, per person, per circle, per day (unique constraint).
+6. **Nudges:** one per sender, per person, per circle, per day: the **sender's** local day (unique constraint). Only to a doer who isn't done or covered today, never yourself. Done / covered is checked again inside the transaction under the member's sync lock, as for a cover.
 
 ---
 
@@ -300,11 +304,13 @@ The app sends the Google ID token. The server checks it with `google-auth-librar
 
 **Not encrypted:** data that isn't free text: done days, grace days, chapters read, Bible position, highlights, bookmarks, sermon progress, preferences. The server needs these in plain form for streaks, boards and the word of the day.
 
-**Contexts.** Each encrypted field has its own context (in the AAD), so a ciphertext moved to another column doesn't decrypt: `prayerPoint.text`, `prayerPoint.testimony`, `prayerSession.note`, `sermonNote.stoodOut`, `sermonNote.action`, `sermonNote.verses`. Sermon note verses are typed freely in the app, so they are user-written text: stored as one encrypted JSON list (`SermonNote.versesEnc`). Prayer point verses are real references picked or checked by the app, stored plain (`PrayerPointVerse`), like highlights. Empty optional texts are stored as `null`.
+**Contexts.** Each encrypted field has its own context (in the AAD), so a ciphertext moved to another column doesn't decrypt: `prayerPoint.text`, `prayerPoint.testimony`, `prayerSession.note`, `sermonNote.stoodOut`, `sermonNote.action`, `sermonNote.verses`, and for what members share with a circle (block 4.8, always the author's key) `circleTestimony.answered`, `circleTestimony.text`, `circleRequest.text`. Sermon note verses are typed freely in the app, so they are user-written text: stored as one encrypted JSON list (`SermonNote.versesEnc`). Prayer point verses are real references picked or checked by the app, stored plain (`PrayerPointVerse`), like highlights. Empty optional texts are stored as `null`.
 
 **What the algorithm may use:** when a prayer point is saved, the server reads it in memory once to work out its **themes** (section 12) and stores only those tags in `PrayerPoint.themes`, unencrypted (the word of the day reads them; they say "healing", never the words). They are worked out again on every winning edit and cleared on delete. The text itself is never logged, sent to analytics, or shown to anyone else.
 
 **Sharing is a copy:** sharing a point with a circle creates a separate `CircleRequest` with its own text. Editing or deleting the private point doesn't change what was shared, and the circle never reads the private row.
+
+**Shared text in lists (block 4.8):** testimonies and requests are decrypted per request, in memory, for a member of that circle, loading each author's key once per list. A row that doesn't decrypt (tampered, wrong key) is left out of the list and logged by id and error class only, like a private row in a pull. Nothing shared is ever put in a notification. Staff can't read them (no admin route decrypts them) unless someone reports one (5.5).
 
 **Logging:** request logs never include bodies for `/sync`, `/me/points` or circle text endpoints. Checked in 3.4b: pino-http logs only the request id, method and path (`src/config/logger.config.ts`; bodies are never serialized), and Sentry's `dataCollection` has `httpBodies: []`, no headers, cookies, query strings or user info (`src/instrument.ts`, unit-tested). An e2e captures every log line while pushing distinctive text and finds none.
 
@@ -314,22 +320,74 @@ The app sends the Google ID token. The server checks it with `google-auth-librar
 
 - Small and invite-only: 12 members, 2 for partner circles. No public list or search.
 - Invite codes: `LAMBA-` + 4 characters from `A–Z` and `2–9` without `0 O 1 I L`. 7-day expiry. Asking for a new code revokes the old one. Codes are case-insensitive.
-- `GET /invites/:code` before joining returns the circle name, member count and whether it's full. Unknown, expired or revoked → 404 with code `INVITE_INVALID`; full → 409 `CIRCLE_FULL`.
-- Joining checks the member limit inside a transaction, so two people can't take the last seat at once.
+- `GET /invites/:code` before joining returns the circle name, member count and whether it's full. Unknown, expired or revoked → 404 with code `INVITE_INVALID`; full → 409 `CIRCLE_FULL` (on accept; the look-up answers with `full: true` so the app can show its "circle is full" screen).
+- Joining checks the member limit inside a transaction, so two people can't take the last seat at once (under the circle's row lock; see below).
+- **At most 20 circles per person**, owned or joined (`409 CIRCLE_LIMIT_REACHED`), checked under a per-user lock so parallel requests can't pass it together. Creating is limited to 10 an hour per user.
+
+### Circle endpoints (block 4.4)
+
+- `POST /v1/circles` `{ name, type, challenge }` (the app's `NewCircle`; `Idempotency-Key` required) → `201` the app's `Circle`. The creator is the owner and a doer.
+- `GET /v1/circles` (mine, oldest first), `GET /v1/circles/:id`, `PATCH /v1/circles/:id` `{ name?, challenge? }`, `DELETE /v1/circles/:id` (204), `PATCH /v1/circles/:id/me/notifications` `{ finishes?, nudges?, evening? }` (the caller's own switches; `evening` is off by default, as in the app).
+- **Who may:** any member reads the circle and sets their own switches; owner and admins rename and change the challenge (`403 CIRCLE_ADMIN_ONLY` otherwise); only the owner deletes (`403 CIRCLE_OWNER_ONLY`). Anyone outside the circle gets `404 CIRCLE_NOT_FOUND`, the same answer as for a circle that doesn't exist, so ids can't be probed.
+- **The challenge:** the client names it (`id`, unknown → `400 UNKNOWN_CHALLENGE`); the server sets the label (its title), rule, length and start day (the caller's local today). The same id again keeps the start day; `null` stops it.
+- **What members see of each other:** user id, name, an avatar colour (by join order), role and badge. Never an email or anything private. Until later blocks fill them: `doneToday: false` / `detail: ""` (4.6), testimonies and requests only in one circle's response (see below), a placeholder `partner` (4.6 / 4.7; `partnerId` is the other member once there are two).
+- **The challenge's minutes** (prayer challenges, 5–120 like the app's stepper) are the circle's own (`Circle.challengeMinutes`); without them, the challenge's default.
+- **Deleting** removes the circle and everything in it at once (hard delete), after telling every other member (`circleDeleted`, in the same transaction). `deletedAt` is for staff closing a circle (5.4); a closed circle is 404 to everyone.
+
+### Invites and members (block 4.5)
+
+- **Codes.** A circle gets its first code when it is created (the app goes to the invite screen next). Every member sees the live code (`inviteCode`, `inviteExpiresOn` = its last day on their calendar); the app lets anyone share it. An expired code shows as `null`. Only the owner and admins renew it: `POST /v1/circles/:id/invite` revokes the old code and makes a new one for exactly 7 days. **Removing a member renews it too** (same transaction and lock as the removal): the code the removed person knows stops working at once, so they can only come back with a code someone sends them again ("You can join again if someone sends you a new code"). Leaving on your own keeps the code. Every member seeing the code is a decision (Phase 4 decision B): any member may invite, as in the app. One live code per circle (a partial unique index). Stored upper case; what people type is normalised like the app's `normalizeCode`. A code dead for 30 days may be given out again; never sooner, so an old code in a chat can't open someone else's circle. The daily cleanup deletes codes 30 days after they expire (revoked ones included), so the table doesn't grow with every renewal.
+- **Look-up:** `GET /v1/invites/:code` → `{ id, code, name, type, memberCount, maxMembers, full, isMember, challenge, owner: { name, color }, expiresOn }`. Nothing else: no member list, no emails.
+- **Accept:** `POST /v1/invites/:code/accept { role: "doer" | "supporter" }`, `Idempotency-Key` required → 201 and the circle. Already a member → 200 and the circle, nothing changed. Someone who left or was removed rejoins as a new member (no badge, default switches).
+- **Race and cap.** Joining takes the joiner's per-user circle lock (the one create takes for the 20-circle cap), then the circle's row lock (`SELECT … FOR UPDATE`), and only then counts seats (`409 CIRCLE_FULL`) and the person's circles (`409 CIRCLE_LIMIT_REACHED`). Everything that changes who is in a circle (join, leave, remove, role and badge, renew, rename / change the challenge, delete, account deletion) takes the circle's row lock, always after any per-user lock and in circle-id order, so the locks can't deadlock. A transaction takes all its circle locks before `notify` takes anyone's sync lock (account deletion locks every circle it leaves first, then hands them over).
+- **Members:** `PATCH /v1/circles/:id/members/:memberId { role?, badge? }` and `DELETE /v1/circles/:id/members/:memberId` (`memberId` a user id, or `me`). See "Roles" for who may do what. Leaving or removal marks the row `leftAt` (rejoining revives it).
+- **Notifications:** the owner hears when someone joins; a removed person gets an inbox line (no push); a new owner is told; deleting tells everyone else. Role and badge changes and ordinary leaves notify nobody.
+- **Rate limits:** look-up and accept, each 10 an hour per user and 30 an hour per IP (section 15).
+
+### Testimonies and requests (block 4.8)
+
+- **Testimony wall** (`/v1/circles/:id/testimonies`): any member shares (`{ answered, text, pointId? }`; `answered` ≤ 60, `text` ≤ 5000), reads (newest first, cursor pages, Amen count and whether you said Amen) and says Amen once (and takes it back). Sharing again with the same `pointId` updates your testimony in place. A new one tells the others "God answered!" (`answered`, no text).
+- **Prayer requests** (`/v1/circles/:id/requests`): any member asks (≤ 200 characters; the others get `requestNew`), and prays: "I prayed for this" counts once per member per day, on the member's own calendar (`User.timezone`), and **never ticks Prayer** (section 5). The asker hears "Mummy and 2 others prayed for your request" (batched 15 minutes; not for your own request). Only the asker marks it answered.
+- **Who removes:** the author, or the circle's owner or an admin (they already look after who is in the circle); anyone else `403 REMOVE_NOT_ALLOWED`. Removing is permanent.
+- **In the circle:** `GET /v1/circles/:id` (and every route that returns one circle) carries the newest 20 of each, `testimonyCount` and the cursors for older ones. The circle list and the invite look-up never carry any.
+- **Leaving** keeps your testimonies and requests in the circle (shown without a member); **deleting your account** removes them, with your Amens and prayers.
+- **Moderation:** `hiddenAt` (set by 5.5 at three open reports) leaves a row out of every list.
+
+### Nudges and stand in the gap (block 4.7)
+
+- `POST /v1/circles/:id/nudges { memberId }` and `POST /v1/circles/:id/gaps { memberId, sessionId }`, any member, `Idempotency-Key` required; both return `201` and the circle. Rules in section 5 (items 4 and 6). The app pushes the finished session through sync first; a session the server hasn't seen is `404 SESSION_NOT_FOUND`.
+- The member hears about it (`nudge`, `gapCover`; the push respects their `notifyNudges`, the app's "Nudges and stand in the gap" switch). No private text: the session's note never leaves its owner.
+- Every circle response carries the viewer's own `nudgedToday` and `gaps: { coveredToday, leftThisWeek }`, and in partner circles `partner.stoodInGap` (`{ note: "", date }`) when the partner covered the viewer today or yesterday. Nothing else about who nudged or covered whom.
+- A cover clears the circle's cached board after the commit.
+
+### Challenges and reading plans
+
+The backend owns both lists; the app fetches them and keeps its bundled files only as the first-launch fallback.
+
+- **`GET /v1/challenges`** and **`GET /v1/plans`**: public, the app's shapes (`challenges` in the app's `circles.json`; its `reading-plans.json`), in the app's order (`sortOrder`). An `ETag` (a hash of the body) and `Cache-Control: public, max-age=300`; `If-None-Match` gets 304. Hidden plans are left out.
+- **`GET /v1/plans/mine`** (signed in): every plan the caller is on (progress they haven't left), hidden ones included, same shape and order, `Cache-Control: private, no-cache` with an ETag. A new phone of someone on a plan staff hid gets its days from here.
+- Seeded from `prisma/data/challenges.json` and `prisma/data/reading-plans.json` (copies of the app's files). The seed upserts every field from the files, writes nothing when a row already matches, and never deletes: circles point at challenges and people have progress on plans. A plan is retired by setting `hidden` (staff, 5.3); a hidden plan still takes progress from people already on it.
+- **Which track a challenge counts** (`Challenge.track`, read by boards): the app's rule (`trackForChallenge`): a `reading` challenge counts the Bible track, every other one Prayer. "Fasting & prayer" and "40 days of thanks" are therefore counted by prayer alone; the app records no fasting and no thank-you notes.
 
 ### Boards
 
 A board shows, for each member: name, colour, role, and **done today** (from `DayTrack` for the challenge's track, using that member's own local day), plus "covered" if a `GapCover` exists.
 
-- Built by `board.service.ts` with one query for all members.
-- Cached in Redis for 60 seconds per circle, and cleared when any member's relevant `DayTrack` or a `GapCover` changes.
-- Returns nothing else about members. No prayer counts, no minutes, no streak beyond the shared circle streak.
+- Built by `board.service.ts` with one query for all members (of every circle asked for), part of `GET /circles` and `GET /circles/:id`; there is no separate board route.
+- **Who counts:** doers only. Supporters show "Cheering" and never hold the circle back. A cover counts as done for the circle (`doneToday: true`, "Covered by Bisi"), never for the covered person's own streak.
+- **`detail`**, in the app's words: "Prayed 30 min" (today's finished sessions' minutes; "Prayed today" for a tick with no session), "Read today" for reading challenges (not what they read), "Covered by …", "Cheering", or "" when not yet (the app already shows "Not yet"). Never a prayer, note, point or request.
+- **Shared circle streak** (`partner.streak`; the app's `Circle` has no streak for family and group circles): the personal streak rule applied to circle days. A circle day is kept when every doer who had joined by then did the track on that day of their own calendar, or was covered. It ends on the circle's today, or yesterday while today isn't kept yet. **The circle's today is the earliest of its doers' todays**, so a day is never lost before everyone has had all of it (Lagos reaches the 16th while Los Angeles is still on the 15th). Counted from the challenge's start, at most 366 days; no challenge, no streak; personal grace days don't count.
+- **Partner circles** also get the partner's `todayTracks` ("Bible", "Prayer · 25 min", "Sermons"). `focus` stays "" (the app has no daily focus outside its sample data).
+- Cached in Redis for 60 seconds per circle (`board:{circleId}`). Cleared after a sync push that made a `DayTrack` or finished a prayer session (one lookup of the user's circle ids, after the commit), and by 4.7 after a gap cover. A cached board that no longer fits (a member's day turned, members, roles or the challenge changed) is computed again. Redis down: computed without the cache.
+- Returns nothing else about members: no counts of sessions, no streak beyond the shared circle streak, nothing they wrote.
 
 ### Roles
 
-- `badge`: `OWNER` (one per circle) or `ADMIN`. Owner and admins can rename, change the challenge, manage roles, remove members, renew the code.
-- `role`: `DOER` (does the challenge, appears on the board) or `SUPPORTER` (prays, nudges, covers; not counted on the board).
-- When the owner leaves, ownership passes to the oldest admin, then the oldest member. An empty circle is deleted.
+- `badge`: `OWNER` (one per circle) or `ADMIN`. Owner and admins can rename, change the challenge, manage roles, remove members, renew the code, and remove any testimony or prayer request.
+  - Only the owner makes or unmakes admins (`403 CIRCLE_OWNER_ONLY`), and only the owner removes an admin; admins remove plain members.
+  - Nobody removes the owner or changes the owner's badge (`403 CIRCLE_OWNER_PROTECTED`). Only the owner deletes the circle.
+- `role`: `DOER` (does the challenge, appears on the board) or `SUPPORTER` (prays, nudges, covers; not counted on the board). Anyone changes their own; the owner and admins change anyone's.
+- When the owner leaves (or deletes their account), ownership passes to the oldest admin, then the oldest member (by when they joined). An empty circle is deleted.
 
 ---
 
@@ -339,29 +397,40 @@ A board shows, for each member: name, colour, role, and **done today** (from `Da
 
 When something happens (nudge, gap cover, request, prayer, testimony, invite, new sermon):
 
-1. In the **same transaction** as the action, insert the `InboxItem` for each recipient and a `PushOutbox` row.
-2. A BullMQ worker picks up `PENDING` rows where `sendAfter <= now`, checks the recipient's switches (`Preferences.notifyCircles`, the member's circle `notify*` fields), sends through Expo, and marks the row `SENT`, `SKIPPED` or `FAILED` (retry up to 5 times with backoff).
+1. In the **same transaction** as the action, `notify(tx, { kind, to, params })` (`src/modules/notifications/`) inserts the `InboxItem` for each recipient and a `PushOutbox` row. It takes each recipient's sync lock first (inbox items are synced rows). Kinds, texts and switches are in `notification-kinds.ts`; no private text (requests, testimonies) ever goes in a notification.
+2. The worker (`push` queue, job `send` every 5 seconds) claims due rows (`PENDING`, `sendAfter <= now`) with `FOR UPDATE SKIP LOCKED`, marking them `SENDING`, so several workers never send one twice; a row left `SENDING` by a dead worker is taken back after 2 minutes. It checks the recipient's switches **at send time** (`Preferences.notifyCircles` or `notifyDailyReminder`, and for circle kinds membership and the member's `notify*`), sends one message per device through Expo, and marks the row `SENT`, `SKIPPED` (switch off, not a member, no device) or `FAILED`. Retryable failures (network, 5xx, 429, rate exceeded) wait 30 s, 1, 2, 4 minutes; the 5th failed try is `FAILED`.
 
-This means a push is never sent for something that didn't save, and a crash never loses one.
+It polls instead of being woken: `notify` runs inside an uncommitted transaction, so a job queued from it could run before the row exists, or after a rollback.
+
+This means a push is never sent for something that didn't save, and a crash never loses one. Settled rows are deleted by the daily cleanup 30 days later.
 
 ### Batching
 
-"Someone prayed for your request" uses `batchKey = prayed:<requestId>`.
+Generic: a kind can have `batch: { key, windowMs }`. "Someone prayed for your request" uses `batchKey = prayed:<requestId>`, 15 minutes.
 
 - The first prayer creates the `PushOutbox` row with `sendAfter = now + 15 minutes`, so it waits.
-- More prayers inside that window find the `PENDING` row with the same key and update it ("Mummy and 2 others prayed for your request") instead of adding a new one.
-- After it sends, the next prayer starts a new 15-minute window.
-- The `InboxItem` is updated the same way, so the inbox shows one line per request, not one per person.
+- More prayers inside that window find the `PENDING` row with the same key and update it ("Mummy and 2 others prayed for your request") instead of adding a new one. The same person twice counts once. A partial unique index allows one `PENDING` row per user and key.
+- After the worker takes it, the next prayer starts a new 15-minute window (and a new inbox line).
+- The `InboxItem` is updated the same way, and shows as unread again, so the inbox shows one line per request per window, not one per person.
 
 ### Tokens
 
-- `POST /me/push-token` on start-up after permission; replace on change.
-- `DELETE /me/push-token` on sign-out.
-- Remove tokens Expo reports as `DeviceNotRegistered`.
+- `POST /me/push-token { token, platform }` on start-up after permission; replace on change. Only `ExponentPushToken[…]` / `ExpoPushToken[…]`, platform `ios` / `android`. Upsert by token: a token another user had (shared or resold phone) moves to the caller.
+- **A device is a session** (a phone, signed in): Redis remembers each session's token (`push-token:session:{sid}`, the session's TTL), so a new token from the same session replaces the old one, and sign-out removes it. At most 10 tokens per user; the least recently seen go first.
+- `DELETE /me/push-token` (`{ token }`, or no body for this session's token) on sign-out. `POST /auth/sign-out` also removes the session's token, as a backstop.
+- Remove tokens Expo reports as `DeviceNotRegistered`: at once from a send's ticket, or from its receipt (read 15 minutes after the send by the `receipts` job, every 5 minutes, for up to a day). Only the row the push went to: same user, and `lastSeenAt <= sentAt` (every `POST /me/push-token` sets `lastSeenAt`). A token registered again since the send (a reinstall) or moved to another account is kept.
+- **Token takeover is an accepted risk** (Phase 4 decision D): registering a token another account holds moves it to the caller, so a shared or resold phone gets the new owner's pushes. The cost: someone who learns another phone's Expo token could register it to their own account, and that phone would stop getting its owner's pushes (and get theirs) until it registers again on the next start-up. Pushes carry no private text, and Expo only delivers to the device that really has the token, so nothing is read by the wrong person; we accept this rather than break the shared / resold-phone case.
+- Global switches are in `Preferences` (synced). Per-circle switches are `CircleMember.notifyFinishes` / `notifyNudges` / `notifyEvening`, set with `PATCH /circles/:id/me/notifications` (block 4.4).
+
+### Circle evening (block 4.9)
+
+Once an hour (minute 1, UTC) the `circle-evening` job picks the stored time zones that are in their 23:00 hour (end of day, the user's decision; the app's own "streak ends tonight" alert is at 20:00), then pages through only the members in those zones who turned the circle's `evening` switch on (off by default), are doers, still in the circle, have Circle activity on and a device. The boards for each page come from one `computeBoards` call. A member who isn't done or covered today (on their own calendar, the board's rules: the challenge's track, Prayer with no challenge) gets `circleEvening`, push only: "3 of 5 done, your turn" / "<circle> · There's still time before midnight.", `/circles/:id`, where 3 and 5 are the board's done and counted doers. One push per circle a member is in; supporters and members already done get nothing. Nothing is sent for a circle where nobody is done yet (0 of N), or once its challenge is past its last day (`startedOn` + `Challenge.days` − 1) on the member's own calendar; a circle with no challenge has no last day and keeps getting it.
+
+Exactly once per member, circle and local day: each one is claimed in Redis first (`SET NX` on `circle-evening:{circleId}:{userId}:{day}`, 48 h), then queued through `notify` in one transaction per circle. A failed transaction releases its claims and the job retries; a crash between the two loses that push for the night rather than sending it twice. (The outbox's batch key `evening:{circleId}:{day}` only guards rows still `PENDING`.)
 
 ### Inbox
 
-`GET /me/inbox` returns server items; read and dismissed state syncs through `InboxItem.readAt` / `dismissedAt` (sync type `inboxItem`, read / dismiss only). Items the phone creates (badges) stay on the phone for now: sync doesn't create inbox items (block 3.4a), so they don't survive a reinstall until a later block decides how to store them.
+`GET /me/inbox?cursor=…&limit=…` returns the caller's server items, newest first, dismissed ones left out, in the app's `InboxItem` shape with `createdAt` (ISO) in place of `minutesAgo`. Read and dismissed state syncs through `InboxItem.readAt` / `dismissedAt` (sync type `inboxItem`, read / dismiss only). Every item the app shows exists on the server: circle items come from `notify`, and a milestone's badge is made when the `milestone` change is first stored (same text as the app's `claimMilestone`). The app's bundled demo items go away.
 
 Local notifications (daily reminder, "streak ends tonight") stay on the phone.
 
@@ -539,17 +608,17 @@ Later, the order can learn from which buttons people tap (log taps locally, sync
 
 All jobs run in the worker process (`npm run start:worker`) on BullMQ.
 
-| Job                   | When                           | Does                                                                                                            |
-| --------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `sermon-sync`         | Weekly, plus "run now"         | Section 10                                                                                                      |
-| `push-sender`         | Continuous                     | Sends `PushOutbox` rows                                                                                         |
-| `word-of-the-day`     | Hourly, users at local 02:00   | Section 12                                                                                                      |
-| `theme-scores`        | Inside `word-of-the-day`       | Recomputes `UserThemeScore`                                                                                     |
-| `tombstone-cleanup`   | Daily                          | Hard-deletes tombstones stored (`tombstonedAt`) over 90 days ago; records the purged `rev` per user (section 3) |
-| `email-token-cleanup` | Daily                          | Removes expired `EmailToken` rows                                                                               |
-| `circle-evening`      | Hourly, members at local 20:00 | "3 of 5 done, your turn" for members who allow it                                                               |
-| `engagement`          | Daily, 03:00 WAT               | Recomputes `UserEngagement` (last active, segment, streak) for everyone                                         |
-| `campaign-sender`     | Continuous                     | Sends scheduled campaigns, applies opt-outs and the weekly cap                                                  |
+| Job                   | When                            | Does                                                                                                            |
+| --------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `sermon-sync`         | Weekly, plus "run now"          | Section 10                                                                                                      |
+| `push-sender`         | Every 5 s; receipts every 5 min | Sends `PushOutbox` rows; reads Expo receipts and removes dead tokens                                            |
+| `word-of-the-day`     | Hourly, users at local 02:00    | Section 12                                                                                                      |
+| `theme-scores`        | Inside `word-of-the-day`        | Recomputes `UserThemeScore`                                                                                     |
+| `tombstone-cleanup`   | Daily                           | Hard-deletes tombstones stored (`tombstonedAt`) over 90 days ago; records the purged `rev` per user (section 3) |
+| `email-token-cleanup` | Daily                           | Removes expired `EmailToken` rows; `PushOutbox` rows settled 30 days ago; invite codes expired 30 days ago      |
+| `circle-evening`      | Hourly, members at local 23:00  | "3 of 5 done, your turn" for members who allow it (section 9, "Circle evening")                                  |
+| `engagement`          | Daily, 03:00 WAT                | Recomputes `UserEngagement` (last active, segment, streak) for everyone                                         |
+| `campaign-sender`     | Continuous                      | Sends scheduled campaigns, applies opt-outs and the weekly cap                                                  |
 
 Every job is safe to run twice.
 
@@ -560,12 +629,12 @@ Every job is safe to run twice.
 - **Versioned paths:** `/v1/...`. Old app versions keep working; `GET /app-status` (`minVersion`) forces updates only for breaking changes.
 - **Response envelope:** `{ data }` on success; `{ error: { code, message } }` on failure. `message` is friendly and shown as is; `code` is for the app's logic (`INVITE_INVALID`, `CIRCLE_FULL`, `DATE_TOO_OLD`, `EMAIL_IN_USE`, `WRONG_CREDENTIALS`, `GAP_LIMIT_REACHED`, `SESSION_NOT_FINISHED`).
 - **The app unwraps `data` for every endpoint**, including `GET /v1/app-status` and `GET /v1/sermons` (`{ data: { minVersion, … } }`, `{ data: { playlistId, sermons } }`). A client that reads the body directly (as the app's planned `fetchAppStatus` does) sees no `minVersion` or `maintenance` and must be changed to read `body.data`.
-- **Idempotency:** `Idempotency-Key` header on actions that create something (nudge, gap, amen, pray, create circle, add request). Stored in Redis for 24 hours with the first response.
+- **Idempotency:** `Idempotency-Key` header on actions that create something (nudge, gap, amen, pray, create circle, add request), marked `@Idempotent()`. 8–128 of `A–Z a–z 0–9 _ -` (a UUID); required on those routes (missing or malformed → `400 IDEMPOTENCY_KEY_INVALID`). The first successful response (status and body) is stored in Redis for 24 hours, per user and route (the matched route pattern with its params filled in, so `/v1/circles/`, `/v1/Circles` and `/v1/circles` share one record; `canonicalRoutePath`) (the body encrypted with the caller's data key, context `idempotency.response`, since a circle response carries testimonies and requests), and replayed for the same key with `Idempotent-Replayed: true`. Still running → `409 REQUEST_IN_PROGRESS`; same key with a different body or query → `422 IDEMPOTENCY_KEY_REUSED`. Errors (4xx and 5xx) are not stored, so a retry with the same key runs again. Redis down → `503 AUTH_UNAVAILABLE` (fail closed).
 - **Validation:** Zod schemas in each module's `dto/`, shared with the app where possible.
 - **Body errors:** a JSON body over Express's 100 KB limit (2 MB for `POST /sync/push` only) is `413 PAYLOAD_TOO_LARGE`, JSON that doesn't parse is `400`, and any other error carrying a 4xx `status` keeps it. These are the client's fault: never a 500, never logged as errors or sent to Sentry.
 - **Pagination:** cursor-based (`?cursor=…&limit=…`) for lists that grow (inbox, testimonies, requests).
 - **Swagger** at `/docs` outside production.
-- **Rate limits:** default 120 requests a minute per user; tighter on auth and invites. Invite look-up and accept (`GET /invites/:code`, join): 10 an hour per user **and** 30 an hour per IP, because codes are short (about 920,000 possible) and a look-up shows the circle's name. Public reads (`GET /app-status`, `/sermons`, `/sermons/today`) and `/health` are not limited: many phones share one IP on church Wi-Fi. If Redis is down the limiter fails open (requests go through, a warning is logged) rather than answering 500.
+- **Rate limits:** default 120 requests a minute per user; tighter on auth and invites. Invite look-up and accept (`GET /invites/:code`, join): 10 an hour per user **and** 30 an hour per IP (an IPv6 address counted by its /64, which one phone or home line usually holds whole), because codes are short (about 920,000 possible) and a look-up shows the circle's name. Public reads (`GET /app-status`, `/sermons`, `/sermons/today`, `/plans`, `/challenges`) and `/health` are not limited: many phones share one IP on church Wi-Fi. If Redis is down the limiter fails open (requests go through, a warning is logged) rather than answering 500.
 
 ---
 
@@ -574,8 +643,9 @@ Every job is safe to run twice.
 `DELETE /v1/me { password }` (or a fresh Google/Apple sign-in for accounts without a password), in this order. **Fresh** means the provider token's `iat` is within the last 5 minutes (a minute of clock skew into the future is allowed); an older token, or one without `iat`, is `REAUTH_FAILED`. The same holds for confirming an email change with a provider (`PATCH /me`). Normal sign-in doesn't check this.
 
 1. Revoke Sign in with Apple, if linked. If Apple fails, deletion goes on and a retry job (`apple-revoke`, the token sealed with a one-off key wrapped by the master key) revokes it later. The job retries Apple 5xx and network errors; a seal that can't be opened, or Apple answering `400 invalid_grant` / `invalid_client`, fails at once (BullMQ `UnrecoverableError`), since retrying can't help. The token is never logged.
-2. For each circle the user owns: pass ownership (oldest admin, then oldest member) or delete the circle if empty.
+2. For each circle the user owns: pass ownership (oldest admin, then oldest member, who is told) or delete the circle if empty. Done inside the deletion transaction, before the user row goes, the same way as leaving (`handOverCirclesOf`, block 4.5); a circle where they were the only member is deleted.
 3. Remove their circle memberships, requests, testimonies and Amens.
+   Other people's **past inbox items keep the deleted user's display name** (e.g. "Ada nudged you", "Ada and 2 others prayed for your request"): the text was made when it happened and is the recipient's own row (Phase 4 decision E). Only the name, as it was in the text; no email, nothing else of theirs.
 4. Delete push tokens and all sessions.
 5. Delete the user row; their own data cascades and their data key goes with it. Rows that must outlive the user keep their place with the user set to `null`: `AuditLog` (actor and target) and `CampaignRecipient`, so the audit trail and campaign counts stay correct.
 6. Send the "account deleted" email.

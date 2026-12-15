@@ -96,6 +96,7 @@ enum ChallengeKind {
 
 enum OutboxStatus {
   PENDING
+  SENDING // claimed by a worker (claimedAt); taken back if it is still SENDING 2 minutes later
   SENT
   FAILED
   SKIPPED
@@ -545,23 +546,42 @@ model SermonNote {
 
 // ─── Reading plans ──────────────────────────────────────
 
+// The app's ReadingPlan (lamb-app/src/lib/plans.ts), field for field; served by GET /v1/plans.
+// Seeded (upserted) from prisma/data/reading-plans.json. A plan with progress is never deleted:
+// set `hidden` instead (left out of GET /v1/plans, still takes progress from people on it).
 model ReadingPlan {
-  id       String         @id // "gospels-30"
-  title    String
-  days     Json // the app's plan days: [{ book, from, to, title }] (prisma/data/reading-plans.json)
-  progress PlanProgress[]
+  id          String         @id // "gospels-30"
+  title       String
+  icon        String // "book" | "leaf" | "star" | "heart" | "fire"
+  color       String // a theme colour key, e.g. "track-bible"
+  darkText    Boolean?
+  tone        String // "green" | "blue" | "purple" | "orange"
+  summary     String
+  description String
+  minutes     Int
+  readers     Int?
+  meta        String?
+  tag         String?
+  challenge   String? // a Challenge id the plan goes with; plain text, not a foreign key
+  days        Json // the app's plan days: [{ book, from, to?, title }]
+  sortOrder   Int            @default(0) // the app's order (position in the data file)
+  hidden      Boolean        @default(false)
+  updatedAt   DateTime       @updatedAt
+  progress    PlanProgress[]
 }
 
 model PlanProgress {
-  userId    String
-  planId    String
-  startedAt DateTime
-  daysDone  Int[]
-  active    Boolean     @default(false)
-  updatedAt DateTime
-  rev       BigInt      @default(0)
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan      ReadingPlan @relation(fields: [planId], references: [id])
+  userId       String
+  planId       String
+  startedAt    DateTime
+  daysDone     Int[]
+  active       Boolean     @default(false)
+  updatedAt    DateTime
+  deletedAt    DateTime? // the user left the plan (tombstone); a newer start brings it back
+  tombstonedAt DateTime? // server time the delete was stored; cleanup purges by this
+  rev          BigInt      @default(0)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan         ReadingPlan @relation(fields: [planId], references: [id])
 
   @@id([userId, planId])
   @@index([userId, rev])
@@ -589,35 +609,56 @@ model InboxItem {
   @@index([userId, rev])
 }
 
-// Written in the same transaction as the thing that caused it; a worker sends it.
+// Written in the same transaction as the thing that caused it; a worker sends it (block 4.3,
+// src/modules/notifications/push-sender.service.ts).
 model PushOutbox {
-  id          String       @id @default(uuid())
-  userId      String
-  inboxItemId String?
-  channelId   String // "circles" | "reminders"
-  payload     Json
-  batchKey    String? // e.g. "prayed:<requestId>"; first one waits 15 min so later ones merge into it
-  status      OutboxStatus @default(PENDING)
-  attempts    Int          @default(0)
-  sendAfter   DateTime     @default(now())
-  sentAt      DateTime?
-  error       String?
-  inboxItem   InboxItem?   @relation(fields: [inboxItemId], references: [id], onDelete: SetNull)
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String       @id @default(uuid())
+  userId            String
+  inboxItemId       String?
+  kind              String // a NotificationKind (notification-kinds.ts): which switches apply
+  circleId          String? // for circle kinds: the member's notify* switches (no foreign key: a deleted circle just skips)
+  channelId         String // "circles" | "reminders" (the app's Android channels)
+  payload           Json // { title, body, data: { url, inboxItem } }: what Expo gets
+  params            Json? // the kind's text params, kept so a batch can rebuild the text
+  batchKey          String? // e.g. "prayed:<requestId>"; first one waits 15 min so later ones merge into it
+  batchCount        Int          @default(1) // notifications merged into this row
+  status            OutboxStatus @default(PENDING)
+  attempts          Int          @default(0)
+  sendAfter         DateTime     @default(now())
+  claimedAt         DateTime? // when a worker took it (SENDING)
+  sentAt            DateTime?
+  settledAt         DateTime? // when it became SENT, SKIPPED or FAILED (the cleanup counts from it)
+  tickets           Json? // [{ id, token }]: Expo tickets whose receipts are still to be read
+  receiptsCheckedAt DateTime?
+  error             String? // why it was SKIPPED or FAILED (a code, never message text)
+  createdAt         DateTime     @default(now())
+  inboxItem         InboxItem?   @relation(fields: [inboxItemId], references: [id], onDelete: SetNull)
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Plus, in SQL only (Prisma can't express it): a partial unique index on (userId, batchKey)
+  // WHERE status = 'PENDING', so a batch has one waiting row (migration block_4_3_push_outbox).
 
   @@index([status, sendAfter])
+  @@index([status, sentAt])
+  @@index([settledAt])
 }
 
 // ─── Circles ────────────────────────────────────────────
 
+// The app's challenge templates (lamb-app/src/data/circles.json `challenges`); served by
+// GET /v1/challenges. Seeded (upserted) from prisma/data/challenges.json; never deleted by the seed.
 model Challenge {
   id            String         @id // "prayer-21"
   title         String
-  kind          ChallengeKind
+  kind          ChallengeKind // the app's "prayer" | "reading"
   days          Int
-  rule          String
+  rule          String // "Pray {minutes} min daily": the app fills in {minutes}
   minutes       Int?
-  featuredFrom  DateTime?      @db.Date // shown as "This week" in the app
+  icon          String // "hand-heart", "book", …
+  color         String // "prayer", "bible", "teal", …
+  track         Track // the track a done day is counted from (boards, 4.6): READING → BIBLE, PRAYER → PRAYER
+  sortOrder     Int            @default(0) // the app's order (position in the data file)
+  updatedAt     DateTime       @updatedAt
+  featuredFrom  DateTime?      @db.Date // "This week" (not used by the app yet; not served)
   featuredTo    DateTime?      @db.Date
   circles       Circle[]
   orgChallenges OrgChallenge[]
@@ -631,6 +672,7 @@ model Circle {
   standInGapPerWeek Int             @default(1)
   challengeId       String?
   challengeStartOn  DateTime?       @db.Date
+  challengeMinutes  Int? // prayer minutes the circle picked (the app allows 5–120)
   createdAt         DateTime        @default(now())
   deletedAt         DateTime?
   closedByStaffId   String? // closed by moderation
@@ -645,13 +687,15 @@ model Circle {
 }
 
 model CircleInvite {
-  code      String    @id // "LAMBA-7Q2K"
+  code      String    @id // "LAMBA-7Q2K", stored upper case
   circleId  String
-  expiresOn DateTime  @db.Date // 7 days
-  revokedAt DateTime? // set when an owner asks for a new code
+  expiresAt DateTime // createdAt + 7 days
+  revokedAt DateTime? // set when an owner or admin asks for a new code
   createdAt DateTime  @default(now())
   circle    Circle    @relation(fields: [circleId], references: [id], onDelete: Cascade)
 
+  // Partial unique index (raw SQL in block_4_5_invites_and_members): one code per circle
+  // with no revokedAt. A code dead (expired or revoked) for 30 days may be given out again.
   @@index([circleId])
 }
 
@@ -665,10 +709,12 @@ model CircleMember {
   leftAt         DateTime?
   notifyFinishes Boolean      @default(true)
   notifyNudges   Boolean      @default(true)
-  notifyEvening  Boolean      @default(true)
+  notifyEvening  Boolean      @default(false) // the app defaults the 8pm nudge off
   circle         Circle       @relation(fields: [circleId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Partial unique index (raw SQL in block_4_5_invites_and_members): one OWNER per circle
+  // among members still in it (leftAt null).
   @@unique([circleId, userId])
   @@index([userId])
 }
@@ -707,20 +753,21 @@ model GapCover {
 }
 
 model Testimony {
-  id        String          @id @default(uuid())
-  circleId  String
-  userId    String
-  pointId   String? // same pointId again updates this testimony
-  answered  Boolean         @default(true)
-  textEnc   Bytes
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  deletedAt DateTime?
-  circle    Circle          @relation(fields: [circleId], references: [id], onDelete: Cascade)
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  amens     TestimonyAmen[]
+  id          String          @id @default(uuid())
+  circleId    String
+  userId      String
+  pointId     String? // the author's prayer point it came from; the same (author, pointId) again updates
+  answeredEnc Bytes // "What prayer was answered?" (≤ 60 chars), encrypted with the author's key
+  textEnc     Bytes // "What happened" (≤ 5000 chars), encrypted with the author's key
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  hiddenAt    DateTime? // hidden by moderation (5.5): left out of every list
+  circle      Circle          @relation(fields: [circleId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amens       TestimonyAmen[]
 
-  @@unique([circleId, pointId])
+  @@unique([circleId, userId, pointId])
+  @@index([circleId, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model TestimonyAmen {
@@ -741,13 +788,13 @@ model CircleRequest {
   textEnc    Bytes // max 200 chars before encryption; a shared copy, separate from the private point
   createdAt  DateTime        @default(now())
   answeredAt DateTime?
-  deletedAt  DateTime?
+  hiddenAt   DateTime? // hidden by moderation (5.5): left out of every list
   circle     Circle          @relation(fields: [circleId], references: [id], onDelete: Cascade)
   user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   prayers    RequestPrayer[]
 
-  @@index([circleId, createdAt])
-  @@index([pointId])
+  @@index([circleId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, pointId])
 }
 
 model RequestPrayer {

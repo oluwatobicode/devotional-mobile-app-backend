@@ -64,7 +64,7 @@ describe('Mail (e2e)', () => {
 
     const email = await transport.waitFor((e) => e.to === 'ada@example.com');
     expect(email.subject).toBe('Confirm your email for Lamba');
-    expect(email.from).toBe('Lamba <hello@lamba.app>');
+    expect(email.from).toBe(env.MAIL_FROM);
     const link = findLink(email, 'lambapp://');
     expect(link).toBe('lambapp://verify-email?token=tok-verify-1');
     expect(new URL(link!).searchParams.get('token')).toBe('tok-verify-1');

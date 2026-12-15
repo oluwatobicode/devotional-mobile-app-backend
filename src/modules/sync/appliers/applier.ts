@@ -35,6 +35,12 @@ export interface ApplyContext {
    * no session.
    */
   importing: boolean;
+  /**
+   * Call when a write changes what a circle board shows for this user: a `DayTrack` made, or
+   * a prayer session finished (its minutes). The push clears the user's cached boards after
+   * it commits (block 4.6). Optional so unit tests can leave it out.
+   */
+  boardChanged?: () => void;
 }
 
 /** Why a single change was refused. Codes and messages come from messages.config.ts. */

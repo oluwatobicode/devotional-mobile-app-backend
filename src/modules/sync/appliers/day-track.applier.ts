@@ -84,6 +84,7 @@ export const dayTrackApplier: SyncApplier<DayTrackChange> = {
     await tx.dayTrack.create({
       data: { id, userId, localDate, track, doneAt: data.doneAt ?? now },
     });
+    ctx.boardChanged?.();
     return APPLIED;
   },
 

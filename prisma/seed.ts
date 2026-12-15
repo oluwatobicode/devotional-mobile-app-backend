@@ -1,6 +1,8 @@
 /**
- * Seeds the rows the API needs to run. Safe to run again: existing rows are
- * left as they are (an admin may have changed them).
+ * Seeds the rows the API needs to run. Safe to run again:
+ * - app status: an existing row is left as it is (staff may have changed it);
+ * - reading plans and challenges: upserted from prisma/data/*.json, so an edited
+ *   file applies; a row that already matches isn't written; nothing is deleted.
  *
  *   npx prisma db seed
  *
@@ -15,6 +17,8 @@ import {
   APP_STATUS_SETTING_KEY,
   FALLBACK_APP_STATUS,
 } from '../src/modules/app-status/dto/app-status.dto';
+import { seedChallenges } from '../src/modules/challenges/challenges.seed';
+import { seedReadingPlans } from '../src/modules/plans/plans.seed';
 
 async function seedAppStatus(prisma: PrismaClient): Promise<void> {
   await prisma.appSetting.upsert({
@@ -24,23 +28,8 @@ async function seedAppStatus(prisma: PrismaClient): Promise<void> {
   });
 }
 
-/**
- * The app's reading plans (lamb-app/src/data/reading-plans.json: id, title, days), so
- * PlanProgress rows pushed by sync have a plan to point at. Copy the file again when
- * the app adds a plan.
- */
-async function seedReadingPlans(prisma: PrismaClient): Promise<void> {
-  const plans = JSON.parse(
-    readFileSync(join(__dirname, 'data/reading-plans.json'), 'utf8'),
-  ) as { id: string; title: string; days: object[] }[];
-  for (const plan of plans) {
-    await prisma.readingPlan.upsert({
-      where: { id: plan.id },
-      create: plan,
-      update: {},
-    });
-  }
-}
+const readData = (file: string): unknown =>
+  JSON.parse(readFileSync(join(__dirname, 'data', file), 'utf8'));
 
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
@@ -51,8 +40,17 @@ async function main(): Promise<void> {
   });
   try {
     await seedAppStatus(prisma);
-    await seedReadingPlans(prisma);
-    console.log('Seed done.');
+    const plans = await seedReadingPlans(
+      prisma,
+      readData('reading-plans.json'),
+    );
+    const challenges = await seedChallenges(
+      prisma,
+      readData('challenges.json'),
+    );
+    console.log(
+      `Seed done. Plans ${JSON.stringify(plans)}; challenges ${JSON.stringify(challenges)}.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

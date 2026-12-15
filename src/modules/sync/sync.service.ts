@@ -17,6 +17,7 @@ import {
   type UserKeySource,
 } from './appliers/applier';
 import { APPLIERS, APPLIER_BY_TYPE } from './appliers';
+import { BoardService } from '../circles/board/board.service';
 import type { PushBody, PullQuery } from './dto/sync.dto';
 import { doneByDay, streakSummaryInZone, type StreakSummary } from './streak';
 import { SYNC_CLOCK, type SyncClock } from './sync.clock';
@@ -87,6 +88,7 @@ export class SyncService {
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
     @Inject(SYNC_CLOCK) private readonly clock: SyncClock,
+    private readonly boards: BoardService,
   ) {}
 
   async push(
@@ -95,7 +97,8 @@ export class SyncService {
     { importing }: PushOptions = { importing: false },
   ): Promise<PushResult> {
     const now = this.clock();
-    return this.prisma.withUserSyncLock(
+    let boardChanged = false;
+    const result = await this.prisma.withUserSyncLock(
       userId,
       async (tx) => {
         const user = await tx.user.findUnique({
@@ -118,6 +121,9 @@ export class SyncService {
           today: localToday(user.timezone, now),
           userKey: this.pushKeyLoader(userId, tx),
           importing,
+          boardChanged: () => {
+            boardChanged = true;
+          },
         };
 
         let applied = 0;
@@ -149,6 +155,9 @@ export class SyncService {
       },
       PUSH_TRANSACTION,
     );
+    // After the commit, so a board read in between can't cache the old state again (4.6).
+    if (boardChanged) await this.boards.userChanged(userId);
+    return result;
   }
 
   async pull(

@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { LoggerModule } from 'nestjs-pino';
 import { loggerConfig } from './config/logger.config';
+import { CircleEveningJobModule } from './jobs/circle-evening.job';
 import { CleanupJobModule } from './jobs/cleanup.job';
+import { PushJobModule } from './jobs/push.job';
 import { QueueModule } from './jobs/queue.module';
 import { SermonSyncJobModule } from './jobs/sermon-sync.job';
 import { MailWorkerModule } from './mail/mail.processor';
@@ -21,6 +23,8 @@ import { RedisModule } from './redis/redis.module';
     MailWorkerModule,
     AppleRevokeWorkerModule,
     CleanupJobModule,
+    PushJobModule,
+    CircleEveningJobModule,
   ],
 })
 export class WorkerModule {}

@@ -59,6 +59,7 @@ import {
 import { EmailVerificationService } from './email-verification.service';
 import { PasswordResetService } from './password-reset.service';
 import type { SessionDevice } from './session.service';
+import { PushTokenService } from '../notifications/push-token.service';
 
 export const AUTH_RATE_LIMITS = {
   signUp: { default: { limit: 10, ttl: 60_000 } },
@@ -77,6 +78,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly verification: EmailVerificationService,
     private readonly passwordReset: PasswordResetService,
+    private readonly pushTokens: PushTokenService,
   ) {}
 
   @Post('sign-up')
@@ -135,12 +137,14 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'End this session: its access and refresh tokens stop working at once',
+      'End this session: its access and refresh tokens stop working at once, and the push token this session registered is removed',
   })
   @ApiNoContentResponse()
   @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })
   async signOut(@CurrentUser() auth: AuthContext): Promise<void> {
     await this.auth.signOut(auth);
+    // After the session ends, so a 503 above leaves both in place.
+    await this.pushTokens.removeForSession(auth);
   }
 
   @Post('verify-email')

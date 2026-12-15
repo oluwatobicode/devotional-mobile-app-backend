@@ -8,6 +8,7 @@ import { withTimeout } from '../../common/utils/timeout';
 import { AuthProvider } from '../../generated/prisma/client';
 import { MailService } from '../../mail/mail.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { handOverCirclesOf } from '../circles/circle-membership';
 import {
   APPLE_REFRESH_TOKEN_CONTEXT,
   AppleAuthService,
@@ -50,8 +51,9 @@ interface UserToDelete {
  * 1. Revoke Sign in with Apple. Each stored token is decrypted while the
  *    user's key still exists; if Apple fails, a retry job with the sealed
  *    token is queued and deletion goes on.
- * 2. (Block 4.5) hand over the circles the user owns.
- * 3–5. One transaction: audit rows lose the user id, the user row goes and
+ * 2–5. One transaction: the circles the user owns pass to the oldest admin,
+ *    then the oldest member, and circles where they were alone are deleted
+ *    (block 4.5, `handOverCirclesOf`); audit rows lose the user id, the user row goes and
  *    everything else cascades (circle memberships, requests, testimonies,
  *    Amens, push tokens, synced data, …; CampaignRecipient keeps its row
  *    with userId = null). All sessions are revoked inside it, last, so if
@@ -104,14 +106,14 @@ export class AccountDeletionService {
     const appleTokens = await this.appleRefreshTokens(user);
     await this.revokeApple(user.id, appleTokens);
 
-    // 2. TODO(block 4.5): hand over each circle this user owns (oldest admin,
-    //    then oldest member) or delete it when empty. Plug in here, inside
-    //    the transaction below, before the user row is deleted.
-
-    // 3–5. Memberships, requests, testimonies, Amens, push tokens and all
-    // synced data cascade from the user row (see the e2e test that checks
-    // every table with a foreign key to User).
+    // 2–5. One transaction. First the circles (block 4.5): each one the user
+    // owns passes to its oldest admin, then oldest member (who is told), and
+    // a circle where they were alone is deleted. Then memberships, requests,
+    // testimonies, Amens, push tokens and all synced data cascade from the
+    // user row (see the e2e test that checks every table with a foreign key
+    // to User).
     await this.prisma.$transaction(async (tx) => {
+      await handOverCirclesOf(tx, userId);
       // AuditLog keeps its rows; actorId / targetId are plain strings.
       await tx.auditLog.updateMany({
         where: { actorId: userId },

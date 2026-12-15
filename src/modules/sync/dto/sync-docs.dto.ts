@@ -29,7 +29,7 @@ class SyncChangeDto {
   @ApiProperty({
     enum: ['upsert', 'delete'],
     description:
-      '"delete" only for highlight, bookmark, prayerPoint and sermonNote',
+      '"delete" only for highlight, bookmark, prayerPoint, sermonNote and planProgress (leaving a plan)',
   })
   op!: string;
 

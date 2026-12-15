@@ -104,7 +104,10 @@ export const prayerSessionApplier: SyncApplier<PrayerSessionChange> = {
           points: { create: await pointLinks(ctx, data) },
         },
       });
-      if (data.finishedAt) await tickPrayer(ctx, data.date, data.finishedAt);
+      if (data.finishedAt) {
+        await tickPrayer(ctx, data.date, data.finishedAt);
+        ctx.boardChanged?.(); // a board shows today's prayed minutes
+      }
       return APPLIED;
     }
 
@@ -124,6 +127,7 @@ export const prayerSessionApplier: SyncApplier<PrayerSessionChange> = {
       },
     });
     await tickPrayer(ctx, day, data.finishedAt);
+    ctx.boardChanged?.(); // a board shows today's prayed minutes
     return APPLIED;
   },
 
@@ -216,6 +220,7 @@ export async function tickPrayer(
       doneAt: finishedAt,
     },
   });
+  ctx.boardChanged?.();
 }
 
 export const prayerSession = registerApplier(prayerSessionApplier);

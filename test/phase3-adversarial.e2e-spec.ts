@@ -20,6 +20,7 @@ import { AuthService } from '../src/modules/auth/auth.service';
 import { newUserData } from '../src/modules/auth/new-user';
 import { doneByDay, streakSummaryInZone } from '../src/modules/sync/streak';
 import { SYNC_CLOCK } from '../src/modules/sync/sync.clock';
+import { seedReadingPlans } from '../src/modules/plans/plans.seed';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 import type {
@@ -330,15 +331,15 @@ describe('Phase 3 adversarial (e2e)', () => {
     await cleanUsers();
     await redis.client.del(CLEANUP_LOCK_KEY);
 
-    const plans = JSON.parse(
-      readFileSync(
-        join(__dirname, '../prisma/data/reading-plans.json'),
-        'utf8',
+    await seedReadingPlans(
+      prisma,
+      JSON.parse(
+        readFileSync(
+          join(__dirname, '../prisma/data/reading-plans.json'),
+          'utf8',
+        ),
       ),
-    ) as { id: string; title: string; days: object[] }[];
-    for (const plan of plans) {
-      await prisma.readingPlan.upsert({ where: { id: plan.id }, create: plan, update: {} });
-    } // prettier-ignore
+    );
     for (const id of [SERMON_ID, SERMON_2]) {
       await prisma.sermon.create({
         data: { id, rawTitle: 'Faith', title: 'Faith', durationSec: 3600, publishedAt: NOW },
@@ -435,11 +436,14 @@ describe('Phase 3 adversarial (e2e)', () => {
         up('milestone', { days: 7 }),
         up('milestone', { days: 30 }),
       ]);
-      // preferences + 2 milestones = 3 rows.
-      const page = await pullPage(phoneA, '0', 3);
-      expect(page.changes).toHaveLength(3);
+      // preferences + 2 milestones + their 2 badge inbox items (made by the server, 4.3) = 5 rows.
+      const page = await pullPage(phoneA, '0', 5);
+      expect(page.changes).toHaveLength(5);
+      expect(page.changes.filter((c) => c.type === 'inboxItem')).toHaveLength(
+        2,
+      );
       expect(page.hasMore).toBe(false);
-      const short = await pullPage(phoneA, '0', 2);
+      const short = await pullPage(phoneA, '0', 4);
       expect(short.hasMore).toBe(true);
     });
 
@@ -578,7 +582,8 @@ describe('Phase 3 adversarial (e2e)', () => {
       // The retry writes nothing.
       const again = await pushOk(phoneA, a);
       expect(again.rev).toBe(await maxRev(userId));
-      expect(again.rev).toBe(rb.rev > ra.rev ? rb.rev : ra.rev);
+      // Revs are decimal strings: compare them as numbers ("699" > "1199" as text).
+      expect(again.rev).toBe(BigInt(rb.rev) > BigInt(ra.rev) ? rb.rev : ra.rev);
     }, 240_000);
 
     it('an import and a normal push at the same time: serialized, each with its own date rules', async () => {

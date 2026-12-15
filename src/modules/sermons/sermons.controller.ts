@@ -11,6 +11,7 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
+import { etagMatches } from '../../common/utils/etag';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { todayQuerySchema, type TodayQuery } from './dto/today-query.dto';
 import type { Sermon, SermonList } from '../../types/sermon.types';
@@ -85,11 +86,5 @@ export class SermonsController {
   }
 }
 
-/** If-None-Match uses weak comparison: `W/"x"` matches `"x"`; `*` matches anything. */
-export function etagMatches(header: string | undefined, etag: string): boolean {
-  if (!header) return false;
-  const strip = (tag: string) => tag.trim().replace(/^W\//, '');
-  return header
-    .split(',')
-    .some((tag) => tag.trim() === '*' || strip(tag) === strip(etag));
-}
+/** Kept here too for existing imports; lives in common/utils/etag.ts. */
+export { etagMatches };

@@ -13,25 +13,41 @@ import {
  * Progress in a reading plan, as the app's `PlanProgress` plus the active flag:
  * `{ planId, startedAt, done: [1, 2, 3], active, updatedAt }`. The app keeps
  * `plans.started: { [planId]: { startedAt, done } }` and `plans.activeId`.
+ * Leaving a plan (the app's `leave`) is `op: "delete"` with `{ planId, updatedAt }` (block 4.0a).
  *
- * Per row, the latest `updatedAt` wins (the whole row: restarting a plan clears `done`).
- * The plan must exist (plans are seeded from the app's reading-plans.json).
+ * Per row, the latest `updatedAt` wins (the whole row: restarting a plan clears `done`). A
+ * delete is a newer edit that leaves a tombstone (`deletedAt`, progress wiped), so an older
+ * tick from another phone can't bring the plan back; a newer start or restart does. On a tie
+ * the delete wins. A delete for a plan the user never synced still leaves a tombstone.
+ *
+ * The plan must exist (`UNKNOWN_PLAN`), hidden or not: a hidden plan still takes progress from
+ * people already on it (block 4.1a).
  */
-export const planProgressChangeSchema = z.object({
-  type: z.literal('planProgress'),
-  op: z.literal('upsert'),
-  data: z.object({
-    planId: z.string().regex(/^[a-z0-9-]{1,64}$/),
-    startedAt: timeField,
-    /** Day numbers ticked off, from 1. Stored sorted, without repeats. */
-    done: z
-      .array(z.number().int().min(1).max(366))
-      .max(366)
-      .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
-    active: z.boolean().default(false),
-    updatedAt: timeField,
+const ref = {
+  planId: z.string().regex(/^[a-z0-9-]{1,64}$/),
+  updatedAt: timeField,
+};
+export const planProgressChangeSchema = z.discriminatedUnion('op', [
+  z.object({
+    type: z.literal('planProgress'),
+    op: z.literal('upsert'),
+    data: z.object({
+      ...ref,
+      startedAt: timeField,
+      /** Day numbers ticked off, from 1. Stored sorted, without repeats. */
+      done: z
+        .array(z.number().int().min(1).max(366))
+        .max(366)
+        .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+      active: z.boolean().default(false),
+    }),
   }),
-});
+  z.object({
+    type: z.literal('planProgress'),
+    op: z.literal('delete'),
+    data: z.object(ref),
+  }),
+]);
 export type PlanProgressChange = z.output<typeof planProgressChangeSchema>;
 
 export const planProgressApplier: SyncApplier<PlanProgressChange> = {
@@ -40,14 +56,14 @@ export const planProgressApplier: SyncApplier<PlanProgressChange> = {
   schema: planProgressChangeSchema,
   key: ({ data }) => data.planId,
 
-  async apply({ tx, userId }, { data }) {
-    const { planId, startedAt, done, active, updatedAt } = data;
+  async apply({ tx, userId, now }, change) {
+    const { planId, updatedAt } = change.data;
+    const deleting = change.op === 'delete';
     const where = { userId_planId: { userId, planId } };
     const existing = await tx.planProgress.findUnique({
       where,
-      select: { updatedAt: true },
+      select: { updatedAt: true, deletedAt: true },
     });
-    const row = { startedAt, daysDone: done, active, updatedAt };
 
     if (!existing) {
       const plan = await tx.readingPlan.findUnique({
@@ -55,16 +71,39 @@ export const planProgressApplier: SyncApplier<PlanProgressChange> = {
         select: { id: true },
       });
       if (!plan) return reject('UNKNOWN_PLAN');
-      await tx.planProgress.create({ data: { userId, planId, ...row } });
-      return APPLIED;
-    }
-    if (
-      incomingWins(
-        { at: updatedAt, deleted: false },
-        { at: existing.updatedAt, deleted: false },
+    } else if (
+      !incomingWins(
+        { at: updatedAt, deleted: deleting },
+        { at: existing.updatedAt, deleted: !!existing.deletedAt },
       )
     ) {
+      return APPLIED;
+    }
+
+    // A tombstone keeps no progress; `startedAt` is required, so a new one takes the delete's time.
+    const row =
+      change.op === 'delete'
+        ? {
+            daysDone: [],
+            active: false,
+            updatedAt,
+            deletedAt: updatedAt,
+            tombstonedAt: now,
+          }
+        : {
+            startedAt: change.data.startedAt,
+            daysDone: change.data.done,
+            active: change.data.active,
+            updatedAt,
+            deletedAt: null,
+            tombstonedAt: null,
+          };
+    if (existing) {
       await tx.planProgress.update({ where, data: row });
+    } else {
+      await tx.planProgress.create({
+        data: { userId, planId, startedAt: updatedAt, ...row },
+      });
     }
     return APPLIED;
   },
@@ -75,17 +114,23 @@ export const planProgressApplier: SyncApplier<PlanProgressChange> = {
     });
     return rows.map((row) => ({
       rev: row.rev,
-      change: {
-        type: 'planProgress',
-        op: 'upsert',
-        data: {
-          planId: row.planId,
-          startedAt: iso(row.startedAt),
-          done: row.daysDone,
-          active: row.active,
-          updatedAt: iso(row.updatedAt),
-        },
-      },
+      change: row.deletedAt
+        ? {
+            type: 'planProgress',
+            op: 'delete',
+            data: { planId: row.planId, updatedAt: iso(row.deletedAt) },
+          }
+        : {
+            type: 'planProgress',
+            op: 'upsert',
+            data: {
+              planId: row.planId,
+              startedAt: iso(row.startedAt),
+              done: row.daysDone,
+              active: row.active,
+              updatedAt: iso(row.updatedAt),
+            },
+          },
     }));
   },
 };

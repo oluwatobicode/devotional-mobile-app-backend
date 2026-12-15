@@ -14,7 +14,9 @@ import {
   CleanupService,
   TOMBSTONE_TABLES,
   type CleanupResult,
+  INVITE_MAX_AGE_DAYS,
 } from '../src/jobs/cleanup.service';
+import { INVITE_REUSE_AFTER_MS } from '../src/modules/circles/invite-code';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisModule } from '../src/redis/redis.module';
@@ -210,6 +212,25 @@ describe('Synced tables (e2e)', () => {
           GROUP BY x.indexrelid`;
         expect({ table, keys: [...keys] }).toEqual({ table, keys: pk.columns });
       }
+    });
+    it('every tombstone table has the set_tombstoned_at trigger and a partial index on tombstonedAt', async () => {
+      const tables = Object.keys(TOMBSTONE_TABLES);
+      const triggers = await prisma.$queryRaw<{ table: string }[]>`
+        SELECT c.relname AS "table"
+        FROM pg_trigger t
+        JOIN pg_class c ON c.oid = t.tgrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_proc p ON p.oid = t.tgfoid
+        WHERE p.proname = 'set_tombstoned_at' AND NOT t.tgisinternal
+          AND t.tgenabled <> 'D' AND n.nspname = current_schema()`;
+      expect(triggers.map((r) => r.table).sort()).toEqual([...tables].sort());
+
+      const indexes = await prisma.$queryRaw<{ table: string }[]>`
+        SELECT tablename AS "table" FROM pg_indexes
+        WHERE schemaname = current_schema()
+          AND indexdef LIKE '%("tombstonedAt")%'
+          AND indexdef LIKE '%WHERE ("tombstonedAt" IS NOT NULL)%'`;
+      expect(indexes.map((r) => r.table).sort()).toEqual([...tables].sort());
     });
   });
 
@@ -437,6 +458,7 @@ describe('Synced tables (e2e)', () => {
           Bookmark: expect.any(Number) as number,
           PrayerPoint: expect.any(Number) as number,
           SermonNote: expect.any(Number) as number,
+          PlanProgress: expect.any(Number) as number,
         },
         emailTokens: expect.any(Number) as number,
       });
@@ -497,6 +519,60 @@ describe('Synced tables (e2e)', () => {
       ).toMatchObject({ purgedRev, purgedAt: now });
     });
 
+    it('purges plan progress tombstones (leaving a plan, 4.0a) and keeps live progress', async () => {
+      const userId = await newUser();
+      const planId = `${RUN}-plan`;
+      await prisma.readingPlan.create({
+        data: {
+          id: planId,
+          title: 'Cleanup plan',
+          icon: 'book',
+          color: 'track-bible',
+          tone: 'blue',
+          summary: '',
+          description: '',
+          minutes: 5,
+          days: [],
+          hidden: true,
+        },
+      });
+      const otherUser = await newUser();
+      try {
+        await prisma.planProgress.createMany({
+          data: [
+            {
+              userId,
+              planId,
+              startedAt: old,
+              updatedAt: old,
+              deletedAt: old,
+              tombstonedAt: old,
+            },
+            { userId: otherUser, planId, startedAt: old, updatedAt: old },
+          ],
+        });
+        const purgedRev = (
+          await prisma.planProgress.findUniqueOrThrow({
+            where: { userId_planId: { userId, planId } },
+          })
+        ).rev;
+        const result = await cleanup.run(now);
+        const counts = result as Exclude<CleanupResult, { skipped: 'locked' }>;
+        expect(counts.tombstones.PlanProgress).toBeGreaterThanOrEqual(1);
+        expect(
+          (await prisma.planProgress.findMany({ where: { planId } })).map(
+            (r) => r.userId,
+          ),
+        ).toEqual([otherUser]);
+        expect(
+          await prisma.syncPurge.findUniqueOrThrow({ where: { userId } }),
+        ).toMatchObject({ purgedRev });
+      } finally {
+        await prisma.planProgress.deleteMany({ where: { planId } });
+        await prisma.readingPlan.delete({ where: { id: planId } });
+      }
+    });
+
     it('works in batches: more tombstones than one batch are all removed', async () => {
       const userId = await newUser();
       const n = CLEANUP_BATCH_SIZE + 5;
@@ -537,6 +613,73 @@ describe('Synced tables (e2e)', () => {
       await cleanup.run(now);
       const left = await prisma.bookmark.findMany({ where: { userId } });
       expect(left.map((b) => b.id)).toEqual([justRecent.id]);
+    });
+
+    it('deletes invite codes dead for over 30 days (expired or revoked) and push rows settled over 30 days ago', async () => {
+      // Never sooner than a code may be given out again.
+      expect(INVITE_MAX_AGE_DAYS * DAY).toBe(INVITE_REUSE_AFTER_MS);
+      const userId = await newUser();
+      // One unrevoked code per circle (a partial unique index): the expired one is another's.
+      const [circle, other] = await Promise.all(
+        [1, 2].map(() =>
+          prisma.circle.create({
+            data: { name: 'Cleanup circle', type: 'FAMILY', maxMembers: 12 },
+          }),
+        ),
+      );
+      const daysAgo = (d: number) => new Date(now.getTime() - d * DAY);
+      const code = (n: number) => `${RUN}-INV-${n}`;
+      await prisma.circleInvite.createMany({
+        data: [
+          // expired 31 days ago: gone
+          { code: code(1), circleId: other.id, expiresAt: daysAgo(31), revokedAt: null },
+          // revoked long ago, its 7 days ended 31 days ago: gone
+          { code: code(2), circleId: circle.id, expiresAt: daysAgo(31), revokedAt: daysAgo(35) },
+          // expired 29 days ago: kept (its code isn't free yet)
+          { code: code(3), circleId: circle.id, expiresAt: daysAgo(29), revokedAt: daysAgo(30) },
+          // live: kept
+          { code: code(4), circleId: circle.id, expiresAt: daysAgo(-6), revokedAt: null },
+        ],
+      }); // prettier-ignore
+
+      const push = (settledAt: Date | null) => ({
+        userId,
+        kind: 'nudge',
+        channelId: 'circles',
+        payload: {},
+        status: settledAt ? ('SENT' as const) : ('PENDING' as const),
+        settledAt,
+      });
+      const [oldPush, recentPush, waiting] = [
+        push(daysAgo(31)),
+        push(daysAgo(29)),
+        push(null),
+      ];
+      const rows = await Promise.all(
+        [oldPush, recentPush, waiting].map((data) =>
+          prisma.pushOutbox.create({ data, select: { id: true } }),
+        ),
+      );
+
+      const result = (await cleanup.run(now)) as Exclude<
+        CleanupResult,
+        { skipped: string }
+      >;
+      // Other files' rows may share the database: at least ours.
+      expect(result.invites).toBeGreaterThanOrEqual(2);
+      expect(result.pushOutbox).toBeGreaterThanOrEqual(1);
+      const left = await prisma.circleInvite.findMany({
+        where: { circleId: { in: [circle.id, other.id] } },
+        orderBy: { code: 'asc' },
+      });
+      expect(left.map((i) => i.code)).toEqual([code(3), code(4)]);
+      const pushes = await prisma.pushOutbox.findMany({ where: { userId } });
+      expect(pushes.map((p) => p.id).sort()).toEqual(
+        [rows[1].id, rows[2].id].sort(),
+      );
+      await prisma.circle.deleteMany({
+        where: { id: { in: [circle.id, other.id] } },
+      });
     });
 
     it('skips when another run holds the lock, and leaves its lock alone', async () => {

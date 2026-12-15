@@ -1,5 +1,6 @@
 import { UnrecoverableError } from 'bullmq';
 import { Resend } from 'resend';
+import { env } from '../config/env.validation';
 import { buildEmailLink } from './mail.links';
 import { MAIL_JOB_OPTIONS } from './mail.queue';
 import {
@@ -84,7 +85,7 @@ describe('MailService', () => {
     });
     const email = transport.lastTo('ada@example.com');
     expect(email).toMatchObject({
-      from: 'Lamba <hello@lamba.app>',
+      from: env.MAIL_FROM,
       subject: 'Confirm your email for Lamba',
     });
     expect(findLink(email!, 'lambapp://')).toBe(

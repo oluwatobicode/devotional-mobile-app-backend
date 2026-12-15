@@ -1,0 +1,67 @@
+[
+  {
+    "id": "prayer-21",
+    "title": "21 Days of Prayer",
+    "kind": "prayer",
+    "days": 21,
+    "rule": "Pray {minutes} min daily",
+    "minutes": 30,
+    "icon": "hand-heart",
+    "color": "prayer"
+  },
+  {
+    "id": "gospels-30",
+    "title": "Gospels in 30 days",
+    "kind": "reading",
+    "days": 30,
+    "rule": "Read 3 chapters daily",
+    "icon": "book",
+    "color": "bible"
+  },
+  {
+    "id": "psalms-7",
+    "title": "7 days of Psalms",
+    "kind": "reading",
+    "days": 7,
+    "rule": "Read 1 psalm daily",
+    "icon": "music",
+    "color": "teal"
+  },
+  {
+    "id": "fasting-7",
+    "title": "Fasting & prayer",
+    "kind": "prayer",
+    "days": 7,
+    "rule": "Fast and pray {minutes} min daily",
+    "minutes": 30,
+    "icon": "hand-heart",
+    "color": "prayer"
+  },
+  {
+    "id": "bible-year",
+    "title": "Bible in a year",
+    "kind": "reading",
+    "days": 365,
+    "rule": "Read 4 chapters daily",
+    "icon": "calendar",
+    "color": "sermon"
+  },
+  {
+    "id": "thanks-40",
+    "title": "40 days of thanks",
+    "kind": "prayer",
+    "days": 40,
+    "rule": "Write 1 thank-you daily",
+    "icon": "star",
+    "color": "rose"
+  },
+  {
+    "id": "proverbs-31",
+    "title": "Proverbs in a month",
+    "kind": "reading",
+    "days": 31,
+    "rule": "Read 1 chapter daily",
+    "icon": "lightbulb",
+    "color": "moss"
+  }
+]

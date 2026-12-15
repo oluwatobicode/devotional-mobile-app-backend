@@ -1,10 +1,10 @@
 import { z } from 'zod';
+import { inboxItemView } from '../../notifications/inbox.view';
 import { clientIdField, timeField } from '../dto/fields';
 import { earliest, sameTime } from '../merge';
 import {
   APPLIED,
   type SyncApplier,
-  iso,
   isoOrNull,
   registerApplier,
   reject,
@@ -13,10 +13,13 @@ import {
 /**
  * Read or dismissed state of an inbox item the server made: `{ id, readAt?, dismissedAt? }`.
  * The app keeps these as `inbox.readIds` and `inbox.dismissedIds`. Phones can't create inbox
- * items through sync (the server does, block 4.3); an id the user doesn't have is refused.
+ * items through sync: the server makes every one (`notify`, block 4.3: circle events, and a
+ * milestone's badge when a `milestone` is pushed). An id the user doesn't have is refused.
  *
- * Add-only per field: once read (or dismissed), always; the earliest time is kept.
- * A pull returns the whole item, in the app's `InboxItem` shape plus `readAt` / `dismissedAt`.
+ * Add-only per field: once read (or dismissed), always; the earliest time is kept. (The server
+ * itself clears both when a batched item gets news: "Mummy and 2 others prayed…".)
+ * A pull returns the whole item in the app's shape (`InboxItemView`, as GET /me/inbox) plus
+ * `readAt` / `dismissedAt`, dismissed items included.
  */
 export const inboxItemChangeSchema = z.object({
   type: z.literal('inboxItem'),
@@ -71,15 +74,7 @@ export const inboxItemApplier: SyncApplier<InboxItemChange> = {
         type: 'inboxItem',
         op: 'upsert',
         data: {
-          id: row.id,
-          title: row.title,
-          body: row.body,
-          href: row.href,
-          icon: row.icon ?? undefined,
-          avatar: row.avatar ?? undefined,
-          kind: row.kind ?? undefined,
-          createdAt: iso(row.createdAt),
-          read: !!row.readAt,
+          ...inboxItemView(row),
           readAt: isoOrNull(row.readAt),
           dismissedAt: isoOrNull(row.dismissedAt),
         },

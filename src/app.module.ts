@@ -12,8 +12,12 @@ import { MailModule } from './mail/mail.module';
 import { AppStatusModule } from './modules/app-status/app-status.module';
 import { MaintenanceGuard } from './modules/app-status/maintenance.guard';
 import { AuthModule } from './modules/auth/auth.module';
+import { ChallengesModule } from './modules/challenges/challenges.module';
+import { CirclesModule } from './modules/circles/circles.module';
 import { SocialAuthModule } from './modules/auth/social-auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PlansModule } from './modules/plans/plans.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SermonsModule } from './modules/sermons/sermons.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -37,6 +41,10 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     SermonsModule,
     SyncModule,
+    PlansModule,
+    ChallengesModule,
+    CirclesModule,
+    NotificationsModule,
   ],
   // Global guards, all registered here so their order is explicit (Nest runs
   // them in this order):

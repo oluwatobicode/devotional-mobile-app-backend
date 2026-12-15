@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { env } from '../config/env.validation';
 import { Prisma, PrismaClient } from '../generated/prisma/client';
+import { userSyncLockKey } from './user-sync-lock';
 
 @Injectable()
 export class PrismaService
@@ -37,7 +38,7 @@ export class PrismaService
     options?: { maxWait?: number; timeout?: number },
   ): Promise<T> {
     return this.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`sync:${userId}`}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userSyncLockKey(userId)}))`;
       return fn(tx);
     }, options);
   }

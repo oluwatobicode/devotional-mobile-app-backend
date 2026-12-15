@@ -220,7 +220,17 @@ describe('Account: DELETE /me (e2e)', () => {
       },
     });
     await prisma.readingPlan.create({
-      data: { id: shared.planId, title: 'Gospels', days: [] },
+      data: {
+        id: shared.planId,
+        title: 'Gospels',
+        icon: 'book',
+        color: 'track-bible',
+        tone: 'blue',
+        summary: '',
+        description: '',
+        minutes: 10,
+        days: [],
+      },
     });
     await prisma.challenge.create({
       data: {
@@ -229,6 +239,9 @@ describe('Account: DELETE /me (e2e)', () => {
         kind: 'PRAYER',
         days: 21,
         rule: 'pray',
+        icon: 'hand-heart',
+        color: 'prayer',
+        track: 'PRAYER',
       },
     });
     await prisma.verse.create({
@@ -426,6 +439,7 @@ describe('Account: DELETE /me (e2e)', () => {
       data: {
         userId,
         inboxItemId: inbox.id,
+        kind: 'nudge',
         channelId: 'circles',
         payload: {},
       },
@@ -462,7 +476,8 @@ describe('Account: DELETE /me (e2e)', () => {
         circleId: circle.id,
         userId,
         pointId: point.id,
-        textEnc: await enc('God answered', 'testimony'),
+        answeredEnc: await enc('Exams', 'circleTestimony.answered'),
+        textEnc: await enc('God answered', 'circleTestimony.text'),
         amens: { create: { userId } },
       },
     });
@@ -471,7 +486,7 @@ describe('Account: DELETE /me (e2e)', () => {
         circleId: circle.id,
         userId,
         pointId: point.id,
-        textEnc: await enc('Pray for my exams', 'circleRequest'),
+        textEnc: await enc('Pray for my exams', 'circleRequest.text'),
         prayers: { create: { userId, localDate: day } },
       },
     });
@@ -693,10 +708,13 @@ describe('Account: DELETE /me (e2e)', () => {
         where: { requestId: mine.requestId },
       }),
     ).toBe(0);
-    // The circle itself stays (ownership handover comes in block 4.5).
+    // They were alone in their circle, so it went too (block 4.5 handover).
     expect(
       await prisma.circleMember.count({ where: { circleId: mine.circleId } }),
     ).toBe(0);
+    expect(
+      await prisma.circle.findUnique({ where: { id: mine.circleId } }),
+    ).toBeNull();
 
     // Rows that outlive the user keep their place without it.
     expect(
@@ -753,6 +771,125 @@ describe('Account: DELETE /me (e2e)', () => {
     expect(
       Object.fromEntries(Object.entries(fresh).filter(([, n]) => n > 0)),
     ).toEqual({ 'EmailToken.userId': 1, 'Preferences.userId': 1 });
+  });
+
+  it('hands an owner’s circles over: the oldest admin, then the oldest member; tells the new owner', async () => {
+    const owner = await passwordUser();
+    const [early, adminLate, adminLater, only] = await Promise.all([
+      passwordUser(),
+      passwordUser(),
+      passwordUser(),
+      passwordUser(),
+    ]);
+    const ownerId = owner.auth.user.id;
+    const t0 = Date.now() - 60_000;
+    const at = (s: number) => new Date(t0 + s * 1000);
+
+    // Circle A: an early plain member, two admins who joined later.
+    const withAdmins = await prisma.circle.create({
+      data: {
+        name: `${RUN} handover admins`,
+        type: 'FAMILY',
+        maxMembers: 12,
+        members: {
+          create: [
+            { userId: ownerId, role: 'DOER', badge: 'OWNER', joinedAt: at(0) },
+            { userId: early.auth.user.id, role: 'DOER', joinedAt: at(1) },
+            {
+              userId: adminLater.auth.user.id,
+              role: 'DOER',
+              badge: 'ADMIN',
+              joinedAt: at(3),
+            },
+            {
+              userId: adminLate.auth.user.id,
+              role: 'SUPPORTER',
+              badge: 'ADMIN',
+              joinedAt: at(2),
+            },
+          ],
+        },
+      },
+    });
+    // Circle B: no admins, so the oldest member.
+    const noAdmins = await prisma.circle.create({
+      data: {
+        name: `${RUN} handover members`,
+        type: 'PARTNER',
+        maxMembers: 2,
+        members: {
+          create: [
+            { userId: ownerId, role: 'DOER', badge: 'OWNER', joinedAt: at(0) },
+            { userId: only.auth.user.id, role: 'DOER', joinedAt: at(1) },
+          ],
+        },
+      },
+    });
+    // Circle C: they're a plain member; nothing changes but their row.
+    const theirs = await prisma.circle.create({
+      data: {
+        name: `${RUN} handover not mine`,
+        type: 'GROUP',
+        maxMembers: 12,
+        members: {
+          create: [
+            {
+              userId: early.auth.user.id,
+              role: 'DOER',
+              badge: 'OWNER',
+              joinedAt: at(0),
+            },
+            { userId: ownerId, role: 'DOER', joinedAt: at(1) },
+          ],
+        },
+      },
+    });
+
+    await deleteMe(owner.auth.accessToken, { password: PASSWORD }).expect(200);
+
+    const membersOf = (circleId: string) =>
+      prisma.circleMember.findMany({
+        where: { circleId, leftAt: null },
+        orderBy: { joinedAt: 'asc' },
+        select: { userId: true, badge: true },
+      });
+    expect(await membersOf(withAdmins.id)).toEqual([
+      { userId: early.auth.user.id, badge: null },
+      { userId: adminLate.auth.user.id, badge: 'OWNER' },
+      { userId: adminLater.auth.user.id, badge: 'ADMIN' },
+    ]);
+    expect(await membersOf(noAdmins.id)).toEqual([
+      { userId: only.auth.user.id, badge: 'OWNER' },
+    ]);
+    expect(await membersOf(theirs.id)).toEqual([
+      { userId: early.auth.user.id, badge: 'OWNER' },
+    ]);
+    // No row of the deleted user is left anywhere, left or not.
+    expect(
+      await prisma.circleMember.count({ where: { userId: ownerId } }),
+    ).toBe(0);
+
+    // The new owners are told (and nobody else).
+    const ownerNotes = await prisma.pushOutbox.findMany({
+      where: {
+        kind: 'circleOwner',
+        circleId: { in: [withAdmins.id, noAdmins.id, theirs.id] },
+      },
+      select: { userId: true, circleId: true },
+    });
+    expect(ownerNotes).toEqual(
+      expect.arrayContaining([
+        { userId: adminLate.auth.user.id, circleId: withAdmins.id },
+        { userId: only.auth.user.id, circleId: noAdmins.id },
+      ]),
+    );
+    expect(ownerNotes).toHaveLength(2);
+    expect(
+      await prisma.inboxItem.findFirst({
+        where: { userId: adminLate.auth.user.id },
+        select: { title: true },
+      }),
+    ).toEqual({ title: `You now look after ${RUN} handover admins` });
   });
 
   describe('password confirmation', () => {

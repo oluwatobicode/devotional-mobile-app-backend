@@ -2,6 +2,14 @@
   {
     "id": "gospels-30",
     "title": "Gospels in 30 days",
+    "icon": "book",
+    "color": "track-bible",
+    "tone": "blue",
+    "summary": "Matthew to John, about 10 minutes a day.",
+    "description": "Walk with Jesus through all four Gospels, about three chapters a day.",
+    "minutes": 10,
+    "tag": "Start here",
+    "challenge": "gospels-30",
     "days": [
       {
         "book": "MAT",
@@ -188,6 +196,14 @@
   {
     "id": "proverbs-31",
     "title": "Proverbs in a month",
+    "icon": "leaf",
+    "color": "accent-moss",
+    "tone": "green",
+    "summary": "One chapter of wisdom for every day of the month.",
+    "description": "One chapter a day for practical wisdom: money, words, work and friendship.",
+    "minutes": 5,
+    "readers": 1940,
+    "challenge": "proverbs-31",
     "days": [
       {
         "book": "PRO",
@@ -349,6 +365,13 @@
   {
     "id": "new-believer-21",
     "title": "New Believer · 21 days",
+    "icon": "star",
+    "color": "track-sermon",
+    "tone": "purple",
+    "summary": "The Gospel of John, one chapter a day.",
+    "description": "Meet Jesus through the Gospel of John, one chapter a day for three weeks.",
+    "minutes": 10,
+    "tag": "For new members",
     "days": [
       {
         "book": "JHN",
@@ -460,6 +483,14 @@
   {
     "id": "psalms-comfort-14",
     "title": "Psalms of comfort",
+    "icon": "heart",
+    "color": "track-prayer",
+    "tone": "orange",
+    "darkText": true,
+    "summary": "Fourteen psalms for hard days.",
+    "description": "Fourteen psalms for anxious nights and heavy days. Read slowly, and pray them back to God.",
+    "minutes": 5,
+    "tag": "Grief and anxiety",
     "days": [
       {
         "book": "PSA",
@@ -536,6 +567,14 @@
   {
     "id": "prayer-21-readings",
     "title": "21 Days of Prayer readings",
+    "icon": "fire",
+    "color": "track-bible",
+    "tone": "blue",
+    "summary": "A chapter about prayer for 21 days.",
+    "description": "A chapter about prayer for each day of a 21-day prayer challenge. Read it, then pray, alone or with your circle.",
+    "minutes": 5,
+    "tag": "Prayer",
+    "challenge": "prayer-21",
     "days": [
       {
         "book": "PSA",

@@ -18,7 +18,7 @@ How we build it (data model, sync, streaks, auth, privacy, circles, push, the wo
 | Auth                      | Email + password (`bcrypt`), Google, Apple. Redis-backed sessions, 15-min access JWT (`jose`), opaque rotating refresh token |
 | Validation                | Zod (`zod-validation.pipe.ts`)                                                                                               |
 | Email                     | Resend                                                                                                                       |
-| Push notifications        | Expo push service (`expo-server-sdk`)                                                                                        |
+| Push notifications        | Expo push service (plain `fetch`, no SDK)                                                                                    |
 | Sermons                   | YouTube Data API v3 (CCI playlist sync)                                                                                      |
 | Bible                     | Bundled KJV in the app; other translations from the YouVersion Platform API through this server                              |
 | HTTP client               | axios                                                                                                                        |
@@ -47,7 +47,8 @@ How we build it (data model, sync, streaks, auth, privacy, circles, push, the wo
 lamba-api
 ├── prisma/
 │   ├── schema.prisma
-│   ├── seed.ts                       challenges, reading plans, badges, shared verse list
+│   ├── seed.ts                       challenges, reading plans (upserted from data/), app status
+│   ├── data/                         reading-plans.json, challenges.json (copies of the app's files)
 │   └── migrations/
 ├── docs/
 │   └── backend.md                    how we build it: decisions, data model, sync, jobs
@@ -68,12 +69,13 @@ lamba-api
     │   ├── constants/                constants.config.ts, messages.config.ts
     │   ├── decorators/               current-user, public
     │   ├── filters/                  http-exception.filter.ts
-    │   ├── guards/                   session, circle-member, circle-owner
+    │   ├── guards/                   session (circle guards are in modules/circles/guards)
     │   ├── interceptors/             response.interceptor.ts
     │   ├── pipes/                    zod-validation
     │   ├── throttle/                 Redis-backed rate limiting
     │   ├── types/                    request.ts, session-payload.ts
     │   ├── crypto/                   AES-256-GCM, per-user data keys
+    │   ├── idempotency/              @Idempotent() + IdempotencyInterceptor (Idempotency-Key)
     │   └── utils/                    password, token, dates (local "YYYY-MM-DD" days), usfm
     ├── config/                       env.validation.ts, logger.config.ts
     ├── prisma/                       prisma.module.ts, prisma.service.ts
@@ -85,13 +87,13 @@ lamba-api
     │                                 email-changed, account-deleted
     ├── jobs/                         BullMQ queues and schedules
     │   ├── sermon-sync.job.ts        weekly (admin can run it now)
-    │   ├── push.queue.ts             sends PushOutbox rows, batches
+    │   ├── push.queue.ts / push.job.ts  sends PushOutbox rows every 5 s, reads Expo receipts every 5 min
     │   ├── word-of-the-day.job.ts    hourly, users at local 02:00
     │   ├── theme-scores.ts           recomputes UserThemeScore, inside word-of-the-day
-    │   ├── circle-evening.job.ts     hourly, members at local 20:00
+    │   ├── circle-evening.queue.ts / .job.ts  hourly (minute 1 UTC); the work is in modules/circles/evening
     │   ├── engagement.job.ts         daily 03:00 WAT, last active + segment + streak
     │   ├── campaign-sender.job.ts    sends campaigns, opt-outs, weekly cap
-    │   └── cleanup.job.ts            old tombstones and email tokens
+    │   └── cleanup.job.ts            old tombstones, email tokens, push outbox rows and dead invite codes (30 days)
     └── modules/
         ├── auth/
         │   ├── auth.controller.ts    sign-up, sign-in, sign-out, refresh
@@ -126,22 +128,30 @@ lamba-api
         │   ├── bible.service.ts      caches in Redis to stay under rate limits
         │   └── youversion.provider.ts    the only file that talks to YouVersion
         ├── circles/
-        │   ├── circles.controller.ts     list, detail, create, update, delete
-        │   ├── members.controller.ts     roles, remove, leave
+        │   ├── circles.controller.ts     list, detail, create, update, delete; renew code; members' role / badge, remove, leave
         │   ├── invites.controller.ts     look up code, accept
-        │   ├── activity.controller.ts    nudges, stand in the gap
-        │   ├── testimonies.controller.ts testimony wall, Amen
-        │   ├── requests.controller.ts    circle prayer requests, "I prayed for this"
+        │   ├── circle-members.service.ts invites and members (4.5)
+        │   ├── circle-membership.ts      locks, leaving and ownership handover (also used by account deletion)
+        │   ├── invite-code.ts            LAMBA-XXXX codes: make, normalise, issue, revoke
+        │   ├── help/                     nudges and stand in the gap (4.7)
+        │   ├── testimonies/              testimony wall, Amen (4.8)
+        │   ├── requests/                 circle prayer requests, answer, "I prayed for this" (4.8)
+        │   ├── shared-text.ts            encryption contexts, author keys, cursor pages for both
+        │   ├── circle-wall.service.ts    the newest testimonies and requests in GET /circles/:id
         │   ├── circles.service.ts
-        │   ├── board.service.ts          who is done today (from members' daily state)
-        │   ├── counting-rules.ts         who gets credit (see the handoff doc)
+        │   ├── board/board.service.ts    who is done today, the shared streak (one query, 60 s Redis cache)
+        │   ├── board/counting-rules.ts   who gets credit, each member's own day, the circle streak
+        │   ├── evening/                  the 23:00 "3 of 5 done, your turn" push (zones at 23:xx, Redis claim per member and day)
+        │   ├── guards/                   circle-member (404 to outsiders), circle-owner (owner / admin)
         │   └── dto/
-        ├── challenges/               GET /challenges (seeded list)
+        ├── challenges/               GET /challenges (seeded list, ETag)
+        ├── plans/                    GET /plans (reading plans, seeded, ETag), GET /plans/mine
         ├── notifications/
-        │   ├── push-tokens.controller.ts POST/DELETE /me/push-token
-        │   ├── inbox.controller.ts       GET /me/inbox
-        │   ├── settings.controller.ts    PATCH /me/notification-settings
-        │   ├── notifications.service.ts  decides who gets what, respects switches
+        │   ├── push-token.controller.ts  POST/DELETE /me/push-token
+        │   ├── inbox.controller.ts       GET /me/inbox (cursor pages)
+        │   ├── notification-kinds.ts     every kind: texts, switches, batching
+        │   ├── notifications.service.ts  notify(tx, …): inbox items + outbox rows in the caller's transaction
+        │   ├── push-sender.service.ts    the worker's sender: claim, switches, retries, receipts
         │   └── expo-push.provider.ts     the only file that talks to Expo push
         ├── word-of-the-day/
         │   ├── word.controller.ts    GET /me/word-of-the-day, POST …/feedback
@@ -190,7 +200,7 @@ lamba-api
 - Circles only ever see a member's done / not yet. Never return someone's prayer points, journal or notes to anyone else.
 - **User data is rows, not blobs.** Rows the phone creates use an id made on the phone (prayer point and session ids are unique per user); deletes set `deletedAt` (and the server's `tombstonedAt`); every synced row has a `rev`.
 - Paths are versioned (`/v1/...`). Errors are `{ error: { code, message } }`; `message` is shown to users as it is.
-- Actions that create something accept an `Idempotency-Key` header.
+- Actions that create something take an `Idempotency-Key` header: mark the route `@Idempotent()` (signed-in routes only; the header is required unless `@Idempotent({ required: false })`).
 
 ---
 
@@ -289,44 +299,60 @@ Goal: a user keeps their streak, notes and highlights after a reinstall or on a 
 
 Goal: Circles work between real people, with notifications.
 
+**4.0a Leaving a plan syncs** — needs: 3.4a
+
+- [x] `planProgress` delete (tombstone like highlights), purged by the cleanup job with the resync signal
+
 **4.1 Challenges** — needs: 1.1
 
-- [ ] Challenges list (`GET /challenges`, 7 seeded challenges)
+- [x] Challenges list (`GET /challenges`, the app's 7 challenges, seeded from `prisma/data/challenges.json`, ETag)
+
+**4.1a Reading plans from the server** — needs: 3.4a
+
+- [x] `GET /plans` (the app's full plan shape, hidden plans left out, ETag); the seed upserts plans and challenges
+- [x] `GET /plans/mine` (signed in): the plans the caller is on, hidden ones included (Phase 4 review)
+
+**4.0 Idempotency keys** — needs: 1.1
+
+- [x] `@Idempotent()` + `IdempotencyInterceptor`: first response kept 24 h per user and route, replayed for the same key; 409 `REQUEST_IN_PROGRESS`, 422 `IDEMPOTENCY_KEY_REUSED`, 400 `IDEMPOTENCY_KEY_INVALID`; errors not kept; 503 if Redis is down
 
 **4.2 Push tokens and settings** — needs: 2.3
 
-- [ ] Push tokens, notification settings
+- [x] `POST` / `DELETE /me/push-token` (one token per signed-in session, moves between users, removed at sign-out)
+- [x] Per-circle switches `PATCH /circles/:id/me/notifications` (built in 4.4)
 
 **4.3 Outbox, push worker and inbox** — needs: 4.2
 
-- [ ] Outbox + worker sending every push event in the handoff doc through Expo, batching "prayed for your request"
-- [ ] `GET /me/inbox`
+- [x] Outbox + worker sending every push event in the handoff doc through Expo, batching "prayed for your request"
+- [x] `GET /me/inbox`; milestone badges made on the server so inbox read / dismiss syncs
 
 **4.4 Circles** — needs: 2.3, 4.1
 
-- [ ] Create, list, detail, update, delete (owner only); max 12 members, 2 for partner circles
+- [x] Create (`@Idempotent()`), list, detail, rename / change challenge (owner or admin), delete (owner only); max 12 members, 2 for partner circles; `CircleMemberGuard` / `CircleOwnerGuard`; at most 20 circles a person
 
 **4.5 Invites and members** — needs: 4.4
 
-- [ ] Invites: `LAMBA-XXXX` codes, 7-day expiry, new code on request, look up before joining, accept with role
-- [ ] Members and roles, remove, leave
-- [ ] Account deletion hands circles over (extends 2.7)
+- [x] Invites: `LAMBA-XXXX` codes, 7-day expiry, new code on request (owner or admin), look up before joining, accept with role (`@Idempotent()`); seat limit and the 20-circle cap under locks; 10 an hour per user and 30 per IP
+- [x] Members and roles (own role, or anyone's as owner / admin; admin badge by the owner), remove, leave; ownership passes to the oldest admin, then the oldest member; the last one out deletes the circle
+- [x] Account deletion hands circles over (extends 2.7)
+- [x] 4.4 wiring: the circle's own challenge minutes are kept; deleting a circle notifies the other members
 
 **4.6 Boards** — needs: 3.4, 4.5
 
-- [ ] Boards built from each member's daily done state, using the counting rules
+- [x] Boards built from each member's daily done state, using the counting rules: `doneToday` / `detail` per member, the partner's streak and today's tracks; one query; 60 s Redis cache cleared after a sync push or a gap cover
 
 **4.7 Nudges and stand in the gap** — needs: 4.3, 4.6
 
-- [ ] Nudges (1 a day per person), stand in the gap (needs a finished prayer session; weekly limit; one cover per member per day)
+- [x] Nudges (1 a day per person, the sender's day), stand in the gap (needs your finished prayer session from today, used once; weekly limit; one cover per member per day, on their day) under the circle and session row locks; both notify and return the circle, which now carries `nudgedToday`, `gaps` and the partner's `stoodInGap`
 
 **4.8 Testimonies and requests** — needs: 4.3, 4.5
 
-- [ ] Testimony wall and Amen; circle prayer requests and "I prayed for this" (once a day per member)
+- [x] Testimony wall (share / update by `pointId`, remove, Amen and un-Amen); circle prayer requests (ask, answer, remove, "I prayed for this" once a day per member on their own calendar, never ticking Prayer); both encrypted with the author's key, cursor pages, the newest 20 in `GET /circles/:id`; `hiddenAt` for moderation
 
 **4.9 Circle evening job** — needs: 4.3, 4.6
 
-- [ ] "3 of 5 done, your turn" at members' local 20:00
+- [x] "3 of 5 done, your turn" at members' local 23:00, end of day (hourly worker job; only zones at 23:xx; doers with the circle's `evening` switch on who aren't done or covered; nothing when nobody in the circle is done yet or the challenge is past its last day; one push per member, circle and local day, claimed in Redis)
+- [x] Phase 4 fixes after the adversarial tests: cover / nudge re-checked under the member's sync lock, idempotency scoped to the matched route, stale `DeviceNotRegistered` receipts keep re-registered tokens, a removal renews the invite code (docs/build-plan.md "Phase 4 fixes" and "Phase 4 decisions")
 
 ### Phase 5 — Admin panel API
 
