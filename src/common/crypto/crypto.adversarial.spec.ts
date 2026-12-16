@@ -12,11 +12,7 @@ import {
 import { CryptoService, type DetachedSealed } from './crypto.service';
 import { createKeyring, unwrapKey, wrapKey } from './master-key';
 
-/**
- * Phase 2 adversarial: tampering with user values and detached seals.
- * (Happy paths and single-byte flips of plain values are in aes-gcm.spec.ts
- * and crypto.service.spec.ts.)
- */
+// phase 2 adversarial: tampered user values and detached seals
 
 const keyring = createKeyring({ 1: Buffer.alloc(32, 7) }, 1);
 const otherKeyring = createKeyring({ 1: Buffer.alloc(32, 8) }, 1);

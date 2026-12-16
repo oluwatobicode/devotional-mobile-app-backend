@@ -1,14 +1,4 @@
-/**
- * The app's own logic, copied as is from the app repo so tests can feed real
- * API responses into it. Keep in sync with:
- *
- * - lamb-app/src/lib/app-status.ts: AppStatusResponse, AppStatus,
- *   decideAppStatus, compareVersions
- * - lamb-app/src/lib/sermons.ts: Sermon, TopicId, TOPICS, todaysSermon
- *
- * Only the bodies are copied; imports of Expo / zustand / the bundled JSON
- * are replaced by parameters.
- */
+// App logic copied from lamb-app (app-status.ts, sermons.ts); keep in sync
 
 export type AppStatusResponse = {
   minVersion: string;
@@ -23,7 +13,7 @@ export type AppStatus =
   | { kind: 'update'; current: string; required: string; storeUrl?: string }
   | { kind: 'maintenance'; message: string | null; statusUrl?: string };
 
-/** Turns the server's answer into what to show. Maintenance wins over an update. */
+// Turns the server's answer into what to show. Maintenance wins over an update.
 export function decideAppStatus(
   res: AppStatusResponse,
   current: string,
@@ -45,7 +35,7 @@ export function decideAppStatus(
   return { kind: 'ok' };
 }
 
-/** "1.4.2" vs "2.0.0" → negative if a is older, 0 if equal, positive if newer. */
+// "1.4.2" vs "2.0.0" → negative if a is older, 0 if equal, positive if newer.
 export function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map(Number);
   const pb = b.split('.').map(Number);
@@ -59,7 +49,7 @@ export function compareVersions(a: string, b: string): number {
 export type TopicId =
   'faith' | 'prayer' | 'purpose' | 'family' | 'finance' | 'purity';
 
-/** The app's `Sermon`, plus `publishedAt` (lamb-app/docs/backend.md §1.2). */
+// The app's `Sermon`, plus `publishedAt` (lamb-app/docs/backend.md §1.2).
 export type Sermon = {
   id: string;
   title: string;
@@ -80,7 +70,7 @@ export const APP_TOPIC_IDS: TopicId[] = [
   'purity',
 ];
 
-/** Keys the app's `Sermon` type allows, plus `publishedAt`. */
+// Keys the app's `Sermon` type allows, plus `publishedAt`.
 export const SERMON_KEYS = [
   'id',
   'title',
@@ -94,7 +84,7 @@ export const SERMON_KEYS = [
 
 export const REQUIRED_SERMON_KEYS = ['id', 'title', 'duration', 'publishedAt'];
 
-/** The app's todaysSermon(), with the list passed in instead of the bundled JSON. */
+// The app's todaysSermon(), with the list passed in instead of the bundled JSON.
 export function todaysSermon<T>(sermons: T[], date = new Date()): T {
   const days = Math.floor(
     Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000,
@@ -102,7 +92,7 @@ export function todaysSermon<T>(sermons: T[], date = new Date()): T {
   return sermons[days % sermons.length];
 }
 
-/** "YYYY-MM-DD" → a Date at local midnight that day (what the phone would have). */
+// "YYYY-MM-DD" → a Date at local midnight that day (what the phone would have).
 export function localDate(ymd: string): Date {
   const [y, m, d] = ymd.split('-').map(Number);
   const date = new Date(2000, 0, 1);

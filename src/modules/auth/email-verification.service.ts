@@ -10,7 +10,7 @@ import type { AppUser } from '../../types/auth.types';
 import { MAIL_QUEUE_TIMEOUT_MS, VERIFY_EMAIL_TTL_MS } from './auth.constants';
 import { APP_USER_SELECT, toAppUser } from './auth.mapper';
 
-/** Who a verification email goes to. */
+// Who a verification email goes to.
 export interface VerifyRecipient {
   id: string;
   name: string;
@@ -29,11 +29,7 @@ export class EmailVerificationService {
     private readonly mail: MailService,
   ) {}
 
-  /**
-   * Creates a new verify link for the user's current email and queues the
-   * email. Unused older verify links stop working. Throws if the email
-   * can't be queued (the new token is kept; asking again replaces it).
-   */
+  // new verify link (old ones stop working) and queue the email
   async issue(user: VerifyRecipient): Promise<void> {
     const token = randomToken();
     const now = new Date();
@@ -56,11 +52,7 @@ export class EmailVerificationService {
     );
   }
 
-  /**
-   * Sign-up's emails: welcome, then the verify link. Never throws: the
-   * account and session already exist, and the user can ask for a new link
-   * from the app, so a mail outage is logged instead of failing sign-up.
-   */
+  // sign-up emails; never throws, a mail outage is only logged
   async sendSignUpEmails(user: VerifyRecipient): Promise<void> {
     try {
       await withTimeout(
@@ -81,11 +73,7 @@ export class EmailVerificationService {
     }
   }
 
-  /**
-   * POST /auth/verify-email. Unknown, expired, used and wrong-type tokens all
-   * give the same LINK_INVALID. Two requests with the same token at once:
-   * the conditional update lets exactly one through.
-   */
+  // verify email: all bad tokens give LINK_INVALID; conditional update lets one win
   async verify(token: string): Promise<AppUser> {
     const tokenHash = sha256(token);
     return this.prisma.$transaction(async (tx) => {
@@ -120,10 +108,7 @@ export class EmailVerificationService {
     });
   }
 
-  /**
-   * POST /auth/verify-email/resend. Does nothing for a verified user.
-   * Returns whether an email was queued.
-   */
+  // resend verify email; no-op if verified; returns whether queued
   async resend(userId: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

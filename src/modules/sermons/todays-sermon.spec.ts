@@ -1,7 +1,7 @@
 import { isLocalDate, localToday } from '../../common/utils/dates';
 import { todaysSermonIndex } from './todays-sermon';
 
-/** The app's own formula (lamb-app/src/lib/sermons.ts, todaysSermon). */
+// The app's own formula (lamb-app/src/lib/sermons.ts, todaysSermon).
 function appIndex(local: Date, length: number): number {
   const days = Math.floor(
     Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()) /

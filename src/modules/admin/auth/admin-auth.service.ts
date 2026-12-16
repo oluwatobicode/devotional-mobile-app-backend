@@ -54,18 +54,12 @@ export interface AdminClientInfo extends SessionDevice {
   ip: string;
 }
 
-/** What the sign-in ticket holds in Redis. Nothing secret. */
+// What the sign-in ticket holds in Redis. Nothing secret.
 interface SignInTicket {
   userId: string;
 }
 
-/**
- * Remembers the TOTP step just used, unless it (or a later one) was used
- * already. One atomic step, so two requests with the same code can't both
- * pass. Returns 1 when the step is new.
- *
- * KEYS[1] last step; ARGV[1] step; ARGV[2] TTL seconds.
- */
+// record the totp step atomically so a code can't be used twice
 const USE_STEP_SCRIPT = `
 local last = tonumber(redis.call('GET', KEYS[1]) or '-1')
 local step = tonumber(ARGV[1])
@@ -81,23 +75,7 @@ const STAFF_SELECT = {
   staffRole: true,
 } as const;
 
-/**
- * Staff sign-in (block 5.2, docs/backend.md section 19): email + password,
- * then a TOTP code, then a 12-hour staff session.
- *
- * - The password step reuses app sign-in's lockout (5 failures per email +
- *   IP → 15 minutes, counted before checking) and its constant-time
- *   password check. A user who isn't staff gets `WRONG_CREDENTIALS` exactly
- *   like a wrong password (same status, message, timing and lockout count).
- * - It answers with a single-use ticket (Redis, 10 minutes; only its
- *   SHA-256 is stored), never a session.
- * - Without two-factor yet, the password step also makes a new secret,
- *   stores it encrypted (pending) and returns it once for the authenticator
- *   app; the first right code, **with the one-time setup code** a super admin
- *   handed over (`setup-code.ts`), turns two-factor on.
- * - Codes: ±1 step of 30 s; 5 wrong codes per staff member → 15 minutes;
- *   a step, or an earlier one, can't be used twice.
- */
+// staff sign-in: password, then totp, then a 12h session
 @Injectable()
 export class AdminAuthService {
   constructor(
@@ -129,14 +107,12 @@ export class AdminAuthService {
       },
     });
     const ok = await this.auth.checkPassword(password, user?.passwordHash);
-    // Not staff: the same answer as a wrong password, and the try still
-    // counts, so the endpoint can't be used to find staff accounts.
+    // not staff: same answer as a wrong password, still counts
     if (!user || !ok || !user.staffRole) {
       throw new AppException(HttpStatus.UNAUTHORIZED, ERROR.WRONG_CREDENTIALS);
     }
     await redisOr503(this.lockout.clear(email, client.ip));
-    // Suspension ends staff access too (block 5.4). Only said after the right
-    // password, so it tells nobody else anything.
+    // suspension ends staff access; only said after the right password
     if (user.suspendedAt) throw accountSuspended();
 
     const ticket = randomToken();
@@ -223,9 +199,7 @@ export class AdminAuthService {
     }
 
     const now = this.clock();
-    // Setting up two-factor also needs the one-time code a super admin handed over, so a
-    // password alone can't enrol someone else's authenticator. A wrong one counts toward
-    // the lockout above. The ticket keeps working (as for a wrong TOTP code).
+    // enrolling two-factor also needs the super admin's one-time setup code
     const settingUp = !user.totpEnabledAt;
     const setupCode = {
       hash: user.totpSetupCodeHash,
@@ -274,8 +248,7 @@ export class AdminAuthService {
 
     if (settingUp) {
       await this.prisma.$transaction(async (tx) => {
-        // The code is spent here: only if it is still the one checked above (a new code or
-        // a reset in between wins).
+        // spend the code only if it is still the one checked above
         const { count } = await tx.user.updateMany({
           where: {
             id: user.id,

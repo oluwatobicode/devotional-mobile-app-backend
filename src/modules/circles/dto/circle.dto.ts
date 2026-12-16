@@ -14,11 +14,11 @@ import {
   type CircleTypeId,
 } from '../../../types/circle.types';
 
-/** The app's minutes stepper (`circles/new/challenge.tsx`): 5 to 120. */
+// The app's minutes stepper (`circles/new/challenge.tsx`): 5 to 120.
 export const CHALLENGE_MINUTES_MIN = 5;
 export const CHALLENGE_MINUTES_MAX = 120;
 
-/** The app's rename and create screens allow 40 characters. */
+// The app's rename and create screens allow 40 characters.
 export const CIRCLE_NAME_MAX = 40;
 
 const NAME_MESSAGE = 'Please give your circle a name.';
@@ -38,25 +38,14 @@ const TYPES_TO_DB: Record<CircleTypeId, CircleType> = {
   [CIRCLE_TYPE.PARTNER]: CircleType.PARTNER,
 };
 
-/**
- * The challenge the app sends: what its `startChallenge` returns
- * (`{ id, label, rule, minutes?, startedOn, totalDays }`). Only `id` and
- * `minutes` are read (minutes kept for prayer challenges, as
- * `Circle.challengeMinutes`); the server works out the label, rule, length and
- * start day from the challenge and the caller's day, so a phone can't send
- * its own. The other keys are accepted so the app can send its object as is.
- * Unknown keys are dropped.
- */
+// app's challenge object; only id and minutes read, server works out the rest
 export const circleChallengeInputSchema = z.object({
   id: z
     .string('Please pick a challenge.')
     .trim()
     .min(1, 'Please pick a challenge.')
     .max(64, 'We couldn’t find that challenge. Please pick another one.'),
-  /**
-   * The app's stepper: 5 to 120, in steps of 5 (any whole number in that
-   * range is accepted). Stored for prayer challenges; ignored for reading.
-   */
+  // app's stepper: 5 to 120; kept for prayer challenges only
   minutes: z
     .number('Please pick how many minutes.')
     .int('Please pick how many minutes.')
@@ -76,7 +65,7 @@ export const circleChallengeInputSchema = z.object({
 });
 export type CircleChallengeInput = z.infer<typeof circleChallengeInputSchema>;
 
-/** POST /v1/circles: the app's `NewCircle` `{ name, type, challenge }`. */
+// POST /v1/circles: the app's `NewCircle` `{ name, type, challenge }`.
 export const createCircleSchema = z.object({
   name: nameField,
   type: z
@@ -85,15 +74,12 @@ export const createCircleSchema = z.object({
       'Please pick the kind of circle: family, group or partner.',
     )
     .transform((t) => TYPES_TO_DB[t]),
-  /** `null` (or left out): no challenge yet. */
+  // `null` (or left out): no challenge yet.
   challenge: circleChallengeInputSchema.nullish().transform((c) => c ?? null),
 });
 export type CreateCircleInput = z.infer<typeof createCircleSchema>;
 
-/**
- * PATCH /v1/circles/:id: rename and / or change the challenge
- * (`challenge: null` stops it). At least one of the two.
- */
+// rename and/or change challenge (null stops it); at least one
 export const updateCircleSchema = z
   .object({
     name: nameField.optional(),
@@ -114,15 +100,11 @@ const roleField = z
   .enum([CIRCLE_ROLE.DOER, CIRCLE_ROLE.SUPPORTER], ROLE_MESSAGE)
   .transform((r) => ROLES_TO_DB[r]);
 
-/** POST /v1/invites/:code/accept: how you join (the app's accept screen). */
+// POST /v1/invites/:code/accept: how you join (the app's accept screen).
 export const acceptInviteSchema = z.object({ role: roleField });
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
 
-/**
- * PATCH /v1/circles/:id/members/:memberId: a member's role and / or badge.
- * `badge` is `"admin"` or `null` (a plain member); ownership only moves when
- * the owner leaves.
- */
+// member role and/or badge; ownership only moves when the owner leaves
 export const updateMemberSchema = z
   .object({
     role: roleField.optional(),
@@ -141,10 +123,7 @@ export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
 
 const switchField = z.boolean('Please send true or false.').optional();
 
-/**
- * PATCH /v1/circles/:id/me/notifications: the caller's own switches, in the
- * app's `notify` shape. Send only the ones that change.
- */
+// caller's own circle notification switches; send only the ones that change
 export const circleNotifySchema = z
   .object({
     finishes: switchField,

@@ -25,7 +25,7 @@ describe('parseIsoDuration', () => {
 type GetCall = [string, { params: Record<string, unknown> }];
 type GetSpy = jest.SpyInstance<Promise<{ data: unknown }>, GetCall>;
 
-/** Lets tests drive the provider's axios instance and skip the retry delay. */
+// Lets tests drive the provider's axios instance and skip the retry delay.
 class TestProvider extends YoutubeProvider {
   constructor() {
     super();

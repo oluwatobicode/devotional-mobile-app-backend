@@ -11,20 +11,20 @@ import { isNotificationKind, NOTIFICATION_KINDS } from './notification-kinds';
 import type { PushPayload } from './notifications.service';
 import { type MemberSwitches, skipReason } from './push-switches';
 
-/** Tries per push, the first included; after the last failure the row is `FAILED`. */
+// Tries per push, the first included; after the last failure the row is `FAILED`.
 export const PUSH_MAX_ATTEMPTS = 5;
-/** Wait before try n + 1: 30 s, 1 min, 2 min, 4 min. */
+// Wait before try n + 1: 30 s, 1 min, 2 min, 4 min.
 export const pushRetryDelayMs = (attemptsMade: number): number =>
   30_000 * 2 ** Math.max(0, attemptsMade - 1);
-/** Rows taken per round, and rounds per tick (so one tick sends at most 2,000). */
+// Rows taken per round, and rounds per tick (so one tick sends at most 2,000).
 export const PUSH_CLAIM_BATCH = 100;
 export const PUSH_MAX_ROUNDS = 20;
-/** A row still `SENDING` this long after its claim was dropped by a dead worker: take it back. */
+// A row still `SENDING` this long after its claim was dropped by a dead worker: take it back.
 export const PUSH_CLAIM_TIMEOUT_MS = 2 * 60_000;
-/** Expo's receipts are ready about 15 minutes after a send and kept for a day. */
+// Expo's receipts are ready about 15 minutes after a send and kept for a day.
 export const RECEIPT_DELAY_MS = 15 * 60_000;
 export const RECEIPT_GIVE_UP_MS = 24 * 3600_000;
-/** Sent rows whose receipts are read per run. */
+// Sent rows whose receipts are read per run.
 export const RECEIPT_BATCH = 1000;
 
 export interface SendResult {
@@ -48,34 +48,14 @@ interface ClaimedRow {
   attempts: number;
 }
 
-/** Stored on a sent row until its receipts are read. */
+// Stored on a sent row until its receipts are read.
 interface StoredTicket {
   id: string;
   token: string;
 }
 
-/**
- * Sends the push outbox (docs/backend.md §9). Run by the `push` queue's worker
- * (src/jobs/push.job.ts) every few seconds; safe with any number of workers.
- *
- * Each round **claims** up to 100 due rows (`PENDING` with `sendAfter <= now`, or `SENDING`
- * rows whose worker died) in one statement with `FOR UPDATE SKIP LOCKED`, marking them
- * `SENDING` and counting the try. Two workers never get the same row, and a row being
- * batched (`notify` holds it `FOR UPDATE`) is skipped until the merge commits.
- *
- * Then, for each row, the switches **at send time**: the recipient's `Preferences` switch for
- * the kind, and for circle kinds their membership and `CircleMember.notify*`. Off → `SKIPPED`.
- * No device → `SKIPPED`. Otherwise one message per device through `PushProvider`:
- * - any device took it → `SENT` (tickets kept to read receipts later);
- * - Expo says `DeviceNotRegistered` → that token is deleted at once (only the recipient's row,
- *   and only if not registered again since the send: `removeTokens`);
- * - a retryable failure (network, 5xx, 429, rate exceeded) → back to `PENDING` with
- *   backoff, until the 5th try, then `FAILED`; a final one → `FAILED`.
- *
- * Every write after the claim checks the claim is still ours (`claimedAt`), so a slow worker
- * whose claim was taken back can't overwrite the newer result. Logs counts only.
- */
-/** A token Expo called `DeviceNotRegistered`: who the push went to, and when it was sent. */
+// push outbox sender: claims rows SKIP LOCKED, checks switches at send time
+// A token Expo called `DeviceNotRegistered`: who the push went to, and when it was sent.
 interface DeadToken {
   token: string;
   userId: string;
@@ -91,7 +71,7 @@ export class PushSenderService {
     private readonly provider: PushProvider,
   ) {}
 
-  /** Sends every due row (up to PUSH_MAX_ROUNDS × PUSH_CLAIM_BATCH per call). */
+  // Sends every due row (up to PUSH_MAX_ROUNDS × PUSH_CLAIM_BATCH per call).
   async sendDue(now: Date = new Date()): Promise<SendResult> {
     const total: SendResult = { sent: 0, skipped: 0, failed: 0, retrying: 0 };
     for (let round = 0; round < PUSH_MAX_ROUNDS; round++) {
@@ -111,11 +91,7 @@ export class PushSenderService {
     return total;
   }
 
-  /**
-   * Reads Expo's receipts for rows sent at least 15 minutes ago and deletes tokens Expo
-   * reports as `DeviceNotRegistered`, unless registered again (or moved) since the send. A receipt not ready yet is asked again next run, for
-   * up to a day. Running it twice at once is harmless (deleting a token twice is a no-op).
-   */
+  // read expo receipts and delete dead tokens unless registered again
   async checkReceipts(now: Date = new Date()): Promise<ReceiptResult> {
     const rows = await this.prisma.pushOutbox.findMany({
       where: {
@@ -180,7 +156,7 @@ export class PushSenderService {
     return { checked: done.length, removedTokens };
   }
 
-  /** Takes up to PUSH_CLAIM_BATCH due rows for this worker (see the class comment). */
+  // Takes up to PUSH_CLAIM_BATCH due rows for this worker (see the class comment).
   private claim(now: Date): Promise<ClaimedRow[]> {
     const staleBefore = new Date(now.getTime() - PUSH_CLAIM_TIMEOUT_MS);
     return this.prisma.$queryRaw<ClaimedRow[]>`
@@ -350,7 +326,7 @@ export class PushSenderService {
     return this.finish(row, now, { status, settledAt: now, error });
   }
 
-  /** Writes the outcome only if this worker's claim still stands. */
+  // Writes the outcome only if this worker's claim still stands.
   private async finish(
     row: ClaimedRow,
     now: Date,
@@ -362,14 +338,7 @@ export class PushSenderService {
     });
   }
 
-  /**
-   * Deletes tokens Expo called `DeviceNotRegistered`, but only where the row is still the one
-   * the push went to: the same user, and not registered (or seen) since the send
-   * (`lastSeenAt <= sentAt`; every `POST /me/push-token` sets `lastSeenAt`). A receipt is
-   * read 15+ minutes after the send; by then the phone may have registered the same token
-   * again (a reinstall) or it may have moved to another account. Deleting it then would
-   * silence a live device until it registers again.
-   */
+  // delete dead tokens only if same user and not seen since the send
   private async removeTokens(dead: DeadToken[]): Promise<number> {
     if (!dead.length) return 0;
     const { count } = await this.prisma.pushToken.deleteMany({

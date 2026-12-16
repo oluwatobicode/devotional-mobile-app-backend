@@ -8,6 +8,7 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "maxWorkers": 1,
+  "workerIdleMemoryLimit": "1GB",
   "globalSetup": "<rootDir>/setup/global-setup.ts",
   "setupFiles": [
     "<rootDir>/setup/setup-env.ts"

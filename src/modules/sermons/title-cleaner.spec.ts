@@ -12,7 +12,7 @@ interface FixtureSermon {
   topic: string;
 }
 
-/** Built from lamb-app/src/data/sermons.json; see `_source` in the file. */
+// Built from lamb-app/src/data/sermons.json; see `_source` in the file.
 const fixture = JSON.parse(
   readFileSync(
     join(__dirname, '../../../test/fixtures/sermon-titles.json'),

@@ -4,16 +4,10 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { RedisService } from '../../redis/redis.service';
 import { FailOpenThrottlerStorage } from './fail-open-throttler.storage';
 
-/** Default: 120 requests a minute. Tighter limits go on routes with @Throttle(). */
+// Default: 120 requests a minute. Tighter limits go on routes with @Throttle().
 export const DEFAULT_RATE_LIMIT = { ttl: 60_000, limit: 120 };
 
-/**
- * Rate limiting with counts in Redis, so limits hold across API instances.
- * Signed-in requests are counted per user, others per IP (UserThrottlerGuard).
- * The guard itself is registered in AppModule, after SessionGuard.
- * Fails open: if Redis can't be reached, requests go through unthrottled
- * (see FailOpenThrottlerStorage) rather than failing with 500.
- */
+// rate limits counted in redis, per user or per ip; fails open
 @Module({
   imports: [
     ThrottlerModule.forRootAsync({

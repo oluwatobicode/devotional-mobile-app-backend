@@ -23,26 +23,7 @@ import { AuditService, bodyFieldNames, clientIp } from './audit.service';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/**
- * Global interceptor: after every successful staff write under `/v1/admin`
- * (POST / PUT / PATCH / DELETE), and every GET marked `@AuditView(…)`,
- * writes an AuditLog row: the staff member, the action (`@Audit(…)` or
- * `<METHOD> <route>`), the target type and id, a safe summary (the method,
- * the route pattern, the status, the body's field *names* and whatever the
- * handler added with `AuditService.summarize`; never values, private text or
- * secrets), the IP and the time.
- *
- * Why after the handler and not in its transaction: an interceptor can't
- * join a transaction the handler opens. Handlers that change the database in
- * a transaction call `AuditService.recordForRequest(req, …, tx)` themselves
- * so both commit together, and this interceptor then skips the request.
- * When it does write: a view whose row can't be written fails (500), so
- * nobody sees details without a trace; a write that already committed is
- * returned anyway, and the missing row is logged as an error.
- *
- * Failed requests (4xx, 5xx) write nothing: nothing changed and nothing was shown.
- * Public routes (sign-in) have no staff member yet and write their own rows.
- */
+// audit after each staff write/view; never values, private text or secrets
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
   private readonly logger = new Logger(AuditInterceptor.name);
@@ -120,7 +101,7 @@ export class AuditInterceptor implements NestInterceptor {
   }
 }
 
-/** The matched route without `/v1/admin`, e.g. `/users/:id`. */
+// The matched route without `/v1/admin`, e.g. `/users/:id`.
 function routePattern(req: AppRequest): string {
   const route = (req as { route?: { path?: unknown } }).route;
   const path = typeof route?.path === 'string' ? route.path : req.path;

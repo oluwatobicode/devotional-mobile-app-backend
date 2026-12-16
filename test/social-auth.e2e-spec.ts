@@ -26,15 +26,11 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 import type { AuthResult } from '../src/types/auth.types';
 
-/**
- * Block 2.5: Google and Apple sign-in, with both providers replaced by fakes
- * (no network). A fake token is the JSON of the profile the provider would
- * vouch for; anything else is refused like a bad signature.
- */
+// Block 2.5: Google and Apple sign-in with fakes: a token is the profile JSON
 
 @Controller('test-social')
 class SocialTestController {
-  /** A protected route (no @Public()). */
+  // A protected route (no @Public()).
   @Get('me')
   me(@CurrentUser() auth: AuthContext): AuthContext {
     return auth;
@@ -136,7 +132,7 @@ describe('Auth: Google and Apple sign-in (e2e)', () => {
       code,
     });
 
-  /** A password account made the way sign-up makes one. */
+  // A password account made the way sign-up makes one.
   const passwordUser = (email: string, verified: boolean) =>
     prisma.user.create({
       data: newUserData(crypto, {

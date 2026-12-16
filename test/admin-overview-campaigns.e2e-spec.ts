@@ -55,16 +55,7 @@ import type {
 } from '../src/types/admin-campaigns.types';
 import { WorkerModule } from '../src/worker.module';
 
-/**
- * Block 5.6: the staff overview (numbers on seeded data, staff left out, the 10-minute cache)
- * and staff campaigns (roles, drafts, the audience preview, schedule / send / cancel, the
- * sender: segments, opt-outs, suspended / deleted / staff skipped, no double send on a retry or
- * with two workers, cancel mid-run, the scheduled time on a pinned clock, delivery stats,
- * audit rows, and logs without emails or ids).
- *
- * This file owns the test database while it runs: it starts by removing every user, circle,
- * report and campaign left by other files, so its counts are exact.
- */
+// Block 5.6: staff overview and campaigns; wipes other files' rows for exact counts
 
 jest.setTimeout(180_000);
 
@@ -120,9 +111,9 @@ describe('Admin overview and campaigns (e2e)', () => {
   let pushSender: PushSenderService;
   const fake = new FakePushProvider();
   let counter = 0;
-  /** Every user id this file made: none may reach a log line. */
+  // Every user id this file made: none may reach a log line.
   const createdIds: string[] = [];
-  /** Both the admin clock and the sender's clock. */
+  // Both the admin clock and the sender's clock.
   let now = new Date();
   const clock = () => now;
 
@@ -212,7 +203,7 @@ describe('Admin overview and campaigns (e2e)', () => {
     return { ...user, access: accessToken };
   }
 
-  /** Removes everything this file counts, whoever left it. */
+  // Removes everything this file counts, whoever left it.
   const wipe = async () => {
     await prisma.campaign.deleteMany({});
     await prisma.report.deleteMany({});
@@ -264,7 +255,7 @@ describe('Admin overview and campaigns (e2e)', () => {
   // ─── Overview ──
 
   describe('GET /v1/admin/overview', () => {
-    /** Noon in Lagos today (11:00 UTC), so minutes added never cross midnight. */
+    // Noon in Lagos today (11:00 UTC), so minutes added never cross midnight.
     const noon = new Date(`${localToday('Africa/Lagos')}T11:00:00.000Z`);
     const today = localToday('Africa/Lagos', noon);
     const daysAgo = (n: number) => new Date(noon.getTime() - n * 86_400_000);
@@ -478,7 +469,7 @@ describe('Admin overview and campaigns (e2e)', () => {
   const recipientsOf = (campaignId: string) =>
     prisma.campaignRecipient.findMany({ where: { campaignId } });
 
-  /** Ticks until the campaign stops changing (or is SENT). */
+  // Ticks until the campaign stops changing (or is SENT).
   async function runUntilDone(id: string, ticks = 50): Promise<void> {
     for (let i = 0; i < ticks; i++) {
       await sender.tick();
@@ -493,8 +484,7 @@ describe('Admin overview and campaigns (e2e)', () => {
     });
 
   beforeEach(async () => {
-    // A minute ahead of the database's clock: people a test makes (created "now" by Postgres)
-    // joined before a campaign it starts, as in real life.
+    // A minute ahead of Postgres, so users made now joined before the campaign
     now = new Date(Date.now() + MIN);
     fake.sent = [];
     // Each test's audience is only its own people (the four staff stay).
@@ -1030,9 +1020,7 @@ describe('Admin overview and campaigns (e2e)', () => {
       ).toBe(1);
     });
     it('a page takes its sync locks in one sorted order (no deadlock with a circle notify)', async () => {
-      // Two people in different notify groups (a device → push and inbox; none → inbox
-      // only), with the higher id first in the page, so the old group-by-group locking
-      // took the higher id's lock first.
+      // Two notify groups, higher id first: old group locking took that lock first
       const a = await newUser({ segment: 'SLIPPING' });
       const b = await newUser({ segment: 'SLIPPING', device: null });
       const [low, high] = [a.userId, b.userId].sort();
@@ -1048,8 +1036,7 @@ describe('Admin overview and campaigns (e2e)', () => {
         data: { id: `r2-${RUN}` },
       });
 
-      // Another transaction locks both, sorted, as `notify` does (e.g. a circle activity
-      // push to both), holding the lower one while the page starts.
+      // Another tx locks both in order (like notify), holding the lower one
       const lock = (
         tx: { $executeRaw: PrismaService['$executeRaw'] },
         id: string,

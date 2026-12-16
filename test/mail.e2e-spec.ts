@@ -18,11 +18,7 @@ import {
 
 jest.mock('@sentry/nestjs', () => ({ captureException: jest.fn() }));
 
-/**
- * The real `mail` queue on the test Redis, with the worker's processor
- * running in this process (MailWorkerModule, as WorkerModule loads it) and
- * the log transport standing in for Resend.
- */
+// Real mail queue and in-process worker, with the log transport for Resend
 describe('Mail (e2e)', () => {
   let app: INestApplicationContext;
   let mail: MailService;

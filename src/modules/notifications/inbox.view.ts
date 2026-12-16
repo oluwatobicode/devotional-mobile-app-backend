@@ -5,10 +5,7 @@ import type {
   InboxItemView,
 } from '../../types/inbox.types';
 
-/**
- * An `InboxItem` row in the app's shape (`InboxItemView`): optional fields left out when
- * empty, `createdAt` as ISO, `read` from `readAt`. Used by GET /me/inbox and sync pull.
- */
+// inbox item row in the app's shape
 export function inboxItemView(
   row: Pick<
     InboxItem,

@@ -16,11 +16,7 @@ import { AdminSettingsService } from './settings/admin-settings.service';
 import { AdminVersesController } from './verses/admin-verses.controller';
 import { AdminVersesService } from './verses/admin-verses.service';
 
-/**
- * The staff panel's content area (block 5.3, docs/backend.md §19): sermons and today's sermon,
- * challenges, reading plans, the verse library, app status, and "run now" for the sermon sync
- * and engagement jobs (added to the worker's queues; the API never processes them).
- */
+// staff content area module
 @Module({
   imports: [
     AdminModule,

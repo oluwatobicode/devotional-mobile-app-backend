@@ -46,11 +46,7 @@ import {
   type UpdateMeInput,
 } from './dto/me.dto';
 
-/**
- * Per-user limits on the account writes. A profile save is rare, and each
- * email change sends two emails, so 10 per 15 minutes. Change password
- * and delete account also pause after 5 wrong passwords (one counter for both).
- */
+// per-user limits on account writes
 export const ACCOUNT_RATE_LIMITS = {
   updateMe: { default: { limit: 10, ttl: 15 * 60_000 } },
   changePassword: { default: { limit: 10, ttl: 60 * 60_000 } },

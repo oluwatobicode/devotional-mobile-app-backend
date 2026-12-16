@@ -7,10 +7,7 @@ import {
 import type { Response } from 'express';
 import { map, Observable } from 'rxjs';
 
-/**
- * Wraps every successful response as `{ data }`.
- * Empty responses (204, 304 from an ETag match) are sent without a body.
- */
+// wrap success as { data }; 204/304 have no body
 @Injectable()
 export class ResponseInterceptor implements NestInterceptor {
   intercept(

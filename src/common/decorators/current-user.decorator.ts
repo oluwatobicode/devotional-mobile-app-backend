@@ -7,13 +7,7 @@ import { ERROR } from '../constants/messages.config';
 import { AppException } from '../errors/app.exception';
 import type { AppRequest, AuthContext } from '../types/request.types';
 
-/**
- * The signed-in caller, `{ userId, sessionId }`, set by SessionGuard.
- *
- *   @Get() me(@CurrentUser() { userId }: AuthContext) { … }
- *
- * Throws 401 if used on a @Public() route that was called without signing in.
- */
+// signed-in caller from SessionGuard; 401 on a @Public() route without sign-in
 export const CurrentUser = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): AuthContext => {
     const auth = ctx.switchToHttp().getRequest<AppRequest>().auth;

@@ -12,16 +12,7 @@ import {
 import { incomingWins } from '../merge';
 import { APPLIED, type SyncApplier, iso, registerApplier } from './applier';
 
-/**
- * A coloured verse, as the app's `Highlight`: `{ book, chapter, verse, color: "tint-green", at }`,
- * where `at` is when it was last coloured (or removed). Removing it is `op: "delete"` with the
- * verse and `at`. Highlights have no free text, so nothing here is encrypted.
- *
- * One row per user and verse; the latest `at` wins. A delete is a newer edit that leaves a
- * tombstone (`deletedAt`), so an older colour from another phone can't bring it back; a newer
- * one can. A delete for a verse the server hasn't seen still leaves a tombstone, for the same
- * reason.
- */
+// highlight: one row per verse, latest at wins; deletes leave tombstones
 const verse = { ...verseRefShape, at: timeField };
 export const highlightChangeSchema = z.discriminatedUnion('op', [
   z.object({
@@ -39,7 +30,7 @@ export const highlightChangeSchema = z.discriminatedUnion('op', [
 ]);
 export type HighlightChange = z.output<typeof highlightChangeSchema>;
 
-/** A tombstone needs a colour (the column is required); it is never shown. */
+// A tombstone needs a colour (the column is required); it is never shown.
 const TOMBSTONE_COLOR = HighlightColor.TINT_PRAYER;
 
 export const highlightApplier: SyncApplier<HighlightChange> = {

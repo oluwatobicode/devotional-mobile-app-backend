@@ -4,47 +4,30 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 
-/**
- * Tombstones stored on the server longer ago than this are hard-deleted (docs/backend.md §3).
- * Counted from `tombstonedAt` (server time the delete was stored), never from the phone's time.
- */
+// hard-delete tombstones after 90 days from server tombstonedAt
 export const TOMBSTONE_MAX_AGE_DAYS = 90;
 
-/**
- * Push outbox rows that are done (SENT, SKIPPED or FAILED) are deleted this long after
- * `settledAt` (block 4.3). 30 days covers "I never got that push" questions and a month of
- * delivery stats, while the table stays small (one row per push). Receipts are read within
- * a day, and the inbox items the rows point at are kept (they are the user's).
- */
+// delete settled push outbox rows 30 days after settledAt
 export const PUSH_OUTBOX_MAX_AGE_DAYS = 30;
 
-/**
- * Invite codes (block 4.5) are deleted once dead (expired, or revoked) for this long: the
- * same 30 days after which a code may be given out again (`INVITE_REUSE_AFTER_MS`), so a
- * purge never frees a code sooner. Counted from `expiresAt`, which a revoke leaves as it was
- * (so a revoked code goes 30 days after the end of its 7, as `issueInvite` reuses it).
- */
+// delete dead invite codes 30 days after expiresAt, matching code reuse
 export const INVITE_MAX_AGE_DAYS = 30;
 
-/** Rows per DELETE statement: each one is short, so it never holds locks for long. */
+// Rows per DELETE statement: each one is short, so it never holds locks for long.
 export const CLEANUP_BATCH_SIZE = 1000;
 
-/** Batches per table per run (1M rows); anything left goes in tomorrow's run. */
+// Batches per table per run (1M rows); anything left goes in tomorrow's run.
 export const CLEANUP_MAX_BATCHES = 1000;
 
-/** Breather between batches so a big backlog doesn't hog the database. */
+// Breather between batches so a big backlog doesn't hog the database.
 const PAUSE_BETWEEN_BATCHES_MS = 20;
 
-/** Redis key (under `lamba:`) held while a run is going. */
+// Redis key (under `lamba:`) held while a run is going.
 export const CLEANUP_LOCK_KEY = 'lock:cleanup';
-/** Longer than any run should take; the lock frees itself if a worker dies. */
+// Longer than any run should take; the lock frees itself if a worker dies.
 const CLEANUP_LOCK_TTL_MS = 60 * 60 * 1000;
 
-/**
- * Synced tables with `deletedAt`, and the primary key each batch selects by.
- * test/synced-tables.e2e-spec.ts checks this list against every Prisma model
- * that has both `rev` and `deletedAt`, so a new one can't be missed.
- */
+// synced tables with deletedAt; an e2e test checks this list
 export const TOMBSTONE_TABLES = {
   Highlight: ['id'],
   Bookmark: ['id'],
@@ -64,23 +47,7 @@ export type CleanupResult =
       invites: number;
     };
 
-/**
- * Daily housekeeping (block 3.3):
- * - hard-deletes synced rows whose `tombstonedAt` (the server's time when the
- *   delete was stored) is older than 90 days. Phones have had 90 days to pull
- *   the delete. In the same statement, the highest purged `rev` of each user
- *   is recorded in `SyncPurge`; a phone whose cursor is below it may have
- *   missed a delete and is told to resync (`resync: true` on pull). Deleting
- *   a row doesn't touch any live row's `rev`, so it needs no user sync lock;
- * - deletes expired `EmailToken` rows;
- * - deletes `PushOutbox` rows settled (SENT, SKIPPED, FAILED) over 30 days ago;
- * - deletes `CircleInvite` rows that expired over 30 days ago (revoked ones included).
- *
- * Every delete runs in batches of CLEANUP_BATCH_SIZE rows, each its own short
- * statement, picked with FOR UPDATE SKIP LOCKED so it never waits on (or
- * blocks) a sync push holding the same rows. A Redis lock keeps two runs
- * (e.g. the schedule and a manual run) from overlapping. Logs counts only.
- */
+// daily cleanup in skip-locked batches; purged revs go to SyncPurge; counts only
 @Injectable()
 export class CleanupService {
   private readonly logger = new Logger(CleanupService.name);
@@ -151,13 +118,7 @@ export class CleanupService {
     }
   }
 
-  /**
-   * Deletes rows of `table` where `column < before`, CLEANUP_BATCH_SIZE at a
-   * time, until a batch comes back short. With `purgedAt` (synced tables), the
-   * same statement records each user's highest deleted `rev` in `SyncPurge`,
-   * so a purge is never committed without its record. Table and column names
-   * come only from the constants above, never from input.
-   */
+  // batched delete; synced tables record max purged rev in the same statement
   private async deleteInBatches(
     table: string,
     keys: readonly string[],
@@ -201,7 +162,7 @@ export class CleanupService {
     return total;
   }
 
-  /** Deletes the lock only if it is still ours (it may have expired and been retaken). */
+  // Deletes the lock only if it is still ours (it may have expired and been retaken).
   private async releaseLock(token: string): Promise<void> {
     try {
       await this.redis.client.eval(

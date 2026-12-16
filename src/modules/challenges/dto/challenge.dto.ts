@@ -2,10 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CHALLENGE_KIND } from '../../../types/challenge.types';
 
-/**
- * One challenge in prisma/data/challenges.json (the `challenges` of the app's
- * src/data/circles.json, as is). Strict: a misspelt field fails the seed instead of being dropped.
- */
+// one challenge from challenges.json; strict so typos fail the seed
 export const challengeSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]{1,64}$/),
@@ -25,7 +22,7 @@ export const challengeFileSchema = z
     message: 'Two challenges share an id',
   });
 
-/** Swagger shapes for GET /v1/challenges (documentation only; the type is src/types/challenge.types.ts). */
+// swagger shape for GET /v1/challenges (docs only)
 export class ChallengeDto {
   @ApiProperty({ example: 'prayer-21' })
   id!: string;

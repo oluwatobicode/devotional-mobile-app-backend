@@ -21,11 +21,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 import type { Circle } from '../src/types/circle.types';
 
-/**
- * Block 4.7: nudges and stand in the gap. Sessions and ticks are written straight to the
- * database (except one real sync push); the board's clock (which the routes use for "today")
- * is pinned per test.
- */
+// Block 4.7: nudges and gap covers; rows in the DB, board clock pinned
 
 jest.setTimeout(60_000);
 
@@ -136,7 +132,7 @@ describe('Nudges and stand in the gap (e2e)', () => {
       },
     });
 
-  /** A prayer session (finished unless `finished: false`), with a private note. */
+  // A prayer session (finished unless `finished: false`), with a private note.
   async function session(
     u: TestUser,
     day: string,

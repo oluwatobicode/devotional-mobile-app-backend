@@ -4,7 +4,7 @@ import type { AdminOverview } from '../../../types/admin-campaigns.types';
 import { AnyStaff } from '../guards/staff.decorator';
 import { AdminOverviewService } from './admin-overview.service';
 
-/** The staff dashboard's numbers (block 5.6). Any staff member; not audited (no one's details). */
+// The staff dashboard's numbers (block 5.6). Any staff member; not audited (no one's details).
 @ApiTags('admin')
 @Controller('admin/overview')
 export class AdminOverviewController {

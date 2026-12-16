@@ -4,12 +4,7 @@ import { REPORT_NOTE_MAX, REPORT_REASONS } from '../report-rules';
 
 const TARGET_MESSAGE = 'Please choose what to report.';
 
-/**
- * POST /v1/reports. `targetId` is the testimony's, request's, circle's or person's id (any
- * text up to 64 characters; anything that isn't a real id is simply not found). `reason`
- * defaults to `other`; `note` is trimmed, and an empty one is no note. Messages never repeat
- * the note. Unknown keys are dropped.
- */
+// report body; note trimmed, never repeated in messages
 export const createReportSchema = z.object({
   targetType: z.enum(['testimony', 'request', 'circle', 'user'], {
     error: TARGET_MESSAGE,

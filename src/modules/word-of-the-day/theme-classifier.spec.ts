@@ -258,8 +258,7 @@ describe('classifyThemes', () => {
   });
 
   it('does not fire on a keyword inside another word', () => {
-    // rent/parents, work/network+homework, joy/enjoy, kid/kidney, path/pathetic,
-    // destiny/destination, pain/painting, strong/stronghold, pray/spray
+    // whole-word matching cases
     expect(
       classifyThemes(
         'my parents network homework spray enjoy kidney pathetic destination painting stronghold',
@@ -272,8 +271,7 @@ describe('classifyThemes', () => {
   it('does not tag everyday prayer words about God (reviewer fixes)', () => {
     // "I'll" used to become "ill" (healing).
     expect(classifyThemes("Lord I'll keep going, we'll be fine")).toEqual([]);
-    // "Holy Spirit", "Your Son", "Your child", "Jesus died" are about God, not purity,
-    // children or grief.
+    // phrases about god, not the user's family or grief
     expect(
       classifyThemes(
         'Fill me with your Holy Spirit. I am your child, a child of God. In the name of your Son Jesus, who died for me.',

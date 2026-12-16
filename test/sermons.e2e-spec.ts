@@ -18,7 +18,7 @@ import { YoutubeProvider } from '../src/modules/sermons/youtube.provider';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
-/** Stands in for YouTube: a playlist (ids in order) and the videos behind it. */
+// Stands in for YouTube: a playlist (ids in order) and the videos behind it.
 class FakeYoutube {
   configured = true;
   failWith: Error | null = null;

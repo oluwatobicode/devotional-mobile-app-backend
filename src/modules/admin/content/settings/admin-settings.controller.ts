@@ -11,10 +11,7 @@ import { Audit } from '../../audit/audit.decorators';
 import { AnyStaff, Staff } from '../../guards/staff.decorator';
 import { AdminSettingsService } from './admin-settings.service';
 
-/**
- * App status (block 5.3, feeds `GET /v1/app-status`). Any staff member can read it (the app
- * reads it publicly anyway); only super admins change it (docs/backend.md §19, "Who can use it").
- */
+// app status: any staff reads, super admins only change it
 @ApiTags('admin: content')
 @Controller('admin/settings/app_status')
 export class AdminSettingsController {

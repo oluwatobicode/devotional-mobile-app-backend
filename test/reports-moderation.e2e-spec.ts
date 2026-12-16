@@ -39,12 +39,7 @@ import type {
   ReportReceipt,
 } from '../src/types/report.types';
 
-/**
- * Block 5.5: reporting from the app (who can report what, one open report per person and
- * item, races, idempotency, the rate limit), the automatic hide at three reporters, and the
- * staff side (list, detail, act, dismiss, roles, audit). Every log line is captured, so the
- * last test can check that no note or reported text reached a log.
- */
+// Block 5.5: reporting, auto-hide at three, staff moderation; logs stay private
 
 jest.setTimeout(180_000);
 
@@ -68,7 +63,7 @@ const DOMAIN = '@reports-e2e.test';
 const PASSWORD = 'quiet morning bread 7';
 const RUN = Date.now().toString(36);
 
-/** Every distinctive text this file writes; none may appear in a log or an audit row. */
+// Every distinctive text this file writes; none may appear in a log or an audit row.
 const SECRETS: string[] = [];
 const secret = (what: string) => {
   const text = `${what} rq${RUN}x${SECRETS.length}`;
@@ -127,7 +122,7 @@ describe('Reports and moderation (e2e)', () => {
     return { userId: user.id, access: session.accessToken, name };
   }
 
-  /** A staff member with a live 12-hour staff session (sign-in itself is 5.2's test). */
+  // A staff member with a live 12-hour staff session (sign-in itself is 5.2's test).
   async function newStaff(role: StaffRole): Promise<TestUser> {
     const user = await newUser(`Staff ${role}`, role);
     const { sessionId } = await app
@@ -142,7 +137,7 @@ describe('Reports and moderation (e2e)', () => {
     return { ...user, access: accessToken };
   }
 
-  /** A family circle: owner, an admin, three plain members, and someone outside it. */
+  // A family circle: owner, an admin, three plain members, and someone outside it.
   async function familyCircle(): Promise<Group> {
     const [owner, admin, bisi, tobi, ada, outsider] = await Promise.all([
       newUser('Tunde'),
@@ -217,7 +212,7 @@ describe('Reports and moderation (e2e)', () => {
   const adminPost = (u: TestUser, path: string, body: object = {}) =>
     http().post(`/v1/admin${path}`).set(auth(u)).send(body);
 
-  /** Three members report it: hidden (testimonies, requests) or flagged. */
+  // Three members report it: hidden (testimonies, requests) or flagged.
   async function reportedByThree(
     g: Group,
     targetType: string,
@@ -1268,7 +1263,7 @@ describe('Reports and moderation (e2e)', () => {
         }) as object,
       });
 
-      // A staff member reported in a circle: a moderator can't suspend them, a super admin can.
+      // Reported staff: a moderator can't suspend them, a super admin can
       const staffer = await newUser('Pastor Staff', StaffRole.SUPPORT);
       await prisma.circleMember.create({
         data: {

@@ -29,7 +29,7 @@ import {
 import { REPORT_RATE_LIMIT } from './report-rules';
 import { ReportsService } from './reports.service';
 
-/** Reporting from the app (block 5.5). Signed in. */
+// Reporting from the app (block 5.5). Signed in.
 @ApiTags('reports')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })

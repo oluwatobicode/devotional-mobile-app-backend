@@ -2,11 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Platform } from '../../../generated/prisma/client';
 
-/**
- * An Expo push token as `getExpoPushTokenAsync()` returns it:
- * `ExponentPushToken[…]` (or the newer `ExpoPushToken[…]`). The part in
- * brackets is URL-safe; 200 characters is far more than Expo uses.
- */
+// expo push token format
 export const EXPO_PUSH_TOKEN_PATTERN =
   /^Expo(?:nent)?PushToken\[[A-Za-z0-9_-]{1,200}\]$/;
 
@@ -17,10 +13,10 @@ const tokenField = z
   .trim()
   .regex(EXPO_PUSH_TOKEN_PATTERN, TOKEN_MESSAGE);
 
-/** The app's `Platform.OS` values, stored as the Prisma enum. */
+// The app's `Platform.OS` values, stored as the Prisma enum.
 const PLATFORMS = { ios: Platform.IOS, android: Platform.ANDROID } as const;
 
-/** POST /v1/me/push-token. Unknown keys are dropped. */
+// POST /v1/me/push-token. Unknown keys are dropped.
 export const registerPushTokenSchema = z.object({
   token: tokenField,
   platform: z
@@ -29,10 +25,7 @@ export const registerPushTokenSchema = z.object({
 });
 export type RegisterPushTokenInput = z.infer<typeof registerPushTokenSchema>;
 
-/**
- * DELETE /v1/me/push-token. `{ token }` removes that token; no body (or no
- * `token`) removes the one this session registered.
- */
+// token removes that token; none removes this session's
 export const removePushTokenSchema = z
   .object({ token: tokenField.optional() })
   .nullish()

@@ -11,12 +11,7 @@ import {
   ADMIN_TOKEN_AUDIENCE,
 } from './auth.constants';
 
-/**
- * Which client a token is for. `app`: the phone (15 minutes, refreshed).
- * `admin`: the staff panel (lives as long as its 12-hour session; no refresh).
- * The kind is the token's audience, and `verify` only accepts the kind it is
- * asked for, so the two can never stand in for each other.
- */
+// token kind is its audience; verify only accepts the kind asked for
 export type TokenKind = 'app' | 'admin';
 
 const TOKEN_KINDS: Record<TokenKind, { audience: string; ttlSec: number }> = {
@@ -59,7 +54,7 @@ export class AccessTokenService {
     return { accessToken, expiresIn: ttlSec };
   }
 
-  /** Checks a token of the given kind (default the app's); any other kind is `invalid`. */
+  // Checks a token of the given kind (default the app's); any other kind is `invalid`.
   async verify(
     token: string,
     now: Date = new Date(),

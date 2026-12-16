@@ -21,11 +21,7 @@ import {
 export class AppStatusController {
   constructor(private readonly appStatus: AppStatusService) {}
 
-  /**
-   * Not rate limited: the app calls it once per launch, many phones can share
-   * one IP (church Wi-Fi, carrier NAT), it is served from memory, and a 429
-   * here would hide maintenance from the app.
-   */
+  // not rate limited: shared IPs, served from memory, 429 would hide maintenance
   @Get()
   @Public()
   @SkipThrottle()

@@ -2,10 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppStatusController } from './app-status.controller';
 import { AppStatusService } from './app-status.service';
 
-/**
- * GET /v1/app-status. MaintenanceGuard (./maintenance.guard) is registered globally in AppModule,
- * where the order of the global guards is set.
- */
+// app status module; MaintenanceGuard is registered globally in AppModule
 @Module({
   controllers: [AppStatusController],
   providers: [AppStatusService],

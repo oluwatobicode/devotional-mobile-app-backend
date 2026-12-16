@@ -1,11 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TOPIC_IDS, type TopicId } from '../../../types/sermon.types';
 
-/**
- * Swagger shapes for the sermon endpoints (documentation only; the real
- * types are in src/types/sermon.types.ts). These routes take no input, so
- * there is no Zod schema here.
- */
+// swagger shapes only; real types are in sermon.types.ts
 export class SermonDto {
   @ApiProperty({ example: 'a-4A2-g0uk8', description: 'YouTube video id' })
   id!: string;

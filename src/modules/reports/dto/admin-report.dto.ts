@@ -12,7 +12,7 @@ export const REPORT_PAGE_MAX = 100;
 const CURSOR_MESSAGE = 'That page link has expired. Please refresh.';
 const TARGET_TYPES = ['testimony', 'request', 'circle', 'user'] as const;
 
-/** Where a page of report groups ends: the group's newest report, then its item. */
+// Where a page of report groups ends: the group's newest report, then its item.
 export interface ReportGroupCursor {
   lastAt: Date;
   targetType: string;
@@ -32,7 +32,7 @@ function decodeReportCursor(raw: string): ReportGroupCursor | null {
   return { lastAt: c.createdAt, targetType, targetId };
 }
 
-/** `GET /v1/admin/reports?status=open&targetType=testimony&cursor=&limit=`. */
+// `GET /v1/admin/reports?status=open&targetType=testimony&cursor=&limit=`.
 export const listReportsQuerySchema = z.object({
   status: z
     .enum(['open', 'actioned', 'dismissed', 'OPEN', 'ACTIONED', 'DISMISSED'], {
@@ -72,16 +72,10 @@ const uuid = (message: string) =>
     .regex(UUID_PATTERN, message)
     .transform((s) => s.toLowerCase());
 
-/** Actions that close a circle or suspend someone need a reason (as in 5.4's routes). */
+// Actions that close a circle or suspend someone need a reason (as in 5.4's routes).
 const NEEDS_REASON = new Set(['close_circle', 'suspend_user']);
 
-/**
- * `POST /v1/admin/reports/:id/action`. What the action touches comes from the report where
- * it can (a testimony's or request's circle and author, the reported circle or person);
- * `circleId` / `userId` fill what it can't: which circle to remove a reported person from
- * (or close), which member of a reported circle to remove or suspend. `reason` (staff's
- * words, kept in the audit log and on a closed circle) is required to close or suspend.
- */
+// moderation action; reason required to close or suspend
 export const moderationActionSchema = z
   .object({
     action: z.enum(

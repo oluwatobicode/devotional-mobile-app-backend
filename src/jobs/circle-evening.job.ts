@@ -15,13 +15,7 @@ import {
 } from './circle-evening.queue';
 import { ReportedWorkerHost } from './reported-worker-host';
 
-/**
- * Worker side of the circle evening summary (block 4.9): one job scheduler with a fixed id,
- * so however many workers start there is one job an hour. A second run in the same hour (a
- * retry, an overlap) sends nothing twice: CircleEveningService claims each member, circle and
- * day in Redis first. Only imported by WorkerModule. Failures reach Sentry through
- * ReportedWorkerHost.
- */
+// circle evening worker: hourly; redis claims stop double sends
 @Processor(CIRCLE_EVENING_QUEUE, { concurrency: 1 })
 export class CircleEveningProcessor
   extends ReportedWorkerHost

@@ -7,7 +7,7 @@ import { CHALLENGE_SELECT, toChallenge } from './challenge.mapper';
 export class ChallengesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Every challenge, in the app's order. */
+  // Every challenge, in the app's order.
   async list(): Promise<ChallengeTemplate[]> {
     const rows = await this.prisma.challenge.findMany({
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],

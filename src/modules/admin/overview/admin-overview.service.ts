@@ -11,26 +11,16 @@ import type { AdminOverview } from '../../../types/admin-campaigns.types';
 import { EngagementService } from '../../engagement/engagement.service';
 import { ADMIN_CLOCK, type AdminClock } from '../admin.clock';
 
-/** Redis key of the cached overview (under the app's `lamba:` prefix). */
+// Redis key of the cached overview (under the app's `lamba:` prefix).
 export const OVERVIEW_CACHE_KEY = 'admin-overview:v1';
-/** How long one computation is served (docs/backend.md §19: 10 minutes). */
+// How long one computation is served (docs/backend.md §19: 10 minutes).
 export const OVERVIEW_CACHE_MS = 10 * 60_000;
-/** Days in the daily series. */
+// Days in the daily series.
 export const OVERVIEW_SERIES_DAYS = 30;
 
 const n = (v: bigint | number | null | undefined) => Number(v ?? 0);
 
-/**
- * The staff overview (block 5.6). A handful of aggregate queries, never a list of users;
- * **staff accounts are never counted** (`staffRole` set), so the team's own test accounts
- * don't inflate the numbers. Days are Lagos days (WAT): sign-ups by the Lagos day of
- * `createdAt`; activity by the `DayTrack` local day (each person's own calendar, so "today"
- * includes people a few hours ahead whose day already turned, as in 5.1).
- *
- * Cached in Redis for 10 minutes. The cached copy carries its `computedAt` and is only used
- * while `now - computedAt < 10 min` on the admin clock (the Redis TTL is the same, as a
- * backstop), so tests can pin the clock. Redis down: computed fresh every time.
- */
+// staff overview: aggregates only, staff excluded, Lagos days, 10 min cache
 @Injectable()
 export class AdminOverviewService {
   private readonly logger = new Logger(AdminOverviewService.name);

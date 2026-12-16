@@ -1,39 +1,30 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-/**
- * Time-based one-time passwords for staff two-factor sign-in (block 5.2):
- * RFC 4226 (HOTP) and RFC 6238 (TOTP) with `node:crypto` only, checked
- * against the RFCs' test vectors in totp.spec.ts. Pure functions: no Nest,
- * no I/O. Authenticator apps (Google Authenticator, 1Password, Authy…) use
- * the defaults: SHA-1, 6 digits, 30-second steps.
- */
+// totp/hotp (rfc 4226/6238) with node:crypto; sha-1, 6 digits, 30 s
 
 export type TotpAlgorithm = 'sha1' | 'sha256' | 'sha512';
 
 export interface TotpOptions {
-  /** Seconds per step. Default 30. */
+  // Seconds per step. Default 30.
   stepSec?: number;
-  /** Code length. Default 6. */
+  // Code length. Default 6.
   digits?: number;
   algorithm?: TotpAlgorithm;
 }
 
 export const TOTP_STEP_SEC = 30;
 export const TOTP_DIGITS = 6;
-/** 160 bits, as RFC 4226 recommends for HMAC-SHA1. */
+// 160 bits, as RFC 4226 recommends for HMAC-SHA1.
 export const TOTP_SECRET_BYTES = 20;
-/**
- * Steps accepted either side of now: one (±30 s) for clock drift and the
- * time it takes to type the code.
- */
+// steps accepted either side of now (±30 s)
 export const TOTP_WINDOW = 1;
 
-/** A new random secret. */
+// A new random secret.
 export function generateTotpSecret(): Buffer {
   return randomBytes(TOTP_SECRET_BYTES);
 }
 
-/** RFC 4226: the HOTP value for `counter`, zero-padded to `digits`. */
+// RFC 4226: the HOTP value for `counter`, zero-padded to `digits`.
 export function hotp(
   secret: Uint8Array,
   counter: number | bigint,
@@ -53,12 +44,12 @@ export function hotp(
   return String(binary % 10 ** digits).padStart(digits, '0');
 }
 
-/** The time step a moment falls in (RFC 6238 `T`, with T0 = 0). */
+// The time step a moment falls in (RFC 6238 `T`, with T0 = 0).
 export function totpStep(timeMs: number, stepSec = TOTP_STEP_SEC): number {
   return Math.floor(timeMs / 1000 / stepSec);
 }
 
-/** RFC 6238: the code at `timeMs`. */
+// RFC 6238: the code at `timeMs`.
 export function totp(
   secret: Uint8Array,
   timeMs: number,
@@ -72,12 +63,7 @@ export function totp(
   );
 }
 
-/**
- * Checks a code typed by a person. Returns the step it matched (so the
- * caller can refuse that step, or an earlier one, next time: replays), or
- * null. Tries every step in the window, comparing in constant time, so the
- * time taken doesn't say which step matched.
- */
+// check a code in constant time; returns the matched step for replay checks
 export function verifyTotp(
   secret: Uint8Array,
   code: string,
@@ -101,7 +87,7 @@ export function verifyTotp(
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
-/** RFC 4648 base32 without padding: how authenticator apps take secrets. */
+// RFC 4648 base32 without padding: how authenticator apps take secrets.
 export function base32Encode(data: Uint8Array): string {
   let bits = 0;
   let value = 0;
@@ -118,7 +104,7 @@ export function base32Encode(data: Uint8Array): string {
   return out;
 }
 
-/** Decodes base32 (case, spaces and padding ignored). Throws on other characters. */
+// Decodes base32 (case, spaces and padding ignored). Throws on other characters.
 export function base32Decode(text: string): Buffer {
   const clean = text.replace(/[\s=]/g, '').toUpperCase();
   let bits = 0;
@@ -137,10 +123,7 @@ export function base32Decode(text: string): Buffer {
   return Buffer.from(out);
 }
 
-/**
- * The `otpauth://totp/…` URI an authenticator app reads from a QR code
- * (Google's Key Uri Format). The label is `issuer:account`.
- */
+// otpauth uri for the authenticator qr code
 export function otpauthUri(input: {
   issuer: string;
   account: string;

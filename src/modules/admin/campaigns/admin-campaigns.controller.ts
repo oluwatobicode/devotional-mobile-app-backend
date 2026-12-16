@@ -41,13 +41,7 @@ import {
 } from './admin-campaigns.dto';
 import { AdminCampaignsService } from './admin-campaigns.service';
 
-/**
- * Staff campaigns (block 5.6), `/v1/admin/campaigns`. Content editors write drafts, preview
- * the audience and cancel; only super admins schedule or send (a message to every phone is
- * the biggest thing the panel can do), or edit a scheduled campaign, except that content
- * editors may do all three for a **staff-only** audience (a test send; Phase 5 review).
- * Every write is audited in its transaction.
- */
+// staff campaigns; only super admins release, except staff-only test sends
 @ApiTags('admin')
 @Staff('CONTENT_EDITOR')
 @ApiNotFoundResponse({ description: 'CAMPAIGN_NOT_FOUND' })

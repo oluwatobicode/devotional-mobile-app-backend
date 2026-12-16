@@ -12,14 +12,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { isAdminRoute } from '../../common/guards/admin-route';
 import { AppStatusService } from './app-status.service';
 
-/**
- * Global guard: while `maintenance` is on, every route returns
- * `503 { error: { code: "MAINTENANCE", message } }`, except routes marked
- * `@AllowDuringMaintenance()` and the staff panel (`/v1/admin/*`).
- *
- * Reads the same cached value as GET /app-status (no database hit per
- * request) and fails open: if the status can't be read, nothing is blocked.
- */
+// maintenance: 503 everywhere but allowed routes and /v1/admin; fails open
 @Injectable()
 export class MaintenanceGuard implements CanActivate {
   private readonly logger = new Logger(MaintenanceGuard.name);

@@ -39,11 +39,7 @@ import type {
   TestimonyPage,
 } from '../src/types/circle.types';
 
-/**
- * Block 4.8: the testimony wall and circle prayer requests, against the real database and
- * Redis. Every log line (pino, every level) is captured into memory, so the last test can
- * check that no text shared here ever reached a log, an inbox item or a push.
- */
+// Block 4.8: testimonies and requests; no shared text reaches logs, inbox, push
 
 jest.setTimeout(120_000);
 
@@ -69,7 +65,7 @@ const PASSWORD = 'quiet morning bread 7';
 const RUN = Date.now().toString(36);
 const MIN = 60_000;
 
-/** Every distinctive text this file shares; none may appear in a raw row, log or notification. */
+// Every distinctive text this file shares; none may appear in a raw row, log or notification.
 const SECRETS: string[] = [];
 const secret = (what: string) => {
   const text = `${what} zq${RUN}x${SECRETS.length}`;
@@ -81,7 +77,7 @@ type ErrorBody = { error: { code: string; message: string } };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 
-/** Stands in for Expo: records every message. */
+// Stands in for Expo: records every message.
 class FakePushProvider extends PushProvider {
   sent: PushMessage[] = [];
   send(messages: PushMessage[]): Promise<PushTicket[]> {
@@ -144,7 +140,7 @@ describe('Testimonies and requests (e2e)', () => {
     return { userId: user.id, access: session.accessToken, name };
   }
 
-  /** A family circle: owner, an admin, two plain members, and someone outside it. */
+  // A family circle: owner, an admin, two plain members, and someone outside it.
   async function familyCircle() {
     const [owner, admin, bisi, tobi, outsider] = await Promise.all([
       newUser('Tunde'),

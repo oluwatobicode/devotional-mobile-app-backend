@@ -9,20 +9,7 @@ import {
   reject,
 } from './applier';
 
-/**
- * Progress in a reading plan, as the app's `PlanProgress` plus the active flag:
- * `{ planId, startedAt, done: [1, 2, 3], active, updatedAt }`. The app keeps
- * `plans.started: { [planId]: { startedAt, done } }` and `plans.activeId`.
- * Leaving a plan (the app's `leave`) is `op: "delete"` with `{ planId, updatedAt }` (block 4.0a).
- *
- * Per row, the latest `updatedAt` wins (the whole row: restarting a plan clears `done`). A
- * delete is a newer edit that leaves a tombstone (`deletedAt`, progress wiped), so an older
- * tick from another phone can't bring the plan back; a newer start or restart does. On a tie
- * the delete wins. A delete for a plan the user never synced still leaves a tombstone.
- *
- * The plan must exist (`UNKNOWN_PLAN`), hidden or not: a hidden plan still takes progress from
- * people already on it (block 4.1a).
- */
+// plan progress: latest updatedAt wins; delete tombstones; plan must exist
 const ref = {
   planId: z.string().regex(/^[a-z0-9-]{1,64}$/),
   updatedAt: timeField,
@@ -34,7 +21,7 @@ export const planProgressChangeSchema = z.discriminatedUnion('op', [
     data: z.object({
       ...ref,
       startedAt: timeField,
-      /** Day numbers ticked off, from 1. Stored sorted, without repeats. */
+      // Day numbers ticked off, from 1. Stored sorted, without repeats.
       done: z
         .array(z.number().int().min(1).max(366))
         .max(366)

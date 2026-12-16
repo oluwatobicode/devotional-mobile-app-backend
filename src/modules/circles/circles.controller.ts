@@ -62,11 +62,7 @@ import {
   CircleOwnerGuard,
 } from './guards/circle-owner.guard';
 
-/**
- * Per user. Starting a circle is rare (a handful ever); 10 an hour leaves
- * room for retries and mistakes but stops a script. MAX_CIRCLES_PER_USER
- * caps the total.
- */
+// create circle limit: 10 an hour per user
 export const CIRCLE_RATE_LIMITS = {
   create: { default: { limit: 10, ttl: 60 * 60_000 } },
 } as const;
@@ -77,7 +73,7 @@ const MEMBER_ID = {
   description: 'The member’s user id, or "me"',
 } as const;
 
-/** Circles (block 4.4) and their members (4.5). Joining is on /invites; boards 4.6; nudges 4.7; testimonies and requests 4.8. */
+// circles and members; joining is on /invites
 @ApiTags('circles')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })

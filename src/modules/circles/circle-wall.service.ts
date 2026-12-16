@@ -4,12 +4,7 @@ import { RequestsService } from './requests/requests.service';
 import { CIRCLE_WALL_PREVIEW } from './shared-text';
 import { TestimoniesService } from './testimonies/testimonies.service';
 
-/**
- * The testimonies and requests one circle's response carries (block 4.8): the newest 20 of
- * each, the cursors for the paginated lists, and how many testimonies are on the wall. Only
- * for a member looking at one circle (`CirclesService.get`); never in the circle list or an
- * invite look-up.
- */
+// newest testimonies and requests for one circle; members only, not lists
 @Injectable()
 export class CircleWallService {
   constructor(

@@ -30,11 +30,7 @@ import {
 } from './dto/push-token.dto';
 import { PushTokenService } from './push-token.service';
 
-/**
- * Per user. The app registers on every start and on token change, and
- * removes at sign-out: a few a day. 30 an hour leaves room for a flaky
- * connection retrying.
- */
+// per-user limit; room for a flaky connection retrying
 export const PUSH_TOKEN_RATE_LIMITS = {
   register: { default: { limit: 30, ttl: 60 * 60_000 } },
   remove: { default: { limit: 30, ttl: 60 * 60_000 } },

@@ -8,24 +8,12 @@ import {
 } from '../auth/auth.constants';
 import { lockedException } from '../auth/sign-in-lockout.service';
 
-/**
- * Change password and delete account: 5 wrong current passwords for a user
- * (one counter for both, so each doesn't get its own 5 guesses) pause both
- * for 15 minutes (`429 TOO_MANY_ATTEMPTS`), so a borrowed or stolen session
- * can't be used to guess the password. Keyed by user, not IP: the caller is
- * already signed in, and only their own sessions can trip it. Separate from
- * the sign-in lockout, so it never stops the user signing in.
- */
+// 5 wrong passwords per user (change password + delete) pause both 15 min
 @Injectable()
 export class ChangePasswordLockoutService {
   constructor(private readonly redis: RedisService) {}
 
-  /**
-   * Counts this password try and throws 429 while the user is paused.
-   * Called before the password is checked, so parallel tries can't slip
-   * past the limit; the caller clears the count once the password proved
-   * right (`clear`). Counted over 15 minutes; the 5th try restarts them.
-   */
+  // count the try before checking the password, so parallel tries can't slip past
   async beginAttempt(userId: string): Promise<void> {
     const secondsLeft = await countAttempt(
       this.redis.client,
@@ -36,7 +24,7 @@ export class ChangePasswordLockoutService {
     if (secondsLeft > 0) throw lockedException(secondsLeft);
   }
 
-  /** The right password was given: forget earlier failures. */
+  // The right password was given: forget earlier failures.
   async clear(userId: string): Promise<void> {
     await this.redis.client.del(REDIS_KEYS.changePasswordFails(userId));
   }

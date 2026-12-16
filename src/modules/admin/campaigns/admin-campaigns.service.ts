@@ -59,24 +59,20 @@ const CAMPAIGN_SELECT = {
 } as const satisfies Prisma.CampaignSelect;
 type Row = Prisma.CampaignGetPayload<{ select: typeof CAMPAIGN_SELECT }>;
 
-/** Statuses a campaign can still be edited, scheduled or sent from. */
+// Statuses a campaign can still be edited, scheduled or sent from.
 const EDITABLE: CampaignStatus[] = [
   CampaignStatus.DRAFT,
   CampaignStatus.SCHEDULED,
 ];
-/** Statuses it can be cancelled from. */
+// Statuses it can be cancelled from.
 const CANCELLABLE: CampaignStatus[] = [...EDITABLE, CampaignStatus.SENDING];
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
-/** Schedule and send release the campaign to its stored audience. */
+// Schedule and send release the campaign to its stored audience.
 const releasing = (_status: CampaignStatus, stored: CampaignAudience) => stored;
 const num = (v: bigint | number | null | undefined) => Number(v ?? 0);
 
-/**
- * Staff campaigns (block 5.6, docs/backend.md §19 "Messages"): drafts, the audience preview,
- * schedule, send now, cancel, list and detail. Lamba staff campaigns only (`orgId` null). The
- * worker (`CampaignSenderService`) sends them. Every write is audited in its transaction.
- */
+// staff campaigns; the worker sends; every write audited in its tx
 @Injectable()
 export class AdminCampaignsService {
   private readonly logger = new Logger(AdminCampaignsService.name);
@@ -161,9 +157,7 @@ export class AdminCampaignsService {
     patch: UpdateCampaign,
     req: AppRequest,
   ): Promise<AdminCampaign> {
-    // A scheduled campaign is already released to phones: changing it takes the right to
-    // release it with the audience it will then have (else a content editor could rewrite a
-    // message a super admin scheduled, or widen a staff-only test to everyone).
+    // editing a scheduled campaign needs the right to release it
     const release = (status: CampaignStatus, stored: CampaignAudience) =>
       status === CampaignStatus.SCHEDULED ? (patch.audience ?? stored) : null;
     await this.inEditable(id, req, release, async (tx) => {
@@ -192,7 +186,7 @@ export class AdminCampaignsService {
     return this.view(id);
   }
 
-  /** Sends at `at` (the worker starts it at the first tick after). */
+  // Sends at `at` (the worker starts it at the first tick after).
   async schedule(
     id: string,
     at: Date,
@@ -226,10 +220,7 @@ export class AdminCampaignsService {
     return this.view(id);
   }
 
-  /**
-   * Sends now: scheduled for this moment, and a `run-now` job for the worker so it starts
-   * within a second (the next 10-second tick would start it anyway).
-   */
+  // send now: schedule for now and add a run-now job
   async sendNow(id: string, req: AppRequest): Promise<AdminCampaign> {
     const now = this.clock();
     await this.inEditable(id, req, releasing, async (tx, before) => {
@@ -262,12 +253,7 @@ export class AdminCampaignsService {
     return this.view(id);
   }
 
-  /**
-   * Stops a draft, a scheduled campaign or one that is sending. Waits for a page the worker is
-   * sending (the campaign row lock), then every recipient not handled yet is `SKIPPED`
-   * (`CANCELLED`) and their pushes still waiting in the outbox are skipped too. Inbox items
-   * and pushes already made stay.
-   */
+  // cancel: waits on the row lock, skips unhandled recipients and queued pushes
   async cancel(id: string, req: AppRequest): Promise<AdminCampaignDetail> {
     this.checkId(id);
     const now = this.clock();
@@ -324,7 +310,7 @@ export class AdminCampaignsService {
     return this.get(id);
   }
 
-  /** How many people an audience reaches now (before saving, or for a saved campaign). */
+  // How many people an audience reaches now (before saving, or for a saved campaign).
   async preview(
     audience: CampaignAudience,
     channel: CampaignChannel | null,
@@ -381,16 +367,7 @@ export class AdminCampaignsService {
 
   // ─── Helpers ──
 
-  /**
-   * Runs `change` on a campaign that can still be edited (DRAFT or SCHEDULED), holding its row
-   * so the worker can't start it meanwhile (its start re-checks the status), and writes the
-   * audit row `change` returns in the same transaction.
-   *
-   * `release` returns the audience the change releases to phones (schedule, send, editing a
-   * scheduled campaign), or null when it releases nothing: then the caller must be allowed to
-   * release to it (`mayReleaseCampaign`: super admins; content editors for staff only),
-   * checked on the row as locked, else `403 STAFF_ROLE_REQUIRED`.
-   */
+  // edit a draft or scheduled campaign under its row lock, audited in the tx
   private async inEditable(
     id: string,
     req: AppRequest,
@@ -469,7 +446,7 @@ export class AdminCampaignsService {
     return new Map(users.map((u) => [u.id, u.name]));
   }
 
-  /** Recipient status counts, and what became of the pushes and inbox items it made. */
+  // Recipient status counts, and what became of the pushes and inbox items it made.
   private async stats(row: Row): Promise<CampaignStats> {
     const [statuses, push, inbox] = await Promise.all([
       this.prisma.campaignRecipient.groupBy({

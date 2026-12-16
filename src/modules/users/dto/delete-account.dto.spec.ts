@@ -21,8 +21,7 @@ describe('deleteAccountSchema', () => {
   });
 
   it('reads a body with no confirmation as none, so the service asks for what the account needs', () => {
-    // A password account gets CONFIRM_WITH_PASSWORD, a Google / Apple one
-    // CONFIRM_WITH_PROVIDER (AccountConfirmService), not "enter your password".
+    // no confirm sent: service asks for what this account needs
     for (const body of [undefined, null, {}, { confirm: 'DELETE' }]) {
       const result = parse(body);
       expect(result.success).toBe(true);

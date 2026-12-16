@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { StaffRole } from '../../../../generated/prisma/enums';
 
-/** Swagger shapes for staff sign-in (documentation only; see src/types/admin.types.ts). */
+// Swagger shapes for staff sign-in (documentation only; see src/types/admin.types.ts).
 export class AdminTotpBodyDto {
   @ApiProperty({ description: 'The ticket from POST /admin/auth/sign-in' })
   ticket!: string;

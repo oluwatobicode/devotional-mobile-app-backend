@@ -28,7 +28,7 @@ const STORED: AppStatusSetting = {
   },
 };
 
-/** The server's response, typed as the app types it (compile-time contract). */
+// The server's response, typed as the app types it (compile-time contract).
 const asApp = (res: ReturnType<typeof toResponse>): AppSideResponse => res;
 
 describe('app status: server response → the app’s decideAppStatus()', () => {

@@ -35,10 +35,7 @@ import { userSyncLockKey } from '../src/prisma/user-sync-lock';
 import { RedisService } from '../src/redis/redis.service';
 import type { Circle, InvitePreview } from '../src/types/circle.types';
 
-/**
- * Block 4.5: invite codes, joining, members (role, badge, remove, leave, handover), and the
- * Wave 2 wiring: deleting a circle notifies the other members.
- */
+// Block 4.5: invites, joining, members, handover; deleting a circle notifies
 
 jest.setTimeout(90_000);
 
@@ -55,11 +52,11 @@ const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 const newKey = () => randomUUID();
 
 let ipCounter = 0;
-/** A fresh client IP (trust proxy 1: X-Forwarded-For is req.ip), so tests don't share the per-IP count. */
+// A fresh client IP per test, so tests don't share the per-IP limit
 const nextIp = () =>
   `10.${(++ipCounter >> 16) & 255}.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
 
-/** Stands in for Expo: records what would be sent. */
+// Stands in for Expo: records what would be sent.
 class FakePushProvider extends PushProvider {
   sent: PushMessage[] = [];
   send(messages: PushMessage[]): Promise<PushTicket[]> {
@@ -155,7 +152,7 @@ describe('Circle invites and members (e2e)', () => {
 
   const prayer21 = { id: 'prayer-21', minutes: 45 };
 
-  /** A family circle made through the API (so it has a code), with the owner only. */
+  // A family circle made through the API (so it has a code), with the owner only.
   async function circleOf(owner: TestUser, type = 'family') {
     const res = await createCircle(owner, {
       name: `${owner.name}'s circle`,
@@ -166,7 +163,7 @@ describe('Circle invites and members (e2e)', () => {
     return dataOf<Circle>(res);
   }
 
-  /** Puts people in a circle straight in the database (seat filling). */
+  // Puts people in a circle straight in the database (seat filling).
   const addMembers = async (
     circleId: string,
     users: TestUser[],
@@ -185,11 +182,7 @@ describe('Circle invites and members (e2e)', () => {
     }
   };
 
-  /**
-   * Strictly increasing join times. Two rows made in the same millisecond tie on
-   * `joinedAt` (3-digit precision) and are then ordered by their random ids, so tests that
-   * expect "oldest first" set the time explicitly.
-   */
+  // Strictly increasing join times, so "oldest first" never ties
   let lastJoinedAt = 0;
   const nextJoinedAt = () => {
     lastJoinedAt = Math.max(Date.now() + 1, lastJoinedAt + 1);
@@ -835,7 +828,7 @@ describe('Circle invites and members (e2e)', () => {
   });
 
   describe('review fixes (Phase 4)', () => {
-    /** Waits until some statement in this database is waiting for a lock. */
+    // Waits until some statement in this database is waiting for a lock.
     const untilSomeoneWaits = async () => {
       for (let i = 0; i < 100; i++) {
         const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
@@ -855,12 +848,10 @@ describe('Circle invites and members (e2e)', () => {
       const [c1, c2] = [await circleOf(leaver), await circleOf(leaver)];
       await addMembers(c1.id, [heir]);
       await addMembers(c2.id, [heir]);
-      // Circles are handed over in id order: the first one notifies the heir (their sync
-      // lock), then the second is locked.
+      // Handover goes in id order: first notifies the heir, then locks the second
       const second = c1.id < c2.id ? c2.id : c1.id;
 
-      // A post in the second circle: holds its row lock (FOR SHARE, as testimonies and
-      // requests do), then needs the heir's sync lock (notify).
+      // A post in the second circle holds its row lock, then needs the heir's lock
       let holding!: () => void;
       const held = new Promise<void>((r) => (holding = r));
       let release!: () => void;
@@ -883,8 +874,7 @@ describe('Circle invites and members (e2e)', () => {
       await untilSomeoneWaits(); // the deletion waits for the second circle
       release();
 
-      // Before the fix the deletion held the heir's sync lock while waiting: Postgres
-      // found a deadlock and failed one of them.
+      // Before the fix this deadlocked and Postgres failed one of them
       const [posted, departed] = await Promise.allSettled([post, deletion]);
       expect(posted.status).toBe('fulfilled');
       expect(departed.status).toBe('fulfilled');

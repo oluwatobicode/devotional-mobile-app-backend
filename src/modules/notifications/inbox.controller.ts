@@ -21,11 +21,7 @@ import {
 } from './dto/inbox.dto';
 import { InboxService } from './inbox.service';
 
-/**
- * The notifications inbox (block 4.3). Read and dismiss go through sync (`inboxItem`), so
- * every phone agrees; this route is for loading the list (first launch, scrolling back).
- * Default rate limit (120 a minute per user).
- */
+// notifications inbox list; read/dismiss go through sync
 @ApiTags('me')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })

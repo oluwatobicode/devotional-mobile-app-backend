@@ -2,10 +2,10 @@ import bcrypt from 'bcrypt';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** bcrypt work factor (docs/backend.md section 6). */
+// bcrypt work factor (docs/backend.md section 6).
 export const BCRYPT_COST = 12;
 export const PASSWORD_MIN_LENGTH = 8;
-/** bcrypt ignores everything after 72 bytes, so longer passwords are refused. */
+// bcrypt ignores everything after 72 bytes, so longer passwords are refused.
 export const PASSWORD_MAX_BYTES = 72;
 
 export const PASSWORD_MESSAGES = {
@@ -17,10 +17,7 @@ export const PASSWORD_MESSAGES = {
     'Your password can’t be your email or name. Please choose another.',
 } as const;
 
-/**
- * Passwords are hashed in Unicode NFC form, so the same password typed on
- * different keyboards (e.g. "ẹ" as one or two code points) still matches.
- */
+// hash passwords in nfc form so keyboards don't matter
 const normalize = (password: string): string => password.normalize('NFC');
 
 export async function hashPassword(password: string): Promise<string> {
@@ -32,7 +29,7 @@ export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(normalized, BCRYPT_COST);
 }
 
-/** False for a wrong password, a missing hash, or one bcrypt can't read. */
+// False for a wrong password, a missing hash, or one bcrypt can't read.
 export async function verifyPassword(
   password: string,
   hash: string | null | undefined,
@@ -48,11 +45,7 @@ export async function verifyPassword(
   }
 }
 
-/**
- * A friendly message saying what's wrong with a new password, or null if it's
- * fine. Rules: at least 8 characters, at most 72 bytes, not one of the 10,000
- * most common passwords, not the user's email (or its name part) or name.
- */
+// friendly password error or null: 8+ chars, ≤72 bytes, not common, not email/name
 export function checkPasswordStrength(
   password: string,
   details: { email?: string | null; name?: string | null } = {},
@@ -76,13 +69,13 @@ export function checkPasswordStrength(
   return null;
 }
 
-/** Lowercased, without spaces: how passwords are compared to the lists. */
+// Lowercased, without spaces: how passwords are compared to the lists.
 const fold = (value: string): string =>
   value.normalize('NFC').toLowerCase().replace(/\s+/g, '');
 
 let common: ReadonlySet<string> | undefined;
 
-/** The common-password list, loaded once. */
+// The common-password list, loaded once.
 export function commonPasswords(): ReadonlySet<string> {
   common ??= new Set(
     readFileSync(join(__dirname, 'common-passwords.txt'), 'utf8')

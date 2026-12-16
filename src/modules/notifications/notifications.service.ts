@@ -12,35 +12,32 @@ import {
   type PushChannel,
 } from './notification-kinds';
 
-/** What `notify` is asked to send. */
+// What `notify` is asked to send.
 export interface NotifyInput<K extends NotificationKind> {
   kind: K;
-  /** Recipients (user ids). Repeats are ignored. */
+  // Recipients (user ids). Repeats are ignored.
   to: string | readonly string[];
   params: NotificationParams[K];
-  /** The inbox item's id; only for one recipient (a milestone's fixed id). Default `srv-<uuid>`. */
+  // The inbox item's id; only for one recipient (a milestone's fixed id). Default `srv-<uuid>`.
   inboxItemId?: string;
-  /** The server's time (and the inbox item's `createdAt`). Default: now. */
+  // The server's time (and the inbox item's `createdAt`). Default: now.
   now?: Date;
-  /**
-   * Only one of the kind's channels: `inbox` (no push) or `push` (no inbox item). Default:
-   * everything the kind makes. Used by staff campaigns (5.6), whose channel staff choose.
-   */
+  // only one channel: inbox or push; default both
   only?: 'inbox' | 'push';
 }
 
-/** What happened for one recipient. */
+// What happened for one recipient.
 export interface NotifyOutcome {
   userId: string;
-  /** The inbox item made or updated (`null` for push-only kinds). */
+  // The inbox item made or updated (`null` for push-only kinds).
   inboxItemId: string | null;
-  /** The push row made or updated (`null` for inbox-only kinds). */
+  // The push row made or updated (`null` for inbox-only kinds).
   outboxId: string | null;
-  /** `created`, `batched` (merged into a waiting push), or `exists` (fixed id already there). */
+  // `created`, `batched` (merged into a waiting push), or `exists` (fixed id already there).
   result: 'created' | 'batched' | 'exists';
 }
 
-/** The `payload` of a `PushOutbox` row: what Expo gets, minus `to` and `channelId`. */
+// The `payload` of a `PushOutbox` row: what Expo gets, minus `to` and `channelId`.
 export interface PushPayload {
   title: string;
   body: string;
@@ -59,26 +56,13 @@ export interface PushPayload {
   };
 }
 
-/** The `params` of a `PushOutbox` row: the kind's params and everyone merged into a batch. */
+// The `params` of a `PushOutbox` row: the kind's params and everyone merged into a batch.
 interface StoredParams {
   params: object;
   actors: Actor[];
 }
 
-/**
- * Makes notifications **inside the caller's transaction** (docs/backend.md §9): the inbox
- * items and `PushOutbox` rows commit with the action that caused them, or not at all, so a
- * push is never sent for something that didn't save. The push worker sends the rows later.
- *
- * Inbox items are synced rows (`rev`), so this takes each recipient's sync lock first, in a
- * fixed order (sorted ids). Postgres advisory locks are re-entrant, so a caller that already
- * holds a recipient's lock (a sync applier) is fine. A caller that also holds another user's
- * lock can deadlock with a transaction locking the same two users the other way round;
- * Postgres then fails one of them (a retryable 500), never both silently.
- *
- * Switches are not checked here: the inbox shows everything, and the worker checks the
- * switches when it sends, so a switch turned off after the action still counts.
- */
+// notify in the caller's transaction; takes recipients' sync locks in sorted order
 export async function notify<K extends NotificationKind>(
   tx: Prisma.TransactionClient,
   input: NotifyInput<K>,
@@ -183,15 +167,7 @@ export async function notify<K extends NotificationKind>(
   return outcomes;
 }
 
-/**
- * Adds one more notification to a waiting batch (same recipient and key, still `PENDING`):
- * the push and the inbox item get the merged text ("Mummy and 2 others…"), the inbox item
- * shows as unread again, and the push keeps its first `sendAfter`, so the window isn't
- * stretched. A row a worker has already taken (`SENDING`) or sent starts a new window.
- *
- * `FOR UPDATE` waits for a worker's claim in progress; the claim then makes the row
- * `SENDING`, which this no longer matches. The same person twice changes nothing.
- */
+// merge into a pending batch; keeps first sendAfter so the window isn't stretched
 async function mergeIntoBatch<K extends NotificationKind>(
   tx: Prisma.TransactionClient,
   args: {
@@ -244,7 +220,7 @@ async function mergeIntoBatch<K extends NotificationKind>(
   return outcome;
 }
 
-/** Our own plain objects (strings, numbers, nested objects) as a Prisma JSON value. */
+// Our own plain objects (strings, numbers, nested objects) as a Prisma JSON value.
 const asJson = (value: unknown): Prisma.InputJsonValue =>
   value as Prisma.InputJsonValue;
 
@@ -259,7 +235,7 @@ function inboxColumns(content: NotificationContent) {
   };
 }
 
-/** The push as the app's docs describe it (`data.url`, and `data.inboxItem` to show at once). */
+// The push as the app's docs describe it (`data.url`, and `data.inboxItem` to show at once).
 export function pushPayload(
   content: NotificationContent,
   inboxItemId: string | null,
@@ -286,10 +262,7 @@ export function pushPayload(
   };
 }
 
-/**
- * The injectable face of `notify`, for feature services (nudges, gaps, requests, invites).
- * Always pass the action's transaction: `this.notifications.notify(tx, { … })`.
- */
+// injectable notify; always pass the action's transaction
 @Injectable()
 export class NotificationsService {
   notify<K extends NotificationKind>(

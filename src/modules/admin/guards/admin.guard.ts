@@ -26,25 +26,7 @@ import { SessionService, type SessionRecord } from '../../auth/session.service';
 import { ADMIN_CLOCK, type AdminClock } from '../admin.clock';
 import { STAFF_ROLES_KEY, staffRoleAllowed } from './staff.decorator';
 
-/**
- * Global guard for the staff panel. Does nothing on other routes (those are
- * SessionGuard's). On every `/v1/admin/*` route except `@Public()` ones
- * (sign-in and the TOTP step):
- *
- * - a staff access token (audience `lamba-admin`; an app token is 401
- *   UNAUTHORIZED here) → 401 UNAUTHORIZED / SESSION_EXPIRED as in the app;
- * - a live staff session in Redis (`kind: 'admin'`, before its fixed
- *   `expiresAt`, 12 hours after sign-in) → 401 SESSION_EXPIRED;
- * - the caller's `staffRole`, read from the database on this request (one
- *   primary-key read; staff traffic is small), so a demotion or removal
- *   takes effect on the next request. No longer staff → the session is ended
- *   and 403 NOT_STAFF. Suspended (block 5.4) → the session is ended and
- *   403 ACCOUNT_SUSPENDED. Role not allowed by `@Staff(…)` → 403
- *   STAFF_ROLE_REQUIRED (default: super admins only);
- * - Redis unreachable → 503 AUTH_UNAVAILABLE (fails closed).
- *
- * Sets `req.auth` (for the rate limiter) and `req.staff` (@CurrentStaff()).
- */
+// admin routes: staff token, live 12h session, db role each request; fails closed
 @Injectable()
 export class AdminGuard implements CanActivate {
   private readonly logger = new Logger(AdminGuard.name);
@@ -98,8 +80,7 @@ export class AdminGuard implements CanActivate {
       throw new AppException(HttpStatus.UNAUTHORIZED, ERROR.SESSION_EXPIRED);
     }
     if (user.suspendedAt) {
-      // Suspension ends staff access too (block 5.4). Suspending already
-      // ended every session; this catches one started in the meantime.
+      // suspension ends staff access too: catch a session started meanwhile
       await this.redis(() => this.sessions.revoke(auth.sessionId));
       throw new AppException(HttpStatus.FORBIDDEN, ERROR.ACCOUNT_SUSPENDED);
     }
@@ -135,7 +116,7 @@ export class AdminGuard implements CanActivate {
   }
 }
 
-/** A staff session of this user that hasn't reached its 12-hour end. */
+// A staff session of this user that hasn't reached its 12-hour end.
 export function isLiveStaffSession(
   session: SessionRecord | null,
   userId: string,

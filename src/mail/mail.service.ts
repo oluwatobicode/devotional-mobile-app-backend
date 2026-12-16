@@ -62,7 +62,7 @@ const PERMANENT_RESEND_ERRORS = new Set([
   'missing_api_key',
 ]);
 
-/** Sends through Resend. */
+// Sends through Resend.
 export class ResendTransport implements MailTransport {
   private readonly client: Resend;
 

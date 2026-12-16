@@ -11,24 +11,10 @@ import { AppException } from '../../../common/errors/app.exception';
 import type { AppRequest } from '../../../common/types/request.types';
 import { RedisService } from '../../../redis/redis.service';
 
-/**
- * Invite look-up and accept, per IP (docs/backend.md §15): 30 an hour. The global limiter
- * counts signed-in requests per user (10 an hour on these routes, `@Throttle`); this adds
- * the per-IP count, so one person can't spread a code search over many accounts. Codes are
- * short (about 923,000) and a look-up shows the circle's name.
- *
- * Counted per route and IP (IPv6 by /64, `ipBucket`) in Redis, in a fixed window that starts with the
- * first request. Over the limit → `429 RATE_LIMITED` with `Retry-After`. Fails open like
- * the global limiter: if Redis can't be reached the request goes through and a warning
- * is logged.
- */
+// invite look-up/accept: 30 an hour per ip on top of per-user; fails open
 export const INVITE_IP_LIMIT = { limit: 30, ttlMs: 60 * 60_000 } as const;
 
-/**
- * What the per-IP count is keyed by: an IPv4 address as is (an IPv4-mapped IPv6 one too),
- * an IPv6 address by its /64. One phone or home line usually gets a whole /64, so counting
- * single IPv6 addresses would let one person rotate through billions of them.
- */
+// per-ip key: ipv4 as is, ipv6 by its /64
 export function ipBucket(ip: string | undefined): string {
   if (!ip) return 'unknown';
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
@@ -50,7 +36,7 @@ export function ipBucket(ip: string | undefined): string {
     .join(':')}::/64`;
 }
 
-/** KEYS[1] counter; ARGV[1] window in ms. Returns [count, ms left in the window]. */
+// KEYS[1] counter; ARGV[1] window in ms. Returns [count, ms left in the window].
 const COUNT_SCRIPT = `
 local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end

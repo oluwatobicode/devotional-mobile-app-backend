@@ -31,7 +31,7 @@ import {
 } from './admin-challenges.dto';
 import { AdminChallengesService } from './admin-challenges.service';
 
-/** Challenges (block 5.3). Content editors and super admins. */
+// Challenges (block 5.3). Content editors and super admins.
 @ApiTags('admin: content')
 @Staff('CONTENT_EDITOR')
 @Controller('admin/challenges')

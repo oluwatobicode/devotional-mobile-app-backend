@@ -4,10 +4,7 @@ import { MAIL_QUEUE } from './mail.queue';
 import { createMailTransport, MailService } from './mail.service';
 import { MAIL_TRANSPORT } from './mail.transport';
 
-/**
- * Import this to send email (`MailService.send`). Registers the `mail`
- * queue only; jobs are processed by the worker (MailWorkerModule).
- */
+// send email; jobs are processed by the worker
 @Module({
   imports: [BullModule.registerQueue({ name: MAIL_QUEUE })],
   providers: [

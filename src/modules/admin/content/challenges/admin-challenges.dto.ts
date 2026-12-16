@@ -2,17 +2,11 @@ import { z } from 'zod';
 import { isLocalDate } from '../../../../common/utils/dates';
 import { challengeSchema } from '../../../challenges/dto/challenge.dto';
 
-/**
- * `POST /v1/admin/challenges`: the app's challenge shape (same rules as the seed file). A new
- * challenge goes to the end of the list.
- */
+// create a challenge; goes to the end of the list
 export const adminChallengeCreateSchema = challengeSchema;
 export type AdminChallengeCreate = z.output<typeof adminChallengeCreateSchema>;
 
-/**
- * `PATCH /v1/admin/challenges/:id`: any field but the id. `minutes: null` clears it. Changing
- * `kind` changes which track counts (boards), so it is refused while circles use the challenge.
- */
+// edit a challenge; kind change refused while circles use it
 export const adminChallengePatchSchema = challengeSchema
   .omit({ id: true })
   .extend({ minutes: z.number().int().min(1).nullable().optional() })
@@ -25,10 +19,7 @@ export type AdminChallengePatch = z.output<typeof adminChallengePatchSchema>;
 
 const day = z.string().refine(isLocalDate, 'Please send dates as YYYY-MM-DD.');
 
-/**
- * `POST /v1/admin/challenges/:id/feature`: "This week" from `from` to `to` (local days,
- * inclusive). `DELETE …/feature` clears it.
- */
+// feature a challenge from..to (inclusive local days)
 export const adminChallengeFeatureSchema = z
   .object({ from: day, to: day })
   .strict()

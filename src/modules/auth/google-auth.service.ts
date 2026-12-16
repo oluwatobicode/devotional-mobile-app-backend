@@ -2,23 +2,23 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { OAuth2Client, type TokenPayload } from 'google-auth-library';
 import { env } from '../../config/env.validation';
 
-/** Overrides GOOGLE_CLIENT_IDS (tests). */
+// Overrides GOOGLE_CLIENT_IDS (tests).
 export const GOOGLE_CLIENT_IDS = Symbol('GOOGLE_CLIENT_IDS');
-/** Overrides the OAuth2Client (unit tests stub its certificate fetch). */
+// Overrides the OAuth2Client (unit tests stub its certificate fetch).
 export const GOOGLE_OAUTH_CLIENT = Symbol('GOOGLE_OAUTH_CLIENT');
 
-/** What we use from a verified Google ID token. */
+// What we use from a verified Google ID token.
 export interface GoogleProfile {
   sub: string;
   email?: string;
-  /** Google's `email_verified`. */
+  // Google's `email_verified`.
   emailVerified: boolean;
   name?: string;
-  /** The token's `iat` (seconds since the epoch): how fresh the sign-in is. */
+  // The token's `iat` (seconds since the epoch): how fresh the sign-in is.
   issuedAt?: number;
 }
 
-/** The token was not a valid Google ID token for one of our client IDs. */
+// The token was not a valid Google ID token for one of our client IDs.
 export class GoogleTokenError extends Error {
   constructor(message: string) {
     super(message);
@@ -26,11 +26,7 @@ export class GoogleTokenError extends Error {
   }
 }
 
-/**
- * The only file that talks to Google (docs/backend.md section 6). Checks the
- * app's ID token (signature against Google's certificates, issuer, expiry and
- * audience = one of GOOGLE_CLIENT_IDS: iOS, Android, web).
- */
+// the only file that talks to google: checks the id token and audience
 @Injectable()
 export class GoogleAuthService {
   private readonly logger = new Logger(GoogleAuthService.name);
@@ -46,7 +42,7 @@ export class GoogleAuthService {
     this.client = client ?? new OAuth2Client();
   }
 
-  /** False until GOOGLE_CLIENT_IDS is set: the endpoint then answers 503. */
+  // False until GOOGLE_CLIENT_IDS is set: the endpoint then answers 503.
   isConfigured(): boolean {
     return this.clientIds.length > 0;
   }

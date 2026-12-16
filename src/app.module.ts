@@ -57,13 +57,7 @@ import { UsersModule } from './modules/users/users.module';
     ReportsModule,
     AdminCampaignsModule,
   ],
-  // Global guards, all registered here so their order is explicit (Nest runs
-  // them in this order):
-  //  1. maintenance: 503 before anything else, even for a bad token;
-  //  2. session: 401 unless @Public(); sets req.auth (app routes only);
-  //  3. admin: /v1/admin/* only: staff token, 12-hour staff session, staff
-  //     role from the database (@Staff); sets req.auth and req.staff;
-  //  4. rate limit: per user when req.auth is set, else per IP.
+  // global guards, in run order: maintenance → session → admin → rate limit
   providers: [
     { provide: APP_GUARD, useClass: MaintenanceGuard },
     { provide: APP_GUARD, useClass: SessionGuard },

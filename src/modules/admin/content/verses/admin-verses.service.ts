@@ -29,11 +29,7 @@ const emptyFeedback = (): VerseFeedbackCounts => ({
   SKIPPED: 0,
 });
 
-/**
- * The verse library for the word of the day (docs/backend.md §12, block 5.3). New verses are
- * `DRAFT`; only `APPROVED` ones are picked (6.3). Text and thought are written and reviewed by
- * people: editing either on an approved verse sends it back to `DRAFT`.
- */
+// verse library: only APPROVED verses are picked; edits send back to DRAFT
 @Injectable()
 export class AdminVersesService {
   constructor(
@@ -142,7 +138,7 @@ export class AdminVersesService {
     return this.get(id);
   }
 
-  /** Ready for the word of the day: needs text, a thought and at least one theme. */
+  // Ready for the word of the day: needs text, a thought and at least one theme.
   async approve(
     id: string,
     body: AdminVerseApprove,
@@ -217,7 +213,7 @@ export class AdminVersesService {
     return row;
   }
 
-  /** Picks and feedback per verse, for a page of verses. */
+  // Picks and feedback per verse, for a page of verses.
   private async countsFor(ids: string[]): Promise<VerseCounts> {
     const counts: VerseCounts = new Map();
     if (ids.length === 0) return counts;

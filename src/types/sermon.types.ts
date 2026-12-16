@@ -1,7 +1,4 @@
-/**
- * Sermon shapes the app reads. Must match `Sermon` in
- * lamb-app/src/lib/sermons.ts (plus `publishedAt`, lamb-app/docs/backend.md §1.2).
- */
+// sermon shapes; must match the app's lib/sermons.ts
 
 export const TOPIC = {
   FAITH: 'faith',

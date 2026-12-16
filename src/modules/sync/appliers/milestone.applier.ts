@@ -3,24 +3,14 @@ import { timeField } from '../dto/fields';
 import { notify } from '../../notifications/notifications.service';
 import { APPLIED, type SyncApplier, iso, registerApplier } from './applier';
 
-/** Streak lengths that get a celebration screen (the app's `MILESTONES`). */
+// Streak lengths that get a celebration screen (the app's `MILESTONES`).
 export const MILESTONE_DAYS = [7, 30, 100] as const;
 
-/**
- * The server's inbox item for a milestone: one per user and milestone, so its id is fixed.
- * The app's own local item was `milestone-<days>`; it drops that one when this arrives.
- */
+// fixed inbox id per user and milestone
 export const milestoneInboxId = (userId: string, days: number): string =>
   `srv-milestone-${days}-${userId}`;
 
-/**
- * A milestone screen already shown: `{ days: 7, seenAt? }`.
- * The app keeps these as `milestones.shown: [7, 30]`.
- *
- * Add-only: once seen, always seen. The first time, the same transaction makes the badge's
- * inbox item (the app's `claimMilestone` text, block 4.3), so every phone shows it and its
- * read / dismissed state syncs. A re-push finds the milestone and makes nothing.
- */
+// milestone: add-only; first time also makes the badge's inbox item
 export const milestoneChangeSchema = z.object({
   type: z.literal('milestone'),
   op: z.literal('upsert'),

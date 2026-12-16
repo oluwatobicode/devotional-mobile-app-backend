@@ -1,19 +1,13 @@
 import { z } from 'zod';
 import { readingPlanSchema } from '../../../plans/dto/reading-plan.dto';
 
-/**
- * `POST /v1/admin/plans`: the app's plan shape (same rules as the seed file). A new plan goes to
- * the end of the list, shown at once (send `hidden: true` to prepare it first).
- */
+// create a plan; goes to the end, shown at once
 export const adminPlanCreateSchema = readingPlanSchema.extend({
   hidden: z.boolean().optional(),
 });
 export type AdminPlanCreate = z.output<typeof adminPlanCreateSchema>;
 
-/**
- * `PATCH /v1/admin/plans/:id`: any field but the id (title, text, days, …). `null` clears an
- * optional field.
- */
+// edit a plan; null clears an optional field
 export const adminPlanPatchSchema = readingPlanSchema
   .omit({ id: true })
   .extend({
@@ -30,7 +24,7 @@ export const adminPlanPatchSchema = readingPlanSchema
   });
 export type AdminPlanPatch = z.output<typeof adminPlanPatchSchema>;
 
-/** `PUT /v1/admin/plans/order`: every plan id, hidden ones included, in the new order. */
+// `PUT /v1/admin/plans/order`: every plan id, hidden ones included, in the new order.
 export const adminPlanOrderSchema = z
   .object({
     ids: z

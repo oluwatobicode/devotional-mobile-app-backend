@@ -102,8 +102,7 @@ describe('checkLocalDateInZone', () => {
   });
 
   it('a user who flew west: the day ticked at home is ahead of their new today', () => {
-    // Prayed just after midnight in Lagos on the 13th; the push arrives after the app has
-    // switched to Los Angeles, where it is still 18:00 on the 12th.
+    // prayed after midnight in lagos; push arrives once the app is on la time
     const now = new Date('2026-12-13T02:00:00Z');
     expect(
       checkLocalDateInZone('2026-12-13', 'America/Los_Angeles', now),

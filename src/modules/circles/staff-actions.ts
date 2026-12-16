@@ -11,20 +11,9 @@ import {
 } from './circle-membership';
 import { issueInvite, revokeInvite } from './invite-code';
 
-/**
- * What staff do to circles (block 5.4, docs/backend.md §19 "What influencing circles
- * means"): close, hand over, remove a member. Plain functions on the caller's
- * transaction, like `circle-membership.ts`, so the admin routes (`AdminCirclesService`)
- * and report actions (5.5) share them and write their audit row in the same
- * transaction. Each takes the circle's row lock first (the documented order: any
- * per-user circle lock, then the circle, then `notify`'s sync locks).
- */
+// staff circle actions; lock order: user circles → circle → notify sync locks
 
-/**
- * Locks the circle like `lockCircle`, but tells a closed circle (`409 CIRCLE_CLOSED`)
- * from one that doesn't exist (`404 CIRCLE_NOT_FOUND`): staff see closed circles,
- * members don't.
- */
+// lock for staff: closed is 409 CIRCLE_CLOSED, missing is 404
 export async function lockOpenCircleForStaff(
   tx: Prisma.TransactionClient,
   circleId: string,
@@ -63,18 +52,7 @@ const circleName = async (tx: Prisma.TransactionClient, circleId: string) =>
     })
   ).name;
 
-/**
- * Closes a circle. Unlike the owner's delete (4.4) it is a **soft** close: `deletedAt`,
- * `closedByStaffId` and `closedReason` are set and the rows stay (a report may point at
- * its testimonies and requests). A closed circle is `404` to its members everywhere
- * (every circle read, the guards, the board, the evening job and the push switches check
- * `deletedAt`), its code is revoked, and it no longer counts toward anyone's 20 circles.
- *
- * Like the owner's delete, every member still in it is told in the same transaction
- * (`circleClosed`: "The Lamba team closed this circle"; never the reason). Returns the
- * number told. Already closed → `409 CIRCLE_CLOSED`; unknown → `404 CIRCLE_NOT_FOUND`.
- * The caller clears the board cache after the commit (`BoardService.circleChanged`).
- */
+// staff close: soft delete, members told (never the reason); caller clears board
 export async function closeCircleByStaff(
   tx: Prisma.TransactionClient,
   args: { circleId: string; staffId: string; reason: string; now: Date },
@@ -109,14 +87,7 @@ export async function closeCircleByStaff(
   return { notified: members.length };
 }
 
-/**
- * Takes a member out of the circle. The member-removal path (`removeMemberInTx`: `leftAt`,
- * the invite code renewed so the code they know stops working, a `memberRemoved` inbox
- * item), with staff allowed to remove anyone. The owner too: they leave the way
- * `departCircle` leaves (the oldest admin, then the oldest member, takes over and is
- * told; the last one out deletes the circle), then the code is renewed and they get the
- * same inbox item. Not in the circle → `404 MEMBER_NOT_FOUND`; closed → `409 CIRCLE_CLOSED`.
- */
+// staff remove a member, owner included (heir takes over)
 export async function removeMemberByStaff(
   tx: Prisma.TransactionClient,
   args: { circleId: string; userId: string; now: Date },
@@ -162,14 +133,7 @@ export async function removeMemberByStaff(
   };
 }
 
-/**
- * Hands the circle to another member ("when an owner disappears"). The new owner must be
- * in the circle (`404 MEMBER_NOT_FOUND`). The old owner stays as a plain member (no
- * badge: staff often step in because of them; the new owner can make them an admin). The
- * new owner is told (`circleOwner`, "The Lamba team made you the owner") and so is the old
- * one (`circleOwnerChanged`, "<circle> has a new owner"; never the reason). Already the
- * owner: nothing changes (`changed: false`) and nobody is told.
- */
+// staff transfer ownership; both told, never the reason
 export async function transferCircleByStaff(
   tx: Prisma.TransactionClient,
   args: { circleId: string; newOwnerId: string; now: Date },
@@ -196,8 +160,7 @@ export async function transferCircleByStaff(
     data: { badge: CircleBadge.OWNER },
   });
   const name = await circleName(tx, circleId);
-  // Two people are told by two `notify` calls: take both sync locks first, in order, as one
-  // `notify` would (re-entrant), so this can't deadlock with a notify to both.
+  // take both sync locks in order first so two notifies can't deadlock
   for (const userId of [newOwnerId, owner?.userId ?? newOwnerId].sort()) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userSyncLockKey(userId)}))`;
   }

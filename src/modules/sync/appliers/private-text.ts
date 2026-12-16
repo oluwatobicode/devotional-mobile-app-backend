@@ -3,15 +3,7 @@ import { type Bytes, DecryptionError } from '../../../common/crypto/aes-gcm';
 import type { UserKey } from '../../../common/crypto/user-key';
 import type { PulledRow, UserKeySource } from './applier';
 
-/**
- * Encryption for the private sync types (backend.md section 7). Every text the user writes is
- * encrypted with their data key before it is saved and decrypted only for their own pull.
- * Each field has its own context (part of the AAD `lamba:value:<context>`), so a ciphertext
- * moved into another column doesn't decrypt. Never rename one without migrating the data.
- *
- * PRIVACY: nothing here logs text. A row that can't be decrypted is logged by type, id and
- * error class only.
- */
+// private text encryption; contexts are part of the aad, never rename; never log text
 export const TEXT_CONTEXT = {
   prayerPointText: 'prayerPoint.text',
   prayerPointTestimony: 'prayerPoint.testimony',
@@ -22,11 +14,11 @@ export const TEXT_CONTEXT = {
 } as const;
 type Context = (typeof TEXT_CONTEXT)[keyof typeof TEXT_CONTEXT];
 
-/** Encrypts a required text. */
+// Encrypts a required text.
 export const seal = (key: UserKey, text: string, context: Context): Bytes =>
   key.encrypt(text, context);
 
-/** Encrypts an optional text; nothing (or an empty string) is stored as null. */
+// Encrypts an optional text; nothing (or an empty string) is stored as null.
 export const sealOptional = (
   key: UserKey,
   text: string | null | undefined,
@@ -42,7 +34,7 @@ export const openOptional = (
   context: Context,
 ): string | null => (data ? key.decrypt(data, context) : null);
 
-/** A list of strings, encrypted as one JSON value (null when empty). */
+// A list of strings, encrypted as one JSON value (null when empty).
 export const sealList = (
   key: UserKey,
   list: readonly string[],
@@ -65,14 +57,7 @@ export function openList(
 
 const logger = new Logger('SyncPull');
 
-/**
- * Turns stored rows into pulled changes with the user's key. A row that fails (wrong key,
- * tampered or corrupt ciphertext) is **left out** of the pull and logged by id and error class,
- * never its content. Left out rather than sent with empty text: the phone that wrote it still
- * has the text, and a pulled row with empty text would overwrite its good copy. The next edit
- * from that phone re-encrypts the row and it syncs again. The pull's cursor still moves past
- * it, so one bad row never blocks the rest.
- */
+// undecryptable rows are left out of the pull (never sent empty), cursor still moves
 export async function openRows<R>(
   type: string,
   rows: readonly R[],

@@ -1,10 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AppUserDto } from '../../auth/dto/auth-docs.dto';
 
-/**
- * Swagger shapes for /me (documentation only). Validation is the Zod
- * schemas in me.dto.ts; the real types are in src/types/auth.types.ts.
- */
+// swagger shapes for /me; validation is in me.dto.ts
 class MeDto {
   @ApiProperty({ type: AppUserDto })
   user!: AppUserDto;

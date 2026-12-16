@@ -35,12 +35,7 @@ const ORDER: Prisma.ReadingPlanOrderByWithRelationInput[] = [
   { id: 'asc' },
 ];
 
-/**
- * Reading plans in the admin panel (block 5.3). Creating, editing and reordering stamp
- * `editedAt`, so `prisma db seed` leaves the plan as staff left it; hiding doesn't (the seed
- * never touches `hidden`). `GET /v1/plans` hashes its body for the ETag, so any change here
- * that the app sees changes the ETag. A plan with progress is never deleted (hide it).
- */
+// staff edits stamp editedAt; a plan with progress is never deleted
 @Injectable()
 export class AdminPlansService {
   constructor(
@@ -108,15 +103,13 @@ export class AdminPlansService {
     const current = await this.find(id);
     const { days, ...fields } = patch;
     await this.prisma.$transaction(async (tx) => {
-      // The plan's row, so a start (its foreign key) waits until this commits and the
-      // count below can't miss one that committed first.
+      // lock the plan row so a start can't slip past the count below
       const [row] = await tx.$queryRaw<{ days: Prisma.JsonValue }[]>`
         SELECT days FROM "ReadingPlan" WHERE id = ${id} FOR UPDATE`;
       if (!row) {
         throw new AppException(HttpStatus.NOT_FOUND, ERROR.PLAN_NOT_FOUND);
       }
-      // Shorter while people are on it (progress not left) → 409: their done days past the
-      // new end would be lost from view. Longer is fine.
+      // refuse: people are on it and would lose done days past the new end
       if (days && days.length < dayCount(row.days)) {
         // a restart revives a tombstone by UPDATE (no foreign key check), so lock them too
         await tx.$executeRaw`
@@ -146,10 +139,7 @@ export class AdminPlansService {
     return this.get(id);
   }
 
-  /**
-   * The new order of every plan (hidden ones too): `sortOrder` = position. Only plans that move
-   * are written (and stamped `editedAt`).
-   */
+  // reorder plans; only moved plans are written
   async reorder(body: AdminPlanOrder, req: AppRequest): Promise<AdminPlan[]> {
     await this.prisma.$transaction(async (tx) => {
       const rows = await tx.readingPlan.findMany({
@@ -203,11 +193,7 @@ export class AdminPlansService {
     return this.get(id);
   }
 
-  /**
-   * Deletes a plan nobody ever started. Any progress row (people on it, or who left it and
-   * whose tombstone is still kept) → 409 PLAN_HAS_PROGRESS: hide it instead. The foreign key
-   * from PlanProgress backs this up if someone starts the plan in between.
-   */
+  // delete only if nobody ever started it, else 409 PLAN_HAS_PROGRESS
   async remove(id: string, req: AppRequest): Promise<void> {
     try {
       await this.prisma.$transaction(async (tx) => {
@@ -247,7 +233,7 @@ export class AdminPlansService {
     return row;
   }
 
-  /** People on each plan now (progress not left). */
+  // People on each plan now (progress not left).
   private async activeCounts(ids: string[]): Promise<Map<string, number>> {
     if (ids.length === 0) return new Map();
     const groups = await this.prisma.planProgress.groupBy({

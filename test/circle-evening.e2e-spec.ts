@@ -27,11 +27,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisModule } from '../src/redis/redis.module';
 import { RedisService } from '../src/redis/redis.service';
 
-/**
- * Block 4.9: the circle evening summary. The job's clock is pinned (EVENING_CLOCK); ticks,
- * covers and switches are written straight to the database. Pinned times are in the past, so
- * the push sender (real clock) finds the rows due.
- */
+// Block 4.9: circle evening summary; job clock pinned in the past, rows in DB
 
 jest.setTimeout(60_000);
 
@@ -44,11 +40,11 @@ const CHALLENGES_FILE = JSON.parse(
 const LAGOS = 'Africa/Lagos';
 const LA = 'America/Los_Angeles';
 
-/** 23:01 in Lagos (UTC+1) on 10 November; 14:01 in Los Angeles. */
+// 23:01 in Lagos (UTC+1) on 10 November; 14:01 in Los Angeles.
 const LAGOS_EVENING = new Date('2026-11-10T22:01:00Z');
 const DAY = '2026-11-10';
 const NEXT_DAY = '2026-11-11';
-/** 23:01 in Los Angeles (UTC−8) on 10 November; 08:01 on the 11th in Lagos. */
+// 23:01 in Los Angeles (UTC−8) on 10 November; 08:01 on the 11th in Lagos.
 const LA_EVENING = new Date('2026-11-11T07:01:00Z');
 const BODY = (circle: string) =>
   `${circle} · There’s still time before midnight.`;
@@ -110,7 +106,7 @@ describe('Circle evening job (e2e)', () => {
     return { id: user.id, name };
   }
 
-  /** A circle with these members (all doers with the evening switch on unless told). */
+  // A circle with these members (all doers with the evening switch on unless told).
   async function newCircle(
     members: {
       user: TestUser;
@@ -186,7 +182,7 @@ describe('Circle evening job (e2e)', () => {
     });
   }
 
-  /** The evening outbox rows of these people. */
+  // The evening outbox rows of these people.
   const rowsOf = (...users: TestUser[]) =>
     prisma.pushOutbox.findMany({
       where: { kind: 'circleEvening', userId: { in: users.map((u) => u.id) } },
@@ -273,8 +269,7 @@ describe('Circle evening job (e2e)', () => {
       status: 'PENDING',
     });
 
-    // Los Angeles' 23:00 on the 10th is 08:00 on the 11th in Lagos: each member's own today
-    // counts (Bisi has done the 11th, Ada hasn't).
+    // LA 23:00 on the 10th is the 11th in Lagos: each member's own today counts
     await run(LA_EVENING);
     expect((await rowsOf(lena)).map((r) => r.payload)).toEqual([
       {

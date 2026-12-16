@@ -29,20 +29,7 @@ import type {
   PushResult,
 } from '../src/types/sync.types';
 
-/**
- * Phase 3 adversarial tests: sync push and pull (blocks 3.1–3.5) under races, odd input,
- * clock trouble, tampering and other users, against the real database and Redis.
- *
- * Races are made deterministic by pausing a push at a chosen point (a one-shot wrapper
- * around the transaction client its appliers get, see `pausePush`) and running the other
- * actor (cleanup, another push) to completion inside the pause, never by timing.
- *
- * The bugs this file found (marked `itBug` at first) are fixed; their tests are plain `it` now,
- * each with a note on the fix above it.
- *
- * Every log line (pino, every level) is captured; the last test checks that no private text
- * pushed anywhere in this file reached one, including from requests that failed.
- */
+// Phase 3 adversarial: sync races (paused pushes), clocks, tampering, log privacy
 
 jest.setTimeout(120_000);
 
@@ -71,7 +58,7 @@ const SERMON_ID = `${RUN}-s1`;
 const SERMON_2 = `${RUN}-s2`;
 const PLAN_ID = 'gospels-30';
 
-/** Every distinctive private text this file pushes; none may reach a log or a raw row. */
+// Every distinctive private text this file pushes; none may reach a log or a raw row.
 const SECRETS: string[] = [];
 const secret = (text: string) => {
   SECRETS.push(text);
@@ -82,7 +69,7 @@ type Change = { type: string; op: string; data: Record<string, unknown> };
 type ErrorBody = { error: { code: string; message: string } };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
-/** An ISO time `minutes` from the pinned NOW. */
+// An ISO time `minutes` from the pinned NOW.
 const T = (minutes: number) =>
   new Date(NOW.getTime() + minutes * 60_000).toISOString();
 let ids = 0;
@@ -104,10 +91,7 @@ const verse = (book: string, chapter: number, v: number) => ({
   verse: v,
 });
 
-/**
- * A wrapper around a Prisma transaction client that runs `hook` around one model method
- * (once). Used to pause a push between an applier's read and its write.
- */
+// Wraps a tx client to run `hook` around one model method, once
 function interceptTx(
   tx: Prisma.TransactionClient,
   model: string,
@@ -186,7 +170,7 @@ describe('Phase 3 adversarial (e2e)', () => {
   }
   const ofType = (changes: PullChange[], type: string) =>
     changes.filter((c) => c.type === type);
-  /** The last pulled version of each row (what a phone ends up with). */
+  // The last pulled version of each row (what a phone ends up with).
   function fold(changes: PullChange[]): Map<string, PullChange> {
     const out = new Map<string, PullChange>();
     for (const c of changes) out.set(rowKey(c), c);
@@ -215,7 +199,7 @@ describe('Phase 3 adversarial (e2e)', () => {
       status,
       code,
     });
-  /** The highest rev of any of this user's synced rows, straight from the database. */
+  // The highest rev of any of this user's synced rows, straight from the database.
   const maxRev = async (userId: string) => {
     const tables = [
       'Preferences', 'DayTrack', 'GraceDay', 'MilestoneSeen', 'ChapterRead', 'BiblePosition',
@@ -248,10 +232,7 @@ describe('Phase 3 adversarial (e2e)', () => {
     return { userId: user.id, phoneA: a.accessToken, phoneB: b.accessToken };
   }
 
-  /**
-   * Runs the next push with its transaction client wrapped by `wrap` (one-shot): the hook
-   * fires inside the push, while it holds the user's lock and its transaction is open.
-   */
+  // Wraps the next push's tx client once, so the hook runs under its lock
   function pausePush(
     wrap: (tx: Prisma.TransactionClient) => Prisma.TransactionClient,
   ) {
@@ -269,7 +250,7 @@ describe('Phase 3 adversarial (e2e)', () => {
       );
   }
 
-  /** Every stored value of the user's rows in every table that holds user data, as bytes. */
+  // Every stored value of the user's rows in every table that holds user data, as bytes.
   async function rawValues(userId: string): Promise<Buffer[]> {
     const tables = await prisma.$queryRawUnsafe<{ table_name: string }[]>(
       `SELECT table_name FROM information_schema.columns
@@ -436,7 +417,7 @@ describe('Phase 3 adversarial (e2e)', () => {
         up('milestone', { days: 7 }),
         up('milestone', { days: 30 }),
       ]);
-      // preferences + 2 milestones + their 2 badge inbox items (made by the server, 4.3) = 5 rows.
+      // Preferences + 2 milestones + their 2 server-made badge inbox items = 5 rows
       const page = await pullPage(phoneA, '0', 5);
       expect(page.changes).toHaveLength(5);
       expect(page.changes.filter((c) => c.type === 'inboxItem')).toHaveLength(
@@ -447,10 +428,7 @@ describe('Phase 3 adversarial (e2e)', () => {
       expect(short.hasMore).toBe(true);
     });
 
-    // Fixed (was a 500 losing the whole push): the cleanup job hard-deletes a 90-day-old
-    // tombstone after an applier has read it and before it writes. The applier's write finds
-    // no row (Prisma P2025); `inSavepoint` now rolls back that change alone and applies it once
-    // more, which finds no row and creates it.
+    // Fixed: cleanup purging between read and write was a 500; now re-applied
     it('cleanup purging a tombstone between an applier’s read and its write: that change is re-applied, the rest kept', async () => {
       const { userId, phoneA } = await newUser();
       const old = new Date(NOW.getTime() - 100 * DAY);
@@ -611,7 +589,7 @@ describe('Phase 3 adversarial (e2e)', () => {
 
   // ────────────────────────────────────────────────────────────────────────────
   describe('idempotency: retrying a push never moves rev, for every type', () => {
-    /** One change per type and op, with every optional field (`full`) or none (`bare`). */
+    // One change per type and op, with every optional field (`full`) or none (`bare`).
     async function everyType(userId: string) {
       const inboxId = newId('inbox');
       await prisma.inboxItem.create({
@@ -699,9 +677,7 @@ describe('Phase 3 adversarial (e2e)', () => {
       expect(again.rev).toBe(first.rev);
     });
 
-    // Fixed: a time more than 5 minutes ahead used to be clamped to the server's now *of that
-    // push*, so every retry got a later time, rewrote the row and moved rev. Such a change is now
-    // refused (CLOCK_AHEAD) every time, so a retry is refused the same way and writes nothing.
+    // Fixed: far-future times were clamped (rev moved per retry); now refused
     it('a retried change with a far-future time does not move rev', async () => {
       const { phoneA } = await newUser();
       const future = new Date(NOW.getTime() + 365 * DAY).toISOString();
@@ -724,9 +700,7 @@ describe('Phase 3 adversarial (e2e)', () => {
       expect(retry.rejected).toEqual(first.rejected);
     });
 
-    // Fixed (same root): phone A's clock is a year ahead. Its edit used to be clamped to the
-    // push's now, and its retry, clamped again to a later now, overwrote phone B's newer edit.
-    // Now A's edit is refused every time, so B's real edit stands.
+    // Fixed: a clamped far-future retry overwrote another phone's newer edit
     it('a retried far-future edit does not overwrite a later real edit from another phone', async () => {
       const { phoneA, phoneB } = await newUser();
       const future = new Date(NOW.getTime() + 365 * DAY).toISOString();
@@ -972,8 +946,7 @@ describe('Phase 3 adversarial (e2e)', () => {
         up('planProgress', { planId: PLAN_ID, startedAt: T(0), done: [], updatedAt: T(0) }),
         up('preferences', { tracks: [], updatedAt: T(0) }),
       ]); // prettier-ignore
-      // Ids are unique per user (approved fix 3): indexes 0–3 are Bob's own rows. Day and grace
-      // ids (4, 5) are still global, and another user's is ID_TAKEN.
+      // Ids are per user: 0-3 are Bob's own; day and grace ids are global
       expect(res.rejected.map((r) => [r.index, r.reason])).toEqual([
         [4, 'ID_TAKEN'], [5, 'ID_TAKEN'], [6, 'UNKNOWN_INBOX_ITEM'], [7, 'UNKNOWN_INBOX_ITEM'],
       ]); // prettier-ignore
@@ -1012,8 +985,7 @@ describe('Phase 3 adversarial (e2e)', () => {
       ).toMatchObject({ readAt: null });
     });
 
-    // Fixed (approved fix 3: ids unique per user). The app's demo points are `p1` / `p2` on
-    // every phone; the second user to upload them used to get ID_TAKEN and lose them.
+    // Fixed: ids are per user, so two users can both keep demo point p1
     it('two users importing the app’s demo prayer point p1 both keep it', async () => {
       const alice = await newUser();
       const bob = await newUser();
@@ -1525,8 +1497,7 @@ describe('Phase 3 adversarial (e2e)', () => {
 
   // ────────────────────────────────────────────────────────────────────────────
   describe('first sign-in upload: known issues', () => {
-    // Fixed (approved fix 2: import only within 30 days of sign-up). A user could run the
-    // "first" upload a year after signing up and backfill a whole lost streak.
+    // Fixed: import only within 30 days of sign-up (no late streak backfill)
     it('an import long after sign-up is refused (409 IMPORT_WINDOW_CLOSED); 30 days is still fine', async () => {
       const { userId, phoneA } = await newUser();
       await prisma.user.update({ where: { id: userId }, data: { createdAt: new Date(NOW.getTime() - 365 * DAY) } });
@@ -1551,9 +1522,7 @@ describe('Phase 3 adversarial (e2e)', () => {
       expectError(await push(phoneA, [up('dayTrack', { localDate: '2026-11-02', track: 'bible' })], 'initial'), 409, 'IMPORT_ALREADY_DONE');
     }); // prettier-ignore
 
-    // Fixed (approved fix 4: a bad verse is dropped, the point kept). The app's parseRef doesn't
-    // bound the end verse, so "Psalm 119:170–180" can exist on a phone; the whole point (and its
-    // text) used to be refused.
+    // Fixed: a bad verse is dropped and the point kept, not the whole point refused
     it('a point with one bad verse is kept, without that verse', async () => {
       const { phoneA } = await newUser();
       const id = newId('pp');
@@ -1568,9 +1537,7 @@ describe('Phase 3 adversarial (e2e)', () => {
 
   // ────────────────────────────────────────────────────────────────────────────
   describe('cleanup job', () => {
-    // Fixed (approved fix 1: purge by server time, plus a resync signal). The 90 days were
-    // counted from the phone's `at`, so a delete made today with an old time was purged at the
-    // next run, before the user's other phones pulled it.
+    // Fixed: purge by server time, so an old-dated delete still reaches other phones
     it('a delete sent today with an old time survives the next run, so other phones still pull it', async () => {
       const { phoneA, phoneB } = await newUser();
       await pushOk(phoneA, [up('highlight', { ...verse('JHN', 11, 35), color: 'tint-green', at: T(-200 * 24 * 60) })]);
@@ -1599,13 +1566,12 @@ describe('Phase 3 adversarial (e2e)', () => {
 
       // B's cursor is below the purge: resync, nothing else.
       expect(await pullPage(phoneB, stale)).toEqual({ changes: [], rev: '0', hasMore: true, resync: true });
-      // Without `full=1`, a later page of a pull from 0 is below the purge too, so it would be
-      // told to resync: the phone marks those pages.
+      // Without full=1 later pages are below the purge too, so the phone marks them
       const first = await pullPage(phoneB, '0', 1);
       expect(first.hasMore).toBe(true);
       expect(BigInt(first.rev)).toBeLessThan(purge.purgedRev);
       expect((await pullPage(phoneB, first.rev, 1)).resync).toBe(true);
-      // From 0 with full=1 on the later pages: never a resync. The last cursor is past the purge.
+      // From 0 with full=1 on later pages: never a resync; last cursor past the purge
       const full = { changes: [...first.changes], rev: first.rev };
       for (let more = true; more; ) {
         const page = dataOf<PullResult>(await pull(phoneB, { since: full.rev, limit: 1, full: 1 }).expect(200));

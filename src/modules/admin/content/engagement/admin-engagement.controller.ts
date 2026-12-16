@@ -12,10 +12,10 @@ import { Audit } from '../../audit/audit.decorators';
 import { Staff } from '../../guards/staff.decorator';
 import { queueRunNow } from '../run-now';
 
-/** Fixed id of the staff "run now" engagement job (one at a time). */
+// Fixed id of the staff "run now" engagement job (one at a time).
 export const ENGAGEMENT_RUN_NOW_JOB_ID = 'engagement-run-now';
 
-/** Recompute engagement now (block 5.1's job). Super admins only: it reads every user. */
+// Recompute engagement now (block 5.1's job). Super admins only: it reads every user.
 @ApiTags('admin: content')
 @Controller('admin/engagement')
 export class AdminEngagementController {

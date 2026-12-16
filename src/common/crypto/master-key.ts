@@ -8,19 +8,9 @@ import {
   versionOf,
 } from './aes-gcm';
 
-/**
- * The master keys that wrap each user's data key (`User.dekWrapped`).
- *
- * A wrapped key's version byte says which master key wrapped it. Today there
- * is one: version 1 = `ENCRYPTION_MASTER_KEY`.
- *
- * Rotating later (not built yet): add the new key as version 2 here (e.g.
- * from `ENCRYPTION_MASTER_KEY_V2` or a cloud KMS), make it `current`, keep
- * version 1 for unwrapping, and re-wrap `User.dekWrapped` rows in a job. User
- * values don't change: they're encrypted with the data keys, not the master.
- */
+// master keys that wrap user data keys; version byte picks the key
 export interface MasterKeyring {
-  /** The version new keys are wrapped with. */
+  // The version new keys are wrapped with.
   readonly current: number;
   readonly keys: ReadonlyMap<number, Uint8Array>;
 }
@@ -46,7 +36,7 @@ export function createKeyring(
 
 let fromEnv: MasterKeyring | undefined;
 
-/** The keyring built from the environment (read once). */
+// The keyring built from the environment (read once).
 export function envKeyring(): MasterKeyring {
   fromEnv ??= createKeyring(
     { 1: Buffer.from(env.ENCRYPTION_MASTER_KEY, 'base64') },
@@ -55,10 +45,7 @@ export function envKeyring(): MasterKeyring {
   return fromEnv;
 }
 
-/**
- * Encrypts a data key with the current master key. `aad` says what the key
- * is for (`userDekAad(userId)` or `DETACHED_KEY_AAD`): unwrapping needs the same.
- */
+// wrap a data key with the current master key; unwrap needs the same aad
 export function wrapKey(
   dek: Uint8Array,
   aad: string,
@@ -71,7 +58,7 @@ export function wrapKey(
   return seal(master, keyring.current, dek, aad);
 }
 
-/** Decrypts a wrapped data key with the master key its version names. */
+// Decrypts a wrapped data key with the master key its version names.
 export function unwrapKey(
   wrapped: Uint8Array,
   aad: string,

@@ -37,15 +37,10 @@ import { issueInvite } from './invite-code';
 
 export { lockUserCircles };
 
-/**
- * The most circles one person can be in (owned or joined). Circles are
- * small and personal (family, a cell group, a prayer partner); nobody needs
- * dozens, and a cap keeps a runaway script from creating thousands of rows.
- * 4.5 (joining) checks the same cap with `lockUserCircles`.
- */
+// max circles per user (owned or joined)
 export const MAX_CIRCLES_PER_USER = 20;
 
-/** The circles a user is in right now: a member row with no `leftAt`, circle not deleted. */
+// The circles a user is in right now: a member row with no `leftAt`, circle not deleted.
 export const activeMembershipWhere = (
   userId: string,
 ): Prisma.CircleMemberWhereInput => ({
@@ -54,7 +49,7 @@ export const activeMembershipWhere = (
   circle: { deletedAt: null },
 });
 
-/** Circles (block 4.4): create, list, detail, rename / change challenge, delete, the caller's switches. */
+// circles: create, list, detail, update, delete, switches
 @Injectable()
 export class CirclesService {
   constructor(
@@ -65,7 +60,7 @@ export class CirclesService {
     private readonly help: CircleHelpService,
   ) {}
 
-  /** Every circle the user is in, oldest first (the app adds new ones at the end). */
+  // Every circle the user is in, oldest first (the app adds new ones at the end).
   async list(userId: string): Promise<Circle[]> {
     const [rows, timeZone] = await Promise.all([
       this.prisma.circle.findMany({
@@ -87,7 +82,7 @@ export class CirclesService {
     }));
   }
 
-  /** One circle; the caller is a member (CircleMemberGuard). */
+  // One circle; the caller is a member (CircleMemberGuard).
   async get(circleId: string, userId: string): Promise<Circle> {
     const [row, timeZone] = await Promise.all([
       this.prisma.circle.findFirst({
@@ -110,7 +105,7 @@ export class CirclesService {
     };
   }
 
-  /** The user's time zone (the invite's last day is shown on their calendar). */
+  // The user's time zone (the invite's last day is shown on their calendar).
   private async timeZoneOf(userId: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -119,11 +114,7 @@ export class CirclesService {
     return user?.timezone ?? null;
   }
 
-  /**
-   * A new circle with the caller as its owner (a doer, like the app's
-   * `createCircle`). 12 seats, or 2 for a partner circle. It gets its first
-   * invite code at once: the app goes straight to the invite screen.
-   */
+  // create circle: caller is owner; 12 seats or 2 for partner; first invite code
   async create(userId: string, input: CreateCircleInput): Promise<Circle> {
     const circleId = await this.prisma.$transaction(async (tx) => {
       await lockUserCircles(tx, userId);
@@ -160,20 +151,14 @@ export class CirclesService {
     return this.get(circleId, userId);
   }
 
-  /**
-   * Rename and / or change the challenge (owner or admin, CircleOwnerGuard).
-   * The same challenge again keeps its start day (the app's restart with
-   * new minutes); another one starts today, on the caller's day; `null`
-   * stops it. The minutes sent are kept either way (prayer challenges).
-   */
+  // update name / challenge; same challenge keeps its start day
   async update(
     membership: CircleMembership,
     input: UpdateCircleInput,
   ): Promise<Circle> {
     const { circleId, userId } = membership;
     await this.prisma.$transaction(async (tx) => {
-      // The guard's view may be stale: lock the circle and read the caller's badge again
-      // (an admin demoted or removed a moment ago can't rename it), as members changes do.
+      // guard view may be stale: lock and re-read the caller's badge
       if (!(await lockCircle(tx, circleId))) throw circleNotFound();
       const caller = await tx.circleMember.findFirst({
         where: { circleId, userId, leftAt: null },
@@ -214,15 +199,7 @@ export class CirclesService {
     return this.get(circleId, userId);
   }
 
-  /**
-   * Deletes the circle and everything in it (members, invites, nudges,
-   * covers, testimonies, requests cascade). Owner only (CircleOwnerGuard);
-   * checked again inside the transaction, under the circle's lock (so a join
-   * can't slip in unnotified). Every other member gets a `circleDeleted`
-   * notification in the same transaction, before the rows go. Hard delete:
-   * the owner asked for it, and testimonies and requests are members' private
-   * words. `Circle.deletedAt` stays for staff closing a circle (5.4).
-   */
+  // delete circle: owner only, under lock; members notified before rows go
   async remove(membership: CircleMembership): Promise<void> {
     const { circleId, userId } = membership;
     await this.prisma.$transaction(async (tx) => {
@@ -263,7 +240,7 @@ export class CirclesService {
     });
   }
 
-  /** The caller's own switches for this circle (any member). */
+  // The caller's own switches for this circle (any member).
   async setNotify(
     membership: CircleMembership,
     input: CircleNotifyInput,
@@ -286,11 +263,7 @@ export class CirclesService {
     return toNotify(row);
   }
 
-  /**
-   * The challenge must exist (`400 UNKNOWN_CHALLENGE`). It starts today,
-   * on the caller's local day (the app's `startChallenge` uses the phone's).
-   * The circle's minutes are kept for prayer challenges.
-   */
+  // start a challenge today on the caller's day; unknown → 400
   private async startChallenge(
     tx: Prisma.TransactionClient,
     userId: string,

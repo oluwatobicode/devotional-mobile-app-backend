@@ -2,14 +2,11 @@ import { greeting, layout, p, type RenderedEmail } from './layout';
 
 export interface SignInMethodData {
   name: string;
-  /** How this account signs in: "Google", "Apple" or "Google or Apple". */
+  // How this account signs in: "Google", "Apple" or "Google or Apple".
   method: string;
 }
 
-/**
- * Sent instead of a reset link when someone asks to reset the password of an
- * account that has none (it only signs in with Google / Apple).
- */
+// sent instead of a reset link when the account has no password
 export function signInMethodEmail(data: SignInMethodData): RenderedEmail {
   const method = data.method || 'Google or Apple';
   return layout('How you sign in to Lamba', [

@@ -3,14 +3,10 @@ import type { CryptoService } from '../../common/crypto/crypto.service';
 import { DEFAULT_TIMEZONE, normalizeTimeZone } from '../../common/utils/dates';
 import type { Prisma } from '../../generated/prisma/client';
 
-/**
- * Preferences.updatedAt for defaults nobody has edited: the start of time, so the
- * phone's own preferences (pushed with the time they were last changed) always win
- * the latest-edit-wins merge in sync, however long before sign-up they were set.
- */
+// epoch default so the phone's own preferences always win the merge
 export const DEFAULT_PREFERENCES_UPDATED_AT = new Date(0);
 
-/** A new user's Preferences row (the app's defaults). */
+// A new user's Preferences row (the app's defaults).
 export function defaultPreferences(
   now: Date = DEFAULT_PREFERENCES_UPDATED_AT,
 ): Prisma.PreferencesCreateWithoutUserInput {
@@ -37,19 +33,15 @@ export function defaultPreferences(
 export interface NewUserInput {
   email: string;
   name: string;
-  /** Null for accounts made with Google or Apple. */
+  // Null for accounts made with Google or Apple.
   passwordHash: string | null;
-  /** Set when the email is already known to be verified (Google, Apple). */
+  // Set when the email is already known to be verified (Google, Apple).
   emailVerifiedAt?: Date | null;
-  /** From the phone; unknown or missing → Africa/Lagos. */
+  // From the phone; unknown or missing → Africa/Lagos.
   timezone?: string;
 }
 
-/**
- * Everything a new User row needs, in one nested write (one transaction):
- * its id, a data key wrapped for that id, and default Preferences. Shared by every way of
- * creating an account so they can't drift apart.
- */
+// everything a new user row needs in one nested write; shared by all sign-ups
 export function newUserData(
   crypto: CryptoService,
   input: NewUserInput,

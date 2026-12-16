@@ -6,16 +6,7 @@ import { clientIdField, localDateField } from '../dto/fields';
 import { canAddGraceDay } from '../streak';
 import { APPLIED, type SyncApplier, registerApplier, reject } from './applier';
 
-/**
- * A missed day covered by a grace day: `{ id?, localDate: "2026-12-12" }` (the day it covers).
- * The app keeps these as `progress.graceUsed: ["2026-12-12"]`.
- *
- * Add-only. A day already covered is applied with nothing to do. A new one must be inside the
- * date window and within the monthly limit, counted as the app counts it (`canAddGraceDay`:
- * at most 2 covered days in the month the grace day is spent in, the day after the day it covers).
- * During the first sign-in upload the import date rules replace the window; the monthly limit
- * still applies, and the push applies grace days in date order (sync.service.ts).
- */
+// grace day: add-only, date window, max 2 per month as the app counts it
 export const graceDayChangeSchema = z.object({
   type: z.literal('graceDay'),
   op: z.literal('upsert'),

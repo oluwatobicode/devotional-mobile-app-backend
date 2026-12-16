@@ -8,16 +8,13 @@ import {
   timeIdCursor,
 } from '../admin-page';
 
-/**
- * `GET /v1/admin/sermons`: newest first. `q` searches the title, raw title, preacher and series
- * (case-insensitive). Filters combine.
- */
+// list sermons: newest first; q searches title, preacher, series
 export const adminSermonListSchema = z.object({
   q: searchField,
-  /** A topic, or `none` for sermons without one. */
+  // A topic, or `none` for sermons without one.
   topic: z.enum(['none', ...TOPIC_IDS]).optional(),
   hidden: booleanQuery.optional(),
-  /** true: left the playlist; false: still in it. */
+  // true: left the playlist; false: still in it.
   removed: booleanQuery.optional(),
   embeddable: booleanQuery.optional(),
   cursor: timeIdCursor,
@@ -36,11 +33,7 @@ const optionalText = (max: number, label: string) =>
     .nullable()
     .optional();
 
-/**
- * `PATCH /v1/admin/sermons/:id`. A field sent here is the staff's from then on (`…Source =
- * ADMIN`), and the sync never overwrites it; `null` clears it (and keeps it cleared). `series` and
- * `part` go together. `auto` hands fields back to the sync (the next run fills them in).
- */
+// patch sermon: sent fields become ADMIN (sync keeps them); auto hands back
 export const adminSermonPatchSchema = z
   .object({
     topic: z
@@ -68,17 +61,14 @@ export const adminSermonPatchSchema = z
   );
 export type AdminSermonPatch = z.output<typeof adminSermonPatchSchema>;
 
-/** `GET /v1/admin/sermon-sync-runs`: newest first. */
+// `GET /v1/admin/sermon-sync-runs`: newest first.
 export const adminSyncRunListSchema = z.object({
   cursor: timeIdCursor,
   limit: limitField,
 });
 export type AdminSyncRunListQuery = z.output<typeof adminSyncRunListSchema>;
 
-/**
- * `PUT /v1/admin/settings/today_sermon`. With `date` (the local day, YYYY-MM-DD) the pick holds
- * only that day; without it, until cleared (`DELETE`).
- */
+// pin today's sermon: for one date, or until cleared
 export const todaySermonPutSchema = z
   .object({
     sermonId: z.string().trim().min(1).max(64),

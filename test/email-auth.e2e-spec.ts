@@ -24,16 +24,11 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 import type { AppUser, AuthResult } from '../src/types/auth.types';
 
-/**
- * Block 2.4: email verification and password reset. The real `mail` queue
- * on the test Redis with the worker's processor in this process
- * (MailWorkerModule) and the log transport standing in for Resend, so the
- * tests read the links out of the emails the way a user would.
- */
+// Block 2.4: email verification and reset; links read from real queued emails
 
 @Controller('test-email-auth')
 class EmailAuthTestController {
-  /** A protected route (no @Public()). */
+  // A protected route (no @Public()).
   @Get('me')
   me(@CurrentUser() auth: AuthContext): { userId: string } {
     return { userId: auth.userId };
@@ -62,11 +57,11 @@ const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 
 let ipCounter = 0;
-/** A fresh client IP per call, so per-IP limits never get in the way. */
+// A fresh client IP per call, so per-IP limits never get in the way.
 const nextIp = () =>
   `10.24.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`;
 
-/** The token in an email's `lambapp://` link. */
+// The token in an email's `lambapp://` link.
 function tokenIn(email: SentEmail): string {
   const link = findLink(email, 'lambapp://');
   expect(link).toBeDefined();
@@ -100,7 +95,7 @@ describe('Auth: email verification and password reset (e2e)', () => {
   const signIn = (email: string, password: string) =>
     post('sign-in', { email, password });
 
-  /** Every queued email has been processed. */
+  // Every queued email has been processed.
   async function drainQueue(): Promise<void> {
     await waitUntil(async () => {
       const counts = await queue.getJobCounts(
@@ -126,7 +121,7 @@ describe('Auth: email verification and password reset (e2e)', () => {
         (!notToken || !e.text.includes(notToken)),
     );
 
-  /** Signs up a new user; returns the auth result and the verify token. */
+  // Signs up a new user; returns the auth result and the verify token.
   async function newUser(): Promise<{
     email: string;
     auth: AuthResult;
@@ -142,7 +137,7 @@ describe('Auth: email verification and password reset (e2e)', () => {
     return { email, auth: dataOf<AuthResult>(res), verifyToken };
   }
 
-  /** Asks for a reset link and returns its token. */
+  // Asks for a reset link and returns its token.
   async function resetTokenFor(email: string, notToken?: string) {
     await post('forgot-password', { email }).expect(200);
     return tokenIn(await waitForEmail(email, SUBJECT.reset, notToken));

@@ -19,10 +19,7 @@ import type { ChangePasswordLockoutService } from './change-password-lockout.ser
 
 const PASSWORD = 'quiet morning bread 7';
 
-/**
- * Fake provider tokens: `g:<sub>` / `a:<sub>`, issued just now; `@<n>` after
- * the sub = issued n seconds ago (negative: in the future); `@none` = no iat.
- */
+// fake tokens: g:/a:<sub>, @<n> = issued n s ago, @none = no iat
 function fakeProfile(token: string) {
   const [sub, age] = token.slice(2).split('@');
   const now = Math.floor(Date.now() / 1000);

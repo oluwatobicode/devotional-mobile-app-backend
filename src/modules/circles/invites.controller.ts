@@ -40,10 +40,7 @@ import {
 } from './dto/circle.dto';
 import { InviteIpThrottleGuard } from './guards/invite-ip-throttle.guard';
 
-/**
- * Per user (the global limiter counts signed-in requests per user), each route:
- * 10 an hour. InviteIpThrottleGuard adds 30 an hour per IP (docs/backend.md §15).
- */
+// invite limits: 10 an hour per user per route, plus 30 an hour per ip
 export const INVITE_RATE_LIMITS = {
   lookup: { default: { limit: 10, ttl: 60 * 60_000 } },
   accept: { default: { limit: 10, ttl: 60 * 60_000 } },
@@ -55,7 +52,7 @@ const CODE = {
   description: 'Any case; with or without "LAMBA-"',
 } as const;
 
-/** Invites (block 4.5): look a code up, join with it. Renewing a code is on /circles/:id/invite. */
+// Invites (block 4.5): look a code up, join with it. Renewing a code is on /circles/:id/invite.
 @ApiTags('circles')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })

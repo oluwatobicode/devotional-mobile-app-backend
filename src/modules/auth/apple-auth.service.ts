@@ -39,17 +39,17 @@ export function appleConfigFromEnv(): AppleAuthConfig {
   };
 }
 
-/** What we use from a verified Apple identity token. */
+// What we use from a verified Apple identity token.
 export interface AppleProfile {
   sub: string;
   email?: string;
   emailVerified: boolean;
   isPrivateEmail: boolean;
-  /** The token's `iat` (seconds since the epoch): how fresh the sign-in is. */
+  // The token's `iat` (seconds since the epoch): how fresh the sign-in is.
   issuedAt?: number;
 }
 
-/** The identity token was not valid for our app. */
+// The identity token was not valid for our app.
 export class AppleTokenError extends Error {
   constructor(message: string) {
     super(message);
@@ -57,7 +57,7 @@ export class AppleTokenError extends Error {
   }
 }
 
-/** Apple's token or revoke endpoint failed, or the key isn't configured. */
+// Apple's token or revoke endpoint failed, or the key isn't configured.
 export class AppleApiError extends Error {
   constructor(
     message: string,
@@ -209,7 +209,7 @@ export class AppleAuthService {
   }
 }
 
-/** `\n`-escaped newlines (one-line env values) back to real ones. */
+// `\n`-escaped newlines (one-line env values) back to real ones.
 export function normalizePem(pem: string): string {
   return pem.replace(/\\n/g, '\n').trim();
 }

@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { Public } from '../src/common/decorators/public.decorator';
 
-/** Routes that only exist in this test, to check the error envelope. */
+// Routes that only exist in this test, to check the error envelope.
 @Controller('test-errors')
 class ErrorsController {
   @Get('crash')

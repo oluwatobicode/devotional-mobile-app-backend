@@ -11,18 +11,10 @@ import {
   type AppleRevokeJobData,
 } from './apple-revoke.queue';
 
-/** Apple's answers that mean the token can never be revoked by retrying. */
+// Apple's answers that mean the token can never be revoked by retrying.
 const PERMANENT_APPLE_ERRORS = new Set(['invalid_grant', 'invalid_client']);
 
-/**
- * Worker side of the `apple-revoke` queue: opens the sealed Apple refresh
- * token in memory and revokes it. Apple 5xx and network failures retry
- * (APPLE_REVOKE_JOB_OPTIONS); a seal that can't be opened, or Apple saying
- * `invalid_grant` / `invalid_client` (400), fails at once with BullMQ's
- * UnrecoverableError, since retrying can't change the answer. Failures
- * reach Sentry through ReportedWorkerHost, without the job's data. The
- * token is never logged.
- */
+// apple-revoke worker; permanent errors fail at once; never log the token
 @Processor(APPLE_REVOKE_QUEUE, { concurrency: 2 })
 export class AppleRevokeProcessor extends ReportedWorkerHost {
   private readonly logger = new Logger(AppleRevokeProcessor.name);
@@ -76,7 +68,7 @@ export class AppleRevokeProcessor extends ReportedWorkerHost {
   }
 }
 
-/** Only imported by WorkerModule. */
+// Only imported by WorkerModule.
 @Module({
   imports: [
     CryptoModule,

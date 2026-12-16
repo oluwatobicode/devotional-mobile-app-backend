@@ -40,7 +40,7 @@ const requestSelect = (viewerId: string) =>
     createdAt: true,
     answeredAt: true,
     _count: { select: { prayers: true } },
-    /** The viewer's last "I prayed for this" day. */
+    // The viewer's last "I prayed for this" day.
     prayers: {
       where: { userId: viewerId },
       orderBy: { localDate: 'desc' },
@@ -56,16 +56,7 @@ type RequestRow = Prisma.CircleRequestGetPayload<{
 const notFound = () =>
   new AppException(HttpStatus.NOT_FOUND, ERROR.REQUEST_NOT_FOUND);
 
-/**
- * Circle prayer requests (block 4.8). Members only (CircleMemberGuard on every route). The text
- * is encrypted with the asker's key (`circleRequest.text`), a copy separate from their private
- * prayer point, and decrypted only to show it to members of the circle. A hidden request
- * (moderation, 5.5) is left out of every list and can't be prayed for or answered.
- *
- * "I prayed for this" adds a `RequestPrayer` row, once per member per day (their local day,
- * `User.timezone`). It **never** ticks Prayer (backend.md §5): only a finished prayer session
- * does.
- */
+// circle prayer requests; text encrypted with asker's key; praying never ticks prayer
 @Injectable()
 export class RequestsService {
   constructor(
@@ -74,7 +65,7 @@ export class RequestsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /** Newest first (`createdAt`, then id); the app sorts waiting before answered itself. */
+  // Newest first (`createdAt`, then id); the app sorts waiting before answered itself.
   async page(
     circleId: string,
     viewerId: string,
@@ -93,7 +84,7 @@ export class RequestsService {
     };
   }
 
-  /** Asks the circle to pray; tells everyone else (`requestNew`, no text). */
+  // Asks the circle to pray; tells everyone else (`requestNew`, no text).
   async create(
     m: CircleMembership,
     input: CreateRequestInput,
@@ -127,7 +118,7 @@ export class RequestsService {
     return this.one(circleId, id, userId);
   }
 
-  /** The asker marks it answered (once; again changes nothing). */
+  // The asker marks it answered (once; again changes nothing).
   async answer(m: CircleMembership, requestId: string): Promise<CircleRequest> {
     const { circleId, userId } = m;
     if (!UUID_PATTERN.test(requestId)) throw notFound();
@@ -151,7 +142,7 @@ export class RequestsService {
     return this.one(circleId, requestId, userId);
   }
 
-  /** The asker, or the circle's owner or an admin. Hard delete: the words are the asker's. */
+  // The asker, or the circle's owner or an admin. Hard delete: the words are the asker's.
   async remove(m: CircleMembership, requestId: string): Promise<void> {
     const { circleId, userId } = m;
     if (!UUID_PATTERN.test(requestId)) throw notFound();
@@ -171,13 +162,7 @@ export class RequestsService {
     });
   }
 
-  /**
-   * "I prayed for this": once per member per day, on the member's own calendar
-   * (`User.timezone`). A second tap the same day changes nothing and notifies nobody. The
-   * asker hears about it (`requestPrayed`, batched for 15 minutes per request: "Mummy and 2
-   * others prayed for your request"), unless it is their own request or they have left the
-   * circle. Never ticks Prayer.
-   */
+  // "i prayed for this": once a day per member; notifies asker; never ticks prayer
   async pray(
     m: CircleMembership,
     requestId: string,
@@ -219,7 +204,7 @@ export class RequestsService {
     return this.one(circleId, requestId, userId);
   }
 
-  /** One request as the viewer sees it. */
+  // One request as the viewer sees it.
   private async one(
     circleId: string,
     id: string,

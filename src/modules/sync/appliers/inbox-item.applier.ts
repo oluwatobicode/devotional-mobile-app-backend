@@ -10,17 +10,7 @@ import {
   reject,
 } from './applier';
 
-/**
- * Read or dismissed state of an inbox item the server made: `{ id, readAt?, dismissedAt? }`.
- * The app keeps these as `inbox.readIds` and `inbox.dismissedIds`. Phones can't create inbox
- * items through sync: the server makes every one (`notify`, block 4.3: circle events, and a
- * milestone's badge when a `milestone` is pushed). An id the user doesn't have is refused.
- *
- * Add-only per field: once read (or dismissed), always; the earliest time is kept. (The server
- * itself clears both when a batched item gets news: "Mummy and 2 others prayed…".)
- * A pull returns the whole item in the app's shape (`InboxItemView`, as GET /me/inbox) plus
- * `readAt` / `dismissedAt`, dismissed items included.
- */
+// inbox read/dismissed: server-made items only, add-only, earliest time kept
 export const inboxItemChangeSchema = z.object({
   type: z.literal('inboxItem'),
   op: z.literal('upsert'),

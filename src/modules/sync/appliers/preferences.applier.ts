@@ -27,7 +27,7 @@ const QUIET_TIME_FROM_DB: Record<QuietTime, QuietTimeId> = {
   EVENING: 'evening',
 };
 
-/** The app's `PrayerSettings` (stores/prayer.ts). */
+// The app's `PrayerSettings` (stores/prayer.ts).
 const prayerSettingsField = z.object({
   minutes: z.number().int().min(1).max(1440),
   splitRounds: z.boolean(),
@@ -35,23 +35,7 @@ const prayerSettingsField = z.object({
   keepScreenOn: z.boolean(),
 });
 
-/**
- * The user's settings, one row, gathered from the app's small stores:
- *
- * ```
- * { tracks, quietTime }                       preferences
- * { theme, avatar, notifications }            settings
- * { wearing }                                 wardrobe
- * { prayerSettings }                          prayer.settings
- * { askedNotifications, offeredWidget }       milestones
- * personalWordOptIn                           (server only, for word of the day)
- * updatedAt                                   when any of these last changed
- * ```
- *
- * Every field but `updatedAt` is optional: only the ones sent change. One row per user; the
- * latest `updatedAt` wins (the whole change, so an older edit never overwrites a newer one,
- * even of another field). `tracks` is the daily plan that streaks count.
- */
+// preferences: one row, latest updatedAt wins the whole change
 export const preferencesChangeSchema = z.object({
   type: z.literal('preferences'),
   op: z.literal('upsert'),
@@ -64,7 +48,7 @@ export const preferencesChangeSchema = z.object({
     quietTime: z.enum(QUIET_TIMES).optional(),
     theme: z.enum(['system', 'light', 'dark']).optional(),
     avatar: z.enum(['lamb', 'initials']).optional(),
-    /** What Lamb is wearing: at most one item each for head, face and neck. */
+    // What Lamb is wearing: at most one item each for head, face and neck.
     wearing: z
       .array(z.string().regex(/^[a-z0-9-]{1,40}$/))
       .max(3)
@@ -75,9 +59,9 @@ export const preferencesChangeSchema = z.object({
         dailyReminder: z.boolean().optional(),
         streakAlerts: z.boolean().optional(),
         circleActivity: z.boolean().optional(),
-        /** Messages from churches the user joined (not in the app yet). */
+        // Messages from churches the user joined (not in the app yet).
         church: z.boolean().optional(),
-        /** News from the Lamba team: staff campaigns (5.6). Not in the app yet; default on. */
+        // News from the Lamba team: staff campaigns (5.6). Not in the app yet; default on.
         announcements: z.boolean().optional(),
       })
       .optional(),
@@ -89,7 +73,7 @@ export const preferencesChangeSchema = z.object({
 });
 export type PreferencesChange = z.output<typeof preferencesChangeSchema>;
 
-/** The columns a change sets (only the fields it sent). */
+// The columns a change sets (only the fields it sent).
 function columns(
   data: PreferencesChange['data'],
 ): Prisma.PreferencesUpdateInput {

@@ -1,4 +1,4 @@
-/** What every template returns. */
+// What every template returns.
 export interface RenderedEmail {
   subject: string;
   html: string;
@@ -13,27 +13,24 @@ const HTML_ESCAPES: Record<string, string> = {
   "'": '&#39;',
 };
 
-/** Escapes a value for HTML text and attribute values. Use on every interpolation. */
+// Escapes a value for HTML text and attribute values. Use on every interpolation.
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
 
-/** One line, no control characters: safe for a subject line or plain text. */
+// One line, no control characters: safe for a subject line or plain text.
 export function oneLine(value: string): string {
   // eslint-disable-next-line no-control-regex
   return value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
 }
 
-/** "Hi Ada," or "Hi there," when there's no name. */
+// "Hi Ada," or "Hi there," when there's no name.
 export function greeting(name: string | undefined): string {
   const clean = oneLine(name ?? '');
   return clean ? `Hi ${clean},` : 'Hi there,';
 }
 
-/**
- * Masks an address so it can be recognised but not read in full:
- * `treasure@gmail.com` → `tr•••@gmail.com`.
- */
+// mask an email: tr•••@gmail.com
 export function maskEmail(email: string): string {
   const clean = oneLine(email);
   const at = clean.lastIndexOf('@');
@@ -44,7 +41,7 @@ export function maskEmail(email: string): string {
   return `${shown}•••@${domain}`;
 }
 
-/** A block of the email body. Strings are plain text and get escaped. */
+// A block of the email body. Strings are plain text and get escaped.
 export type Block =
   | { kind: 'p'; text: string }
   | { kind: 'button'; label: string; href: string }
@@ -79,11 +76,7 @@ const COLORS = {
 const FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
-/**
- * Builds the HTML and plain-text versions from the same blocks. Simple
- * table layout with inline styles only (no external CSS or images), which
- * renders in Gmail, Outlook and Apple Mail.
- */
+// html and text from the same blocks, inline styles only
 export function layout(subject: string, blocks: Block[]): RenderedEmail {
   const cleanSubject = oneLine(subject);
   return {

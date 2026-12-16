@@ -15,12 +15,7 @@ import {
 } from './engagement.queue';
 import { ReportedWorkerHost } from './reported-worker-host';
 
-/**
- * Worker side of the daily engagement job (block 5.1): one job scheduler with a fixed id, so
- * however many workers start there is one job a day. Any job on the queue (`daily`, `run-now`)
- * recomputes every user; running twice gives the same rows. Only imported by WorkerModule.
- * Failures reach Sentry through ReportedWorkerHost.
- */
+// daily engagement worker; reruns give the same rows
 @Processor(ENGAGEMENT_QUEUE, { concurrency: 1 })
 export class EngagementProcessor
   extends ReportedWorkerHost

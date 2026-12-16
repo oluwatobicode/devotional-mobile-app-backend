@@ -8,14 +8,11 @@ import {
   timeIdCursor,
 } from '../content/admin-page';
 
-/**
- * Staff panel users (block 5.4). Ids in the path are checked by the service (anything
- * that isn't a UUID is `404 USER_NOT_FOUND`, like an unknown one).
- */
+// staff panel users; a non-uuid id is 404 USER_NOT_FOUND
 
-/** `GET /v1/admin/users?q=&suspended=&staff=&cursor=&limit=`: newest first. */
+// `GET /v1/admin/users?q=&suspended=&staff=&cursor=&limit=`: newest first.
 export const adminUserListSchema = z.object({
-  /** Part of an email or name (any case), or a whole user id. */
+  // Part of an email or name (any case), or a whole user id.
   q: searchField,
   suspended: booleanQuery.optional(),
   staff: booleanQuery.optional(),
@@ -24,18 +21,18 @@ export const adminUserListSchema = z.object({
 });
 export type AdminUserListQuery = z.output<typeof adminUserListSchema>;
 
-/** Why staff did it: kept in the audit log only, never shown to the user. */
+// Why staff did it: kept in the audit log only, never shown to the user.
 export const reasonField = z
   .string({ error: 'Please give a reason.' })
   .trim()
   .min(1, 'Please give a reason.')
   .max(500, 'Keep the reason to 500 characters.');
 
-/** `POST /users/:id/suspend`, `DELETE /users/:id`. */
+// `POST /users/:id/suspend`, `DELETE /users/:id`.
 export const reasonSchema = z.object({ reason: reasonField }).strict();
 export type ReasonInput = z.output<typeof reasonSchema>;
 
-/** `POST /users/:id/unsuspend`: a reason is optional. */
+// `POST /users/:id/unsuspend`: a reason is optional.
 export const optionalReasonSchema = z
   .object({ reason: reasonField.optional() })
   .strict()
@@ -43,7 +40,7 @@ export const optionalReasonSchema = z
   .transform((v) => v ?? {});
 export type OptionalReasonInput = z.output<typeof optionalReasonSchema>;
 
-/** `PATCH /users/:id/staff-role`: a role, or `null` to remove staff access. */
+// `PATCH /users/:id/staff-role`: a role, or `null` to remove staff access.
 export const staffRoleSchema = z
   .object({
     role: z

@@ -4,14 +4,10 @@ import { Prisma } from '../../../generated/prisma/client';
 import { ActorType } from '../../../generated/prisma/enums';
 import { PrismaService } from '../../../prisma/prisma.service';
 
-/**
- * One AuditLog row. `meta` is a safe summary: ids, counts, field names,
- * old / new roles or flags. Never private text (prayer, notes, testimonies),
- * passwords, codes, tokens or secrets.
- */
+// audit row; meta never holds private text or secrets
 export interface AuditEntry {
   actorType?: ActorType;
-  /** The staff member; null for the system (scripts, jobs). */
+  // The staff member; null for the system (scripts, jobs).
   actorId: string | null;
   action: string;
   targetType?: string | null;
@@ -21,17 +17,11 @@ export interface AuditEntry {
   ip?: string | null;
 }
 
-/** Most field names kept from a request body in `meta.fields`. */
+// Most field names kept from a request body in `meta.fields`.
 const MAX_FIELDS = 50;
 const MAX_ID_LENGTH = 200;
 
-/**
- * Writes the audit log (docs/backend.md section 19, "Audit"). AuditInterceptor
- * calls it after every admin write and audited view; a handler that changes
- * the database in a transaction should call `recordForRequest(req, …, tx)`
- * inside that transaction instead, so the change and its row commit
- * together (the interceptor then skips that request).
- */
+// audit log writer; in-tx writes go through recordForRequest
 @Injectable()
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
@@ -55,12 +45,7 @@ export class AuditService {
     });
   }
 
-  /**
-   * The row for this admin request, written by the handler (in its
-   * transaction when it passes `db`): actor and IP from the request, plus any
-   * summary set with `summarize`. Marks the request so AuditInterceptor
-   * doesn't write a second row.
-   */
+  // write the request's audit row (in the handler's tx) and mark it done
   async recordForRequest(
     req: AppRequest,
     entry: Omit<AuditEntry, 'actorId' | 'ip'> & { actorId?: string },
@@ -78,7 +63,7 @@ export class AuditService {
     req.audit = { ...req.audit, written: true };
   }
 
-  /** Adds safe details to the row this request will get (ids, counts; never private text). */
+  // Adds safe details to the row this request will get (ids, counts; never private text).
   summarize(req: AppRequest, summary: Record<string, unknown>): void {
     req.audit = {
       ...req.audit,
@@ -91,10 +76,7 @@ export function clientIp(req: AppRequest): string | null {
   return req.ip ?? req.socket?.remoteAddress ?? null;
 }
 
-/**
- * The names (never the values) of a JSON body's top-level fields, sorted:
- * enough to tell "changed topic and hidden" without copying what was typed.
- */
+// top-level body field names only, never values
 export function bodyFieldNames(body: unknown): string[] | undefined {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     return undefined;

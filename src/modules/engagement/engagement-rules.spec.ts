@@ -11,7 +11,7 @@ import {
 const { BIBLE, PRAYER, SERMONS } = Track;
 const PLAN = [BIBLE, PRAYER];
 
-/** 03:00 WAT on 15 March 2026 (02:00 UTC): the job's time. */
+// 03:00 WAT on 15 March 2026 (02:00 UTC): the job's time.
 const NOW = new Date('2026-03-15T02:00:00Z');
 const LAGOS_TODAY = '2026-03-15';
 
@@ -28,7 +28,7 @@ function input(over: Partial<EngagementInput> = {}): EngagementInput {
   };
 }
 
-/** Full days (every track in PLAN) for `count` days ending on `last`. */
+// Full days (every track in PLAN) for `count` days ending on `last`.
 function fullDays(last: string, count: number, tracks = PLAN): ActiveDay[] {
   return Array.from({ length: count }, (_, i) => ({
     localDate: addDays(last, -i),
@@ -206,8 +206,7 @@ describe('computeEngagement', () => {
   });
 
   describe("time zones: the user's own today at 03:00 WAT", () => {
-    // 02:00 UTC on 15 March: 15 March in Lagos and Tokyo, still 14 March in Los Angeles
-    // (19:00) and 14 March in Honolulu (16:00).
+    // 02:00 utc 15 march: 15th in lagos/tokyo, 14th in la and honolulu
     const days = fullDays('2026-03-14', 3);
 
     it('Lagos: 14 March was yesterday, the streak is alive', () => {
@@ -275,8 +274,7 @@ describe('computeEngagement', () => {
     });
 
     it("NEW is counted on the user's calendar", () => {
-      // Joined 1 March 23:30 UTC: 2 March in Lagos, 1 March in Los Angeles. At NOW that is
-      // 13 days in both (15 − 2 in Lagos, 14 − 1 in LA): NEW. A day later Lagos is at 14.
+      // joined 1 march 23:30 utc: 13 days in lagos and la at NOW, so NEW
       const createdAt = new Date('2026-03-01T23:30:00Z');
       const later = new Date('2026-03-16T02:00:00Z');
       expect(computeEngagement(input({ createdAt }), NOW).segment).toBe(

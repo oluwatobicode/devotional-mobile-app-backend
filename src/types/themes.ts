@@ -1,13 +1,4 @@
-/**
- * The fixed theme list (docs/backend.md §12.2), used to tag verses, prayer
- * points, sermons and books for the word of the day.
- *
- * The order matters: classifiers and anything else that returns several
- * themes return them in this order. Add new themes at the end.
- *
- * `label` fills the reason line, e.g.
- * "Because you've been praying about {label} this week."
- */
+// fixed theme list; order matters, add new themes at the end
 export const THEMES = [
   { id: 'anxiety', label: 'anxiety and worry' },
   { id: 'peace', label: 'peace' },
@@ -41,7 +32,7 @@ export const THEMES = [
 
 export type Theme = (typeof THEMES)[number]['id'];
 
-/** Theme ids in list order. */
+// Theme ids in list order.
 export const THEME_IDS: readonly Theme[] = THEMES.map((t) => t.id);
 
 export const THEME_LABELS = Object.fromEntries(

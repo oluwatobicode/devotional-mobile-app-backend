@@ -22,59 +22,59 @@ import {
   todayTrackLabels,
 } from './counting-rules';
 
-/** How long a board is kept in Redis. */
+// How long a board is kept in Redis.
 export const BOARD_CACHE_TTL_SECONDS = 60;
-/** Redis key of a circle's board (under the app's `lamba:` prefix). */
+// Redis key of a circle's board (under the app's `lamba:` prefix).
 export const boardCacheKey = (circleId: string) => `board:${circleId}`;
 
-/** One current member on a board. Internal: the circle response shows only part of it. */
+// One current member on a board. Internal: the circle response shows only part of it.
 export type BoardMember = {
   userId: string;
   name: string;
   role: CircleRole;
-  /** A doer: on the count and in the streak */
+  // A doer: on the count and in the streak
   counted: boolean;
   timeZone: string;
-  /** Their today, in their own time zone */
+  // Their today, in their own time zone
   today: LocalDate;
-  /** They did the circle's track today (their own `DayTrack`) */
+  // They did the circle's track today (their own `DayTrack`)
   done: boolean;
-  /** Someone stood in the gap for them today in this circle */
+  // Someone stood in the gap for them today in this circle
   covered: boolean;
-  /** `done || covered`: what the app's `Member.doneToday` shows */
+  // `done || covered`: what the app's `Member.doneToday` shows
   doneToday: boolean;
-  /** Who covered them today (display name), when covered */
+  // Who covered them today (display name), when covered
   coveredBy: string | null;
-  /** The same two facts for their yesterday (4.7: who missed yesterday) */
+  // The same two facts for their yesterday (4.7: who missed yesterday)
   doneYesterday: boolean;
   coveredYesterday: boolean;
-  /** Minutes of their finished prayer sessions today */
+  // Minutes of their finished prayer sessions today
   prayedMinutes: number;
-  /** The app's `Member.detail` */
+  // The app's `Member.detail`
   detail: string;
-  /** The app's `PartnerInfo.todayTracks` for this member */
+  // The app's `PartnerInfo.todayTracks` for this member
   todayTracks: string[];
 };
 
-/** A circle's board, as computed (and cached) for everyone in it. */
+// A circle's board, as computed (and cached) for everyone in it.
 export type Board = {
   circleId: string;
-  /** The track the challenge counts */
+  // The track the challenge counts
   track: Track;
   challengeId: string | null;
-  /** The challenge's first day, or null with no challenge */
+  // The challenge's first day, or null with no challenge
   startedOn: LocalDate | null;
-  /** The shared circle streak (counting-rules.ts `circleStreak`) */
+  // The shared circle streak (counting-rules.ts `circleStreak`)
   streak: number;
-  /** Counted (doer) members */
+  // Counted (doer) members
   countedCount: number;
-  /** Counted members done or covered today */
+  // Counted members done or covered today
   doneCount: number;
-  /** Current members, oldest first */
+  // Current members, oldest first
   members: BoardMember[];
 };
 
-/** What the caller already knows about a circle, to tell whether a cached board still fits. */
+// What the caller already knows about a circle, to tell whether a cached board still fits.
 export type BoardExpectation = {
   id: string;
   challengeId: string | null;
@@ -82,7 +82,7 @@ export type BoardExpectation = {
   members: readonly { userId: string; role: CircleRole }[];
 };
 
-/** One row of the board query: a current member of one of the circles asked for. */
+// One row of the board query: a current member of one of the circles asked for.
 type BoardRow = {
   circleId: string;
   challengeId: string | null;
@@ -93,31 +93,17 @@ type BoardRow = {
   joinedAt: Date;
   name: string;
   timezone: string | null;
-  /** `YYYY-MM-DD` days the circle's track was done (since the streak's history start) */
+  // `YYYY-MM-DD` days the circle's track was done (since the streak's history start)
   trackDates: string[] | null;
-  /** `YYYY-MM-DD:TRACK`, every track done in the recent window */
+  // `YYYY-MM-DD:TRACK`, every track done in the recent window
   recentTracks: string[] | null;
-  /** `YYYY-MM-DD:minutes`, finished prayer per day in the recent window */
+  // `YYYY-MM-DD:minutes`, finished prayer per day in the recent window
   recentMinutes: string[] | null;
-  /** Gap covers for this member in this circle since the history start */
+  // Gap covers for this member in this circle since the history start
   covers: { date: string; by: string }[] | null;
 };
 
-/**
- * Circle boards (block 4.6, backend.md §8 "Boards"): for each member, done today on the
- * challenge's track, on their own local day; covered when someone stood in the gap; the
- * shared circle streak. See counting-rules.ts for the rules.
- *
- * **One query** reads every member of every circle asked for (`computeBoards`): members,
- * their names and time zones, their days on the track, their recent ticks and prayer
- * minutes, and the gap covers, with `LATERAL` subqueries.
- *
- * **Cache:** a board is kept in Redis for 60 s (`board:{circleId}`) and deleted when a
- * member's `DayTrack` changes (`userChanged`, called after a sync push commits) or a gap
- * cover changes (`circleChanged`, for 4.7). A cached board is also thrown away when it no
- * longer fits: a member's day has turned, or the members, their roles or the challenge
- * differ from the circle row being shown. Redis down: computed without the cache.
- */
+// circle boards: one query for all members; redis cache 60s, dropped on change
 @Injectable()
 export class BoardService {
   private readonly logger = new Logger('Boards');
@@ -128,10 +114,7 @@ export class BoardService {
     @Inject(BOARD_CLOCK) private readonly clock: BoardClock,
   ) {}
 
-  /**
-   * Boards for circle responses (`GET /circles`, `GET /circles/:id`), from the cache when
-   * a cached board still fits `circles`; the rest computed in one query and cached.
-   */
+  // boards for circle responses: cached if still fitting, rest computed in one query
   async boardsFor(
     circles: readonly BoardExpectation[],
   ): Promise<Map<string, Board>> {
@@ -154,11 +137,7 @@ export class BoardService {
     return boards;
   }
 
-  /**
-   * Fresh boards, never from the cache: for actions and jobs that must be exact (4.7 stand
-   * in the gap, 4.9 the evening job). One query for all the circles. A circle that is
-   * deleted, or has nobody in it, is left out.
-   */
+  // fresh boards, never cached: for gap covers and the evening job
   async computeBoards(
     circleIds: readonly string[],
     now: Date = this.clock(),
@@ -251,7 +230,7 @@ export class BoardService {
     return boards;
   }
 
-  /** One fresh board (see `computeBoards`), or null for a deleted or empty circle. */
+  // One fresh board (see `computeBoards`), or null for a deleted or empty circle.
   async computeBoard(
     circleId: string,
     now: Date = this.clock(),
@@ -259,11 +238,7 @@ export class BoardService {
     return (await this.computeBoards([circleId], now)).get(circleId) ?? null;
   }
 
-  /**
-   * A member's `DayTrack` (or prayer minutes) changed: drop the boards of every circle they
-   * are in. One lookup of their circle ids, then one `DEL`. Called after the sync push
-   * commits. Never throws: a failure only leaves a board up to 60 s old.
-   */
+  // member's day track changed: drop their circles' boards; never throws
   async userChanged(userId: string): Promise<void> {
     try {
       const rows = await this.prisma.circleMember.findMany({
@@ -278,12 +253,12 @@ export class BoardService {
     }
   }
 
-  /** A gap cover in this circle was made or removed (4.7 calls this after its commit). */
+  // A gap cover in this circle was made or removed (4.7 calls this after its commit).
   async circleChanged(circleId: string): Promise<void> {
     await this.circlesChanged([circleId]);
   }
 
-  /** Drops these circles' cached boards. Never throws. */
+  // Drops these circles' cached boards. Never throws.
   async circlesChanged(circleIds: readonly string[]): Promise<void> {
     if (!circleIds.length) return;
     try {
@@ -295,12 +270,12 @@ export class BoardService {
     }
   }
 
-  /** Counted members not done or covered today (4.9: "who isn't done"). */
+  // Counted members not done or covered today (4.9: "who isn't done").
   static notDoneToday(board: Board): BoardMember[] {
     return board.members.filter((m) => m.counted && !m.doneToday);
   }
 
-  /** Counted members neither done nor covered on their yesterday (4.7: "who missed yesterday"). */
+  // Counted members neither done nor covered on their yesterday (4.7: "who missed yesterday").
   static missedYesterday(board: Board): BoardMember[] {
     return board.members.filter(
       (m) => m.counted && !doneForCircle(m.doneYesterday, m.coveredYesterday),
@@ -343,10 +318,7 @@ export class BoardService {
   }
 }
 
-/**
- * A cached board still describes the circle: same challenge and start, the same members
- * with the same roles, and every member still on the same day.
- */
+// cached board still fits: same challenge, members, roles and member days
 function fits(board: Board, circle: BoardExpectation, now: Date): boolean {
   if (
     board.challengeId !== circle.challengeId ||
@@ -362,7 +334,7 @@ function fits(board: Board, circle: BoardExpectation, now: Date): boolean {
   );
 }
 
-/** Splits `"2026-12-15:rest"` items into a map of day → rests. */
+// Splits `"2026-12-15:rest"` items into a map of day → rests.
 function byDay(items: readonly string[] | null): Map<LocalDate, string[]> {
   const map = new Map<LocalDate, string[]>();
   for (const item of items ?? []) {

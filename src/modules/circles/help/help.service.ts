@@ -41,24 +41,11 @@ const fail = (status: HttpStatus, error: (typeof ERROR)[keyof typeof ERROR]) =>
 
 const memberNotFound = () => fail(HttpStatus.NOT_FOUND, ERROR.MEMBER_NOT_FOUND);
 
-/** The caller's local today (their `User.timezone`, Lagos when unset or unknown). */
+// The caller's local today (their `User.timezone`, Lagos when unset or unknown).
 const todayIn = (timeZone: string | null, now: Date): LocalDate =>
   localToday(normalizeTimeZone(timeZone) ?? DEFAULT_TIMEZONE, now);
 
-/**
- * Inside a nudge or cover transaction, after the circle's lock (and the session's, for a
- * cover): takes the member's **sync lock**, then reads again whether they are done on their
- * `today` on the circle's track (the board's rule: the challenge's track, Prayer with no
- * challenge, only from the challenge's first day) or already covered in this circle.
- *
- * Why the sync lock and not only a re-read: a sync push writes `DayTrack` under that lock, so
- * without it a push could still commit between this read and the commit (READ COMMITTED).
- * Holding it, a push that already committed is seen, and one that hasn't waits for this
- * transaction. `notify` takes the same lock a moment later anyway (advisory locks are
- * re-entrant), so the lock set and its order (circle, then session, then sync locks) don't
- * change; it is only held a few statements longer. Covers are written under the circle's
- * row lock, which both callers hold (`FOR UPDATE` / `FOR SHARE`), so that read is stable.
- */
+// re-check done/covered under sync lock; lock order: circle → session → sync
 async function assertStillNeedsHelp(
   tx: Prisma.TransactionClient,
   circleId: string,
@@ -91,34 +78,7 @@ async function assertStillNeedsHelp(
   if (r.covered) throw fail(HttpStatus.CONFLICT, ERROR.MEMBER_ALREADY_COVERED);
 }
 
-/**
- * Nudges and stand in the gap (block 4.7, backend.md §5 items 4 and 6, §8).
- *
- * Who can be helped is the board's rule, the same one the app's `needsHelp` uses: another
- * member (`NOT_FOR_YOURSELF`), a doer (`MEMBER_NOT_DOER`), not done on their own today
- * (`MEMBER_ALREADY_DONE`) and not covered today (`MEMBER_ALREADY_COVERED`). Read from a fresh
- * board (one query, never the cache) before the transaction; the transaction re-reads both
- * memberships under the circle's row lock, then takes the member's sync lock and re-reads
- * done and covered (`assertStillNeedsHelp`), so a session synced in between is never covered.
- *
- * **Nudge:** one per sender, person, circle and day, the **sender's** local day (the unique
- * key on `Nudge`; the app's `useNudgedToday` is the sender's day too). A second one is
- * `409 NUDGE_ALREADY_SENT`. Tells the member (`nudge`; the push respects their `notifyNudges`).
- *
- * **Gap cover:** the caller's own finished prayer session from the caller's today; one
- * session covers once (anywhere); one cover per member per day, `forLocalDate` = the
- * **covered member's** today (the board compares it with their day); at most
- * `Circle.standInGapPerWeek` covers by the caller in the circle per week (Monday to Sunday,
- * the caller's calendar, `weekStart`). Tells the member (`gapCover`), then clears the board.
- *
- * **Locks instead of SERIALIZABLE** (same reasoning as 4.5's join): the circle's row
- * `FOR UPDATE` serializes every cover in the circle, so the weekly count and the
- * one-per-member-per-day check can't both pass for two covers at once; the session's row
- * `FOR UPDATE` serializes covers using one session in different circles. No retry loop, a
- * deterministic outcome, and the order matches the rest of circles: the circle, then the
- * session (the caller's own row), then the member's sync lock (`assertStillNeedsHelp`, the
- * same one `notify` takes).
- */
+// nudges and gap covers; row locks, lock order: circle → session → sync
 @Injectable()
 export class CircleHelpService {
   constructor(
@@ -285,11 +245,7 @@ export class CircleHelpService {
     await this.boards.circleChanged(circleId);
   }
 
-  /**
-   * What the viewer did today in each circle (`Circle.nudgedToday`, `Circle.gaps`): two
-   * queries for any number of circles. `boards` gives each member's today (a cover counts
-   * for the covered member's day).
-   */
+  // what the viewer did today in each circle (nudged, gaps)
   async forViewer(
     viewerId: string,
     timeZone: string | null,
@@ -356,7 +312,7 @@ export class CircleHelpService {
     return out;
   }
 
-  /** The member to help, from a fresh board; refused when the app wouldn't offer it. */
+  // The member to help, from a fresh board; refused when the app wouldn't offer it.
   private async needsHelp(
     m: CircleMembership,
     memberId: string,

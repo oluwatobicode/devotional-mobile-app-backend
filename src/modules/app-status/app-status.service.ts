@@ -10,16 +10,16 @@ import {
   appStatusSettingSchema,
 } from './dto/app-status.dto';
 
-/** Redis key (the client adds the `lamba:` prefix). */
+// Redis key (the client adds the `lamba:` prefix).
 export const APP_STATUS_CACHE_KEY = 'cache:app-status';
 
-/** How long this instance trusts its in-memory copy. */
+// How long this instance trusts its in-memory copy.
 export const MEMORY_TTL_MS = 30_000;
-/** How long the shared Redis copy lives. */
+// How long the shared Redis copy lives.
 export const REDIS_TTL_SECONDS = 30;
-/** After a failed read, retry sooner than a normal refresh. */
+// After a failed read, retry sooner than a normal refresh.
 export const FAILURE_TTL_MS = 5_000;
-/** A read from Redis or Postgres that takes longer counts as failed. */
+// A read from Redis or Postgres that takes longer counts as failed.
 export const READ_TIMEOUT_MS = 1_500;
 
 interface Cached {
@@ -27,24 +27,14 @@ interface Cached {
   expiresAt: number;
 }
 
-/**
- * Reads the `app_status` setting: memory (30 s) → Redis (30 s) → Postgres.
- *
- * Never throws. When the stores can't be read it serves the last value it
- * read, or FALLBACK_APP_STATUS. Once a value is cached, callers never wait:
- * an expired copy is returned while a refresh runs in the background.
- * The maintenance guard calls this on every request, so that matters.
- */
+// app_status: memory → redis → postgres; never throws, serves stale while refreshing
 @Injectable()
 export class AppStatusService {
   private readonly logger = new Logger(AppStatusService.name);
   private cached?: Cached;
   private lastGood?: AppStatusSetting;
   private loading?: Promise<AppStatusSetting>;
-  /**
-   * Bumped by invalidate(). A load that started under an older generation
-   * still answers its own callers but never caches or writes its value.
-   */
+  // bumped by invalidate(); older loads never cache their value
   private generation = 0;
 
   constructor(
@@ -65,11 +55,7 @@ export class AppStatusService {
     return cached ? Promise.resolve(cached.value) : loading;
   }
 
-  /**
-   * Drops the cached copies, so the next read goes to Postgres. Call after
-   * changing the setting (admin panel). Other API instances catch up within
-   * MEMORY_TTL_MS.
-   */
+  // drop cached copies; other instances catch up within MEMORY_TTL_MS
   async invalidate(): Promise<void> {
     this.generation++;
     this.cached = undefined;
@@ -81,7 +67,7 @@ export class AppStatusService {
     }
   }
 
-  /** One load at a time, however many requests arrive while it runs. */
+  // One load at a time, however many requests arrive while it runs.
   private refresh(): Promise<AppStatusSetting> {
     if (!this.loading) {
       const loading = this.load(this.generation).finally(() => {
@@ -111,7 +97,7 @@ export class AppStatusService {
     return value;
   }
 
-  /** Caches `value` unless invalidate() ran since the load started. */
+  // Caches `value` unless invalidate() ran since the load started.
   private remember(
     value: AppStatusSetting,
     ttlMs: number,
@@ -152,7 +138,7 @@ export class AppStatusService {
     }
   }
 
-  /** The stored setting, FALLBACK if there is no row, null if it can't be read. */
+  // The stored setting, FALLBACK if there is no row, null if it can't be read.
   private async readDb(): Promise<AppStatusSetting | null> {
     let row: { value: unknown } | null;
     try {
@@ -185,7 +171,7 @@ export class AppStatusService {
   }
 }
 
-/** Builds the app's response. A platform's own links win over shared ones. */
+// Builds the app's response. A platform's own links win over shared ones.
 export function toResponse(
   setting: AppStatusSetting,
   platform?: Platform,

@@ -20,12 +20,12 @@ export const PLAN_SELECT = {
 
 type PlanRow = Prisma.ReadingPlanGetPayload<{ select: typeof PLAN_SELECT }>;
 
-/** Postgres jsonb reorders keys; send each day in the app's order. */
+// Postgres jsonb reorders keys; send each day in the app's order.
 function toPlanDay({ book, from, to, title }: PlanDay): PlanDay {
   return to === undefined ? { book, from, title } : { book, from, to, title };
 }
 
-/** A stored plan in the app's shape: optional fields left out when empty, as in the app's file. */
+// A stored plan in the app's shape: optional fields left out when empty, as in the app's file.
 export function toReadingPlan(row: PlanRow): ReadingPlan {
   return {
     id: row.id,
@@ -45,7 +45,7 @@ export function toReadingPlan(row: PlanRow): ReadingPlan {
   };
 }
 
-/** The columns the seed owns for one plan (`hidden` is staff's and never set by the seed). */
+// The columns the seed owns for one plan (`hidden` is staff's and never set by the seed).
 export function planColumns(plan: ReadingPlan, sortOrder: number) {
   return {
     title: plan.title,

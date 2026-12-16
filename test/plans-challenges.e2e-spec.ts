@@ -23,15 +23,7 @@ import type {
   PushResult,
 } from '../src/types/sync.types';
 
-/**
- * Blocks 4.0a, 4.1 and 4.1a against the real database and Redis:
- * - GET /v1/plans and GET /v1/challenges answer the seeded data in the app's shape (compared
- *   field for field with the app's JSON), with an ETag (304 on a match) and Cache-Control;
- * - a hidden plan is left out of /plans but still takes progress;
- * - the seed run twice changes nothing; an edited title is applied;
- * - leaving a plan (planProgress delete) syncs to the other phone, an older tick doesn't bring it
- *   back, a newer start does, a re-push changes nothing, and the cleanup purges it (resync).
- */
+// Blocks 4.0a-4.1a: plans and challenges routes, hidden plans, seed, plan leaving
 
 jest.setTimeout(60_000);
 
@@ -39,7 +31,7 @@ const DOMAIN = '@plans-e2e.test';
 const HIDDEN_PLAN = 'e2e-hidden-plan';
 const DAY = 24 * 3600 * 1000;
 
-/** The app's own files, when the app repo sits next to this one (it does on a dev machine). */
+// The app's own files, when the app repo sits next to this one (it does on a dev machine).
 const APP_DATA = join(__dirname, '../../lamb-app/src/data');
 const readJson = (path: string): unknown =>
   JSON.parse(readFileSync(path, 'utf8'));
@@ -52,7 +44,7 @@ const CHALLENGES_FILE = readJson(
 
 type Change = { type: string; op: string; data: Record<string, unknown> };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
-/** An ISO time `minutes` from now (the real clock: plan progress has no date window). */
+// An ISO time `minutes` from now (the real clock: plan progress has no date window).
 const T = (minutes: number) =>
   new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -79,7 +71,7 @@ describe('Plans, challenges and leaving a plan (e2e)', () => {
         .set('Authorization', `Bearer ${token}`)
         .expect(200),
     );
-  /** Pulls every page from `since`. */
+  // Pulls every page from `since`.
   async function pullAll(token: string, since = '0') {
     const changes: PullChange[] = [];
     let cursor = since;
@@ -90,7 +82,7 @@ describe('Plans, challenges and leaving a plan (e2e)', () => {
       if (!page.hasMore) return { changes, rev: cursor };
     }
   }
-  /** A phone's plans after applying pulled changes in order: planId → progress, gone when left. */
+  // A phone's plans after applying pulls in order: planId → progress
   const plansOnPhone = (
     changes: PullChange[],
     start: Map<string, Record<string, unknown>> = new Map(),
@@ -173,7 +165,7 @@ describe('Plans, challenges and leaving a plan (e2e)', () => {
   });
 
   describe('GET /v1/plans', () => {
-    /** Only the seeded plans (another test file may have its own for a moment). */
+    // Only the seeded plans (another test file may have its own for a moment).
     const seeded = (plans: ReadingPlan[]) => {
       const ids = new Set(PLANS_FILE.map((p) => p.id));
       return plans.filter((p) => ids.has(p.id));

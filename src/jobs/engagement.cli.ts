@@ -7,11 +7,7 @@ import { EngagementModule } from '../modules/engagement/engagement.module';
 import { EngagementService } from '../modules/engagement/engagement.service';
 import { PrismaModule } from '../prisma/prisma.module';
 
-/**
- * `npm run engagement:run`: recomputes `UserEngagement` for every user once, in this process,
- * and exits (0 on success, 1 on failure). Same work as the daily `engagement` job; safe to run
- * at any time. Logs counts only.
- */
+// npm run engagement:run: recompute every user once and exit
 @Module({
   imports: [LoggerModule.forRoot(loggerConfig), PrismaModule, EngagementModule],
 })

@@ -42,13 +42,9 @@ import type {
 } from '../src/types/admin.types';
 import type { AuthResult } from '../src/types/auth.types';
 
-/**
- * Block 5.2: staff sign-in with two-factor, 12-hour staff sessions kept
- * apart from the app's, the @Staff role guard (default deny, role read on
- * every request), the audit log and the admin:create script.
- */
+// Block 5.2: staff 2FA sign-in, staff sessions, @Staff guard, audit, admin:create
 
-/** Staff routes that only exist in this test. */
+// Staff routes that only exist in this test.
 @Controller('admin/test-e2e')
 class AdminTestController {
   constructor(
@@ -56,7 +52,7 @@ class AdminTestController {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** No @Staff at all: super admins only (default deny). */
+  // No @Staff at all: super admins only (default deny).
   @Get('undecorated')
   undecorated(): { ok: true } {
     return { ok: true };
@@ -75,7 +71,7 @@ class AdminTestController {
     return { id };
   }
 
-  /** A write, audited by the interceptor; the body holds text that must not be copied. */
+  // A write, audited by the interceptor; the body holds text that must not be copied.
   @Post('circles/:id/close')
   @Staff('MODERATOR')
   @Audit('circle.close', { type: 'circle' })
@@ -84,14 +80,14 @@ class AdminTestController {
     return { id };
   }
 
-  /** A write without @Audit: default action name. */
+  // A write without @Audit: default action name.
   @Post('things')
   @Staff('MODERATOR')
   thing(): { ok: true } {
     return { ok: true };
   }
 
-  /** A write that records its own row inside its transaction. */
+  // A write that records its own row inside its transaction.
   @Post('in-tx/:id')
   @Staff('MODERATOR')
   async inTx(
@@ -109,7 +105,7 @@ class AdminTestController {
     return { id };
   }
 
-  /** Fails after the guard: nothing is audited. */
+  // Fails after the guard: nothing is audited.
   @Post('fails')
   @Staff('MODERATOR')
   fails(): never {
@@ -122,7 +118,7 @@ jest.setTimeout(90_000);
 const DOMAIN = '@admin-auth-e2e.test';
 const PASSWORD = 'quiet morning bread 7';
 const START = new Date('2026-12-15T09:00:00.000Z');
-/** The one-time setup code staff made by `newUser` have (typed with spaces, lower case: still fine). */
+// Staff setup code from `newUser` (spaces and lower case still accepted)
 const SETUP_CODE = 'abcd efgh-ijkl';
 type ErrorBody = { error: { code: string; message: string } };
 
@@ -139,7 +135,7 @@ describe('Admin: staff access (e2e)', () => {
   let passwordHash: string;
   let now = START;
   let emailCounter = 0;
-  /** Each staff member's TOTP secret, from their setup step. */
+  // Each staff member's TOTP secret, from their setup step.
   const secrets = new Map<string, Buffer>();
 
   const http = () => request(app.getHttpServer());
@@ -154,10 +150,7 @@ describe('Admin: staff access (e2e)', () => {
       code,
     });
 
-  /**
-   * A user (optionally staff) straight in the database. Staff get the one-time setup code
-   * `SETUP_CODE` (as `admin:create` would print one), valid for a day from START.
-   */
+  // A user in the database; staff get SETUP_CODE, valid a day from START
   async function newUser(role: StaffRole | null = null) {
     const email = `staff-${Date.now()}-${++emailCounter}${DOMAIN}`;
     const data = newUserData(crypto, {
@@ -177,7 +170,7 @@ describe('Admin: staff access (e2e)', () => {
     });
     return { id: data.id, email };
   }
-  /** Setup codes `createStaff` printed, by email (the rest use SETUP_CODE). */
+  // Setup codes `createStaff` printed, by email (the rest use SETUP_CODE).
   const setupCodes = new Map<string, string>();
 
   const signInStep = (email: string, password = PASSWORD, ip = nextIp()) =>
@@ -185,7 +178,7 @@ describe('Admin: staff access (e2e)', () => {
       .post('/v1/admin/auth/sign-in')
       .set('X-Forwarded-For', ip)
       .send({ email, password });
-  /** The TOTP step; sends the setup code too (ignored once two-factor is on). */
+  // The TOTP step; sends the setup code too (ignored once two-factor is on).
   const totpStep = (
     ticket: string,
     code: string,
@@ -199,7 +192,7 @@ describe('Admin: staff access (e2e)', () => {
   const codeFor = (email: string, at = now) =>
     totp(secrets.get(email)!, at.getTime());
 
-  /** Password, then (setting up two-factor the first time) a code: a staff token. */
+  // Password, then (setting up two-factor the first time) a code: a staff token.
   async function signInStaff(email: string): Promise<AdminSession> {
     const step = dataOf<AdminSignInStep>(await signInStep(email).expect(200));
     if (step.step === 'totp-setup') {

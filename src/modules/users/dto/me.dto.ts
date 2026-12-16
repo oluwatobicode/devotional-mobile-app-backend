@@ -3,9 +3,9 @@ import { normalizeTimeZone } from '../../../common/utils/dates';
 import { emailField } from '../../auth/dto/auth.dto';
 import type { Confirmation } from '../account-confirm.service';
 
-/** Same bounds as sign-up. */
+// Same bounds as sign-up.
 export const NAME_MAX_LENGTH = 80;
-/** Campus names are short ("CCI Lekki"); this only stops abuse. */
+// Campus names are short ("CCI Lekki"); this only stops abuse.
 export const CAMPUS_MAX_LENGTH = 100;
 
 const TIMEZONE_MESSAGE =
@@ -13,30 +13,11 @@ const TIMEZONE_MESSAGE =
 
 const PROVIDER_MESSAGE = 'Please confirm with Google or Apple.';
 
-/** Google / Apple JWTs are a few KB at most (same bound as sign-in). */
+// Google / Apple JWTs are a few KB at most (same bound as sign-in).
 const jwtField = (message: string) =>
   z.string(message).trim().min(1, message).max(8192, message).optional();
 
-/**
- * PATCH /v1/me. Every profile field is optional, but at least one must be
- * sent. Unknown keys are dropped.
- *
- * - `name`: trimmed, 1–80 characters.
- * - `email`: trimmed, lower-cased, valid.
- * - `campus`: trimmed, up to 100; `""` or `null` clears it (the app sends
- *   `""` when the field is emptied).
- * - `timezone`: an IANA zone, stored in its canonical spelling. An unknown
- *   zone is a 400 here (sign-up quietly falls back to Africa/Lagos instead).
- *
- * Changing the email must be confirmed (the service decides which kind the
- * account needs); other fields need nothing:
- *
- * - `currentPassword`: accounts with a password;
- * - `provider: 'google'` + `idToken`, or `provider: 'apple'` +
- *   `identityToken`: a fresh sign-in, for accounts without one.
- *
- * These come out as `confirm` (a `Confirmation`), not as profile fields.
- */
+// patch /me: at least one field; email change needs confirm
 export const updateMeSchema = z
   .object({
     name: z
@@ -118,7 +99,7 @@ export const updateMeSchema = z
   });
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 
-/** POST /v1/me/password. Strength rules: checkPasswordStrength(). */
+// POST /v1/me/password. Strength rules: checkPasswordStrength().
 export const changePasswordSchema = z.object({
   currentPassword: z
     .string('Please enter your current password.')

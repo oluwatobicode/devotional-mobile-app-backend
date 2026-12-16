@@ -4,14 +4,7 @@ import { chapterRefCheck, timeField, verseRefShape } from '../dto/fields';
 import { incomingWins } from '../merge';
 import { APPLIED, type SyncApplier, iso, registerApplier } from './applier';
 
-/**
- * A bookmarked verse, as the app's `Bookmark`: `{ book, chapter, verse, at }` (when it was
- * bookmarked, or removed). Removing it is `op: "delete"` with the verse and `at`.
- *
- * One row per user and verse; the latest `at` wins, with tombstones, as for highlights.
- * The table has no `updatedAt`: a live row's version is `createdAt` (set again when a
- * removed bookmark is added back), a tombstone's is `deletedAt`.
- */
+// bookmark: one row per verse, latest at wins, with tombstones
 const verse = z
   .object({ ...verseRefShape, at: timeField })
   .superRefine(chapterRefCheck);

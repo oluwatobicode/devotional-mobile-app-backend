@@ -2,15 +2,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 import { pointIdField } from '../testimonies/testimony.dto';
 
-/** The app's "Ask for prayer" sheet (`MAX_LENGTH` in `circles/[id]/ask.tsx`). */
+// The app's "Ask for prayer" sheet (`MAX_LENGTH` in `circles/[id]/ask.tsx`).
 export const REQUEST_TEXT_MAX = 200;
 
 const TEXT_MESSAGE = 'Please say what we should pray for.';
 
-/**
- * POST /v1/circles/:id/requests: the app's `askForPrayer(id, text, pointId?)`. The text is
- * trimmed, like the app does. Messages never repeat the text. Unknown keys are dropped.
- */
+// ask for prayer; text trimmed, never repeated in messages
 export const createRequestSchema = z.object({
   text: z
     .string(TEXT_MESSAGE)

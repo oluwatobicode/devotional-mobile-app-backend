@@ -6,7 +6,7 @@ import {
   type SessionRecord,
 } from './session.service';
 
-/** A stand-in Redis client that records what a MULTI would run. */
+// A stand-in Redis client that records what a MULTI would run.
 function fakeRedis() {
   const ops: unknown[][] = [];
   const tx = {

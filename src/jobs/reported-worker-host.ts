@@ -3,12 +3,7 @@ import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import type { Job } from 'bullmq';
 
-/**
- * Base class for every BullMQ processor: each failed attempt is logged and
- * sent to Sentry, tagged with the queue, job name, id and attempt. Job data
- * is never sent (it can hold private text). Extend this instead of
- * WorkerHost: `class FooProcessor extends ReportedWorkerHost { ... }`.
- */
+// base for bullmq processors: failures to sentry, never the job data
 export abstract class ReportedWorkerHost extends WorkerHost {
   private readonly failureLogger = new Logger(ReportedWorkerHost.name);
 
@@ -18,7 +13,7 @@ export abstract class ReportedWorkerHost extends WorkerHost {
   }
 }
 
-/** Logs a failed job and reports it to Sentry, without its data. */
+// Logs a failed job and reports it to Sentry, without its data.
 export function reportJobFailure(
   job: Pick<Job, 'name' | 'id' | 'queueName' | 'attemptsMade'> | undefined,
   error: Error,

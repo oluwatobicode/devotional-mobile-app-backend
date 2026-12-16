@@ -1,34 +1,7 @@
 import { THEME_IDS, type Theme } from '../../types/themes';
 
-/**
- * Prayer point text -> themes (docs/backend.md §12.3), by keyword list.
- *
- * Runs once in memory when a point is saved; only the returned tags are
- * stored. PRIVACY: this module must never log, store or send `text` anywhere.
- *
- * How matching works:
- * - Text is lowercased, accents are dropped, `'s` and apostrophes are removed
- *   ("God's" -> "god", "can't" -> "cant", "I'm" -> "im"), and everything that
- *   isn't a letter or digit splits words ("in-law" -> "in law").
- * - Keywords match whole words only, so "rent" never fires inside "parents"
- *   and "work" never fires inside "network" or "homework".
- * - A trailing `*` is a stem: "heal*" matches heal, healing, healed and also
- *   health/healthy (on purpose: the app's verse suggester treats "health" as
- *   healing). Stems were picked so they don't reach unrelated words; where a
- *   stem would ("path*" -> "pathetic"), the forms are listed instead.
- * - A keyword with spaces is a phrase: each word must follow the previous one.
- * - Negation isn't understood: "no more fear" still tags `anxiety`, which is
- *   fine because the person is still praying about it.
- * - `NOT_THIS_THEME` lists phrases (same syntax) where a theme's keyword means
- *   something else: "sick and tired" isn't healing, "Your children" (God's)
- *   isn't the user's children, "God of our fathers" isn't family. A keyword
- *   match for that theme that overlaps such a phrase is ignored; other themes
- *   still match those words.
- *
- * Words shared with the app's suggester (lamb-app/src/data/verse-suggestions.json)
- * are kept so the two agree on what a prayer point is about.
- */
-/** "lost my dad", "lost her husband", ...: losing a person, not a job or keys. */
+// prayer text → themes by keyword; never log, store or send text
+// "lost my dad", "lost her husband", ...: losing a person, not a job or keys.
 const PEOPLE = [
   'mum',
   'mom',
@@ -54,16 +27,12 @@ const LOST_SOMEONE = ['my', 'her', 'his', 'our', 'their', 'a'].flatMap(
   (whose) => PEOPLE.map((who) => `lost ${whose} ${who}`),
 );
 
-/**
- * "my dad died", "her baby died". Not plain "died": "Jesus died for me" isn't grief. Not
- * "son died" either: "Your Son died for my sins" is the usual prayer; "my son died" is listed
- * with its owner.
- */
+// "my dad died", not "jesus died" or "your son died"
 const SOMEONE_DIED = [
   ...PEOPLE.filter((who) => who !== 'son').map((who) => `${who} died`),
   ...['my', 'our', 'her', 'his', 'their'].map((whose) => `${whose} son died`),
 ];
-/** A child who died or was lost: grief, never "children" (a bereaved parent). */
+// A child who died or was lost: grief, never "children" (a bereaved parent).
 const KIDS = [
   'son',
   'sons',
@@ -82,7 +51,7 @@ const CHILD_LOST = [
   ),
 ];
 
-/** "temptation to gossip", "addicted to social media": not sexual purity. */
+// "temptation to gossip", "addicted to social media": not sexual purity.
 const NOT_SEXUAL = [
   'gossip*', 'lie', 'lies', 'lying', 'steal*', 'anger', 'angry', 'gambl*', 'betting',
   'drink*', 'alcohol', 'drug*', 'smok*', 'cigarette*', 'envy', 'jealous*', 'pride', 'greed*',
@@ -97,10 +66,7 @@ const TEMPTATION_NOT_SEXUAL = NOT_SEXUAL.flatMap((what) => [
   `addict* to ${what}`, `${what} addict*`, `lust after ${what}`, `lust for ${what}`,
 ]); // prettier-ignore
 
-/**
- * Phrases where a theme's keyword means something else (see the module comment). A keyword
- * match for the theme that overlaps one of these is ignored.
- */
+// phrases where a theme keyword means something else
 const NOT_THIS_THEME: Partial<Record<Theme, readonly string[]>> = {
   // God as Father; spiritual fathers and mothers; Mary.
   family: [
@@ -155,10 +121,7 @@ const NOT_THIS_THEME: Partial<Record<Theme, readonly string[]>> = {
   ], // prettier-ignore
 };
 
-/**
- * "my son", "our child": a person's own children. Plain "son" and "child" are mostly about God
- * ("in the name of Your Son", "I am Your child", "a child of God").
- */
+// "my son": the user's own children, not god's
 const OWN_CHILD = ['my', 'our', 'her', 'their'].flatMap((whose) =>
   ['son', 'sons', 'child'].map((who) => `${whose} ${who}`),
 );
@@ -236,7 +199,7 @@ const KEYWORDS: Readonly<Record<Theme, readonly string[]>> = {
     'am broke',
     'so broke',
     'financial breakthrough',
-    // "favour" is common Nigerian phrasing for God's provision; exact words so "favourite" doesn't match
+    // nigerian phrasing for god's provision; exact word so "favourite" doesn't match
     'favour',
     'favours',
     'favoured',
@@ -788,13 +751,13 @@ const KEYWORDS: Readonly<Record<Theme, readonly string[]>> = {
   ],
 };
 
-/** One compiled keyword: its words (stems flagged) and the theme it tags. */
+// One compiled keyword: its words (stems flagged) and the theme it tags.
 type Pattern = {
   theme: number;
   words: readonly { text: string; stem: boolean }[];
 };
 
-/** Keywords indexed by their first word (exact) or its stem, for one pass over the text. */
+// Keywords indexed by their first word (exact) or its stem, for one pass over the text.
 class PatternIndex {
   private readonly exact = new Map<string, Pattern[]>();
   private readonly stems = new Map<string, Pattern[]>();
@@ -821,7 +784,7 @@ class PatternIndex {
     });
   }
 
-  /** Calls `found(theme, length)` for every keyword that matches starting at token `at`. */
+  // Calls `found(theme, length)` for every keyword that matches starting at token `at`.
   matchesAt(
     tokens: readonly string[],
     at: number,
@@ -850,7 +813,7 @@ function addTo(map: Map<string, Pattern[]>, key: string, pattern: Pattern) {
 const KEYWORD_INDEX = new PatternIndex(KEYWORDS);
 const NOT_THIS_THEME_INDEX = new PatternIndex(NOT_THIS_THEME);
 
-/** Lowercase words with accents, `'s` and apostrophes removed. */
+// Lowercase words with accents, `'s` and apostrophes removed.
 export function tokenize(text: string): string[] {
   return (
     text
@@ -888,10 +851,7 @@ function patternMatchesAt(
   return true;
 }
 
-/**
- * The themes a piece of text is about, in the order of the theme list.
- * Deterministic and pure; returns `[]` for empty text or no match.
- */
+// themes in theme-list order; pure, [] when nothing matches
 export function classifyThemes(text: string): Theme[] {
   if (typeof text !== 'string' || text.trim() === '') return [];
 

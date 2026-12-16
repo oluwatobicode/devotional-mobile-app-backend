@@ -8,11 +8,7 @@ import { AdminOverviewService } from '../overview/admin-overview.service';
 import { AdminCampaignsController } from './admin-campaigns.controller';
 import { AdminCampaignsService } from './admin-campaigns.service';
 
-/**
- * The staff overview and campaigns (block 5.6, docs/backend.md §19). Needs AuditService and
- * the admin clock (AdminModule), segment counts (EngagementModule) and the `campaign-sender`
- * queue (to add "send now"; the worker sends, the API never does).
- */
+// staff overview and campaigns module
 @Module({
   imports: [
     AdminModule,

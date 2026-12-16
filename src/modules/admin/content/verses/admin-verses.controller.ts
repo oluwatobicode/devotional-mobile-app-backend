@@ -38,7 +38,7 @@ import {
 } from './admin-verses.dto';
 import { AdminVersesService } from './admin-verses.service';
 
-/** The verse library (block 5.3). Content editors and super admins. */
+// The verse library (block 5.3). Content editors and super admins.
 @ApiTags('admin: content')
 @Staff('CONTENT_EDITOR')
 @Controller('admin/verses')

@@ -3,10 +3,7 @@ import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { applyTestEnv, redact, resolveTestEnv, type TestEnv } from './test-env';
 
-/**
- * Jest e2e globalSetup: picks the test database and Redis (see test-env.ts),
- * creates the database if it is missing, and applies the migrations once.
- */
+// Jest e2e globalSetup: picks test DB and Redis, creates DB, runs migrations
 export default async function globalSetup(): Promise<void> {
   const env = resolveTestEnv();
   applyTestEnv(env);
@@ -27,7 +24,7 @@ export default async function globalSetup(): Promise<void> {
   }
 }
 
-/** Creates the test database through the server's `postgres` database. */
+// Creates the test database through the server's `postgres` database.
 async function ensureDatabase(env: TestEnv): Promise<void> {
   const adminUrl = new URL(env.databaseUrl);
   adminUrl.pathname = '/postgres';

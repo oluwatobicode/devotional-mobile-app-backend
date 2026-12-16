@@ -19,31 +19,16 @@ import {
   reject,
 } from './applier';
 
-/**
- * A track done on a day: `{ id?, localDate: "2026-12-13", track: "prayer", doneAt? }`.
- * The app keeps these as `progress.done: { "2026-12-13": ["bible", "prayer"] }`.
- *
- * Add-only: one row per user, day and track. A day and track already there is applied with
- * nothing to do (whatever its date). A new one must be inside the date window (backend.md §4).
- *
- * Prayer is ticked by a finished `prayerSession` (counting rule 1, backend.md §5), as in the
- * app, where only "Amen" on the prayer timer ticks it. So a pushed prayer tick is applied when
- * that day's tick is already there (the session came first, which is the app's order) and
- * otherwise refused with `PRAYER_NEEDS_SESSION`; the session, when it arrives, ticks the day.
- *
- * During the first sign-in upload (`ctx.importing`, block 3.5) the date window is replaced by
- * the import rules and a Prayer tick is taken without a session (the app's older history has
- * ticks with no sessions behind them).
- */
+// day track: add-only, date window; pushed prayer tick needs a session first
 export const dayTrackChangeSchema = z.object({
   type: z.literal('dayTrack'),
   op: z.literal('upsert'),
   data: z.object({
-    /** Optional: the app has no ids for these; the server makes one. */
+    // Optional: the app has no ids for these; the server makes one.
     id: clientIdField.optional(),
     localDate: localDateField,
     track: trackField,
-    /** When it was done; defaults to the time of the push. */
+    // When it was done; defaults to the time of the push.
     doneAt: timeField.optional(),
   }),
 });
@@ -67,8 +52,7 @@ export const dayTrackApplier: SyncApplier<DayTrackChange> = {
 
     const date = checkDayFor(ctx, data.localDate);
     if (!date.ok) return reject(date.reason);
-    // The first sign-in upload takes the phone's past Prayer ticks as they are: older app
-    // versions kept ticks without sessions (block 3.5).
+    // import takes past prayer ticks without sessions (older app versions)
     if (track === Track.PRAYER && !ctx.importing) {
       return reject('PRAYER_NEEDS_SESSION');
     }

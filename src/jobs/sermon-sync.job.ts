@@ -15,12 +15,7 @@ import {
   SERMON_SYNC_SCHEDULER_ID,
 } from './sermon-sync.queue';
 
-/**
- * Worker side of the sermon sync: runs the job, keeps the weekly schedule,
- * and runs once at start when there are no sermons yet. Only imported by
- * WorkerModule, so the API never processes jobs. Failures reach Sentry
- * through ReportedWorkerHost.
- */
+// sermon sync worker: weekly, plus once at start if there are no sermons
 @Processor(SERMON_SYNC_QUEUE, { concurrency: 1 })
 export class SermonSyncProcessor
   extends ReportedWorkerHost
@@ -36,7 +31,7 @@ export class SermonSyncProcessor
     super();
   }
 
-  /** Missing YouTube settings make `run()` log and return `skipped`, never throw. */
+  // Missing YouTube settings make `run()` log and return `skipped`, never throw.
   async process(job: Job): Promise<SyncResult> {
     this.logger.log(`Sermon sync started (${job.name})`);
     return this.sync.run();

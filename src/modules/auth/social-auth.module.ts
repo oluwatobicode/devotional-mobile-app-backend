@@ -5,11 +5,7 @@ import { GoogleAuthService } from './google-auth.service';
 import { SocialAuthController } from './social-auth.controller';
 import { SocialAuthService } from './social-auth.service';
 
-/**
- * Google and Apple sign-in (block 2.5). Exports AppleAuthService so account
- * deletion (2.7) can revoke Sign in with Apple, and GoogleAuthService /
- * AppleAuthService for re-checking a fresh provider sign-in.
- */
+// google and apple sign-in; exports services for deletion and re-checks
 @Module({
   imports: [AuthModule],
   controllers: [SocialAuthController],

@@ -22,14 +22,7 @@ import type {
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
-/**
- * Block 3.4b: the private sync types (`prayerPoint`, `prayerSession`, `sermonNote`) against the
- * real database and Redis. Text is encrypted with the user's key; a finished session ticks
- * Prayer. The sync clock is pinned to 2026-12-13 11:00 in Lagos.
- *
- * Request logging is switched on for this file (every level, into memory), so the last test
- * can check that no text pushed or pulled anywhere in the file ever reached a log line.
- */
+// Block 3.4b: private sync types, encrypted; last test checks no text was logged
 
 jest.setTimeout(120_000);
 
@@ -55,7 +48,7 @@ const RUN = `e2e-sync-private-${Date.now()}`;
 const NOW = new Date('2026-12-13T10:00:00.000Z');
 const SERMON_ID = `${RUN}-sermon`.slice(0, 60);
 
-/** Every distinctive text this file pushes; none may ever appear in a log or a raw row. */
+// Every distinctive text this file pushes; none may ever appear in a log or a raw row.
 const SECRETS: string[] = [];
 const secret = (text: string) => {
   SECRETS.push(text);
@@ -143,7 +136,7 @@ describe('Sync push and pull: private types (e2e)', () => {
   }
   const ofType = (changes: PullChange[], type: string) =>
     changes.filter((c) => c.type === type);
-  /** The last pulled version of each row of a type (what a phone ends up with). */
+  // The last pulled version of each row of a type (what a phone ends up with).
   const latest = (changes: PullChange[], type: string, key = 'id') => {
     const out = new Map<string, PullChange>();
     for (const c of ofType(changes, type)) out.set(String(c.data[key]), c);
@@ -166,7 +159,7 @@ describe('Sync push and pull: private types (e2e)', () => {
     return { userId: user.id, phoneA: a.accessToken, phoneB: b.accessToken };
   }
 
-  /** Every stored value of the user's rows in `table`, as bytes, for a substring search. */
+  // Every stored value of the user's rows in `table`, as bytes, for a substring search.
   async function rawRows(table: string, userId: string): Promise<Buffer[]> {
     const where =
       table === 'PrayerPointVerse'
@@ -339,8 +332,7 @@ describe('Sync push and pull: private types (e2e)', () => {
         bobId,
       ]);
 
-      // Bob pushing Alice's point id (or a session listing it) changes nothing of hers: ids are
-      // per user, so it is Bob's own point with the same id.
+      // Ids are per user: Bob pushing Alice's id makes his own point
       const res = await pushOk(bob.phoneA, [
         point(aliceId, { text: 'taken over', updatedAt: T(0) }),
         deletePoint(aliceId, T(0)),
@@ -549,8 +541,7 @@ describe('Sync push and pull: private types (e2e)', () => {
         point(p2, { text: 'Healing for Grandma', updatedAt: T(-30) }),
         point(p3, { text: 'Travel mercies', updatedAt: T(-30) }),
       ]);
-      // Phone B, offline: answers p1 (newer), edits p2 (older than A's delete below),
-      // and removes a verse from p3 (newer).
+      // Phone B offline: answers p1, edits p2 (older than A's delete), edits p3
       await pushOk(phoneA, [deletePoint(p2, T(-10))]);
       await pushOk(phoneB, [
         point(p1, {
@@ -751,8 +742,7 @@ describe('Sync push and pull: private types (e2e)', () => {
       const before = await pullAll(phoneB);
       await pushOk(phoneA, [deletePoint(p, T(0))]);
 
-      // The session row is untouched (no new rev); its link stays, so the journal still
-      // knows which point it was, and the point pulls as a delete with no text left.
+      // Session row untouched; its link stays, and the point pulls as a bare delete
       const after = await pullAll(phoneB, before.rev);
       expect(after.changes.map((c) => [c.type, c.op])).toEqual([
         ['prayerPoint', 'delete'],

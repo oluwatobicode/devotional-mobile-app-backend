@@ -36,7 +36,7 @@ import type {
   TransferCircleInput,
 } from './admin-circles.dto';
 
-/** Audit actions written by this service (`AuditLog.action`). */
+// Audit actions written by this service (`AuditLog.action`).
 export const CIRCLE_AUDIT = {
   close: 'circle.close',
   transfer: 'circle.transfer',
@@ -80,13 +80,7 @@ function toListItem(row: ListRow): AdminCircleListItem {
   };
 }
 
-/**
- * Staff panel circles (block 5.4, docs/backend.md §19 "Circles"): search, detail (no
- * testimony or request text), close, transfer ownership, remove members. The writes are
- * the plain functions in `circles/staff-actions.ts` (the same lock, notification and
- * invite-renewal paths as members' own actions), each run with its audit row in one
- * transaction.
- */
+// staff circle actions reuse staff-actions.ts, each audited in one tx
 @Injectable()
 export class AdminCirclesService {
   constructor(
@@ -95,7 +89,7 @@ export class AdminCirclesService {
     private readonly boards: BoardService,
   ) {}
 
-  /** Name containing `q` (any case), the circle with id `q`, or with invite code `q`. */
+  // Name containing `q` (any case), the circle with id `q`, or with invite code `q`.
   async list(
     query: AdminCircleListQuery,
   ): Promise<AdminPage<AdminCircleListItem>> {
@@ -131,11 +125,7 @@ export class AdminCirclesService {
     ]);
   }
 
-  /**
-   * One circle, open or closed: members (with their email, for support), the challenge,
-   * the live code, counts. Testimonies and requests only as counts: staff see their text
-   * only through a report (5.5). Audited as `circle.view`.
-   */
+  // circle detail: never return testimony or request text to staff
   async detail(id: string): Promise<AdminCircleDetail> {
     if (!isUuid(id)) throw circleNotFound();
     const circle = await this.prisma.circle.findUnique({
@@ -227,7 +217,7 @@ export class AdminCirclesService {
     };
   }
 
-  /** Closes the circle for everyone (soft); members are told; the reason stays with staff. */
+  // Closes the circle for everyone (soft); members are told; the reason stays with staff.
   async close(
     req: AppRequest,
     id: string,
@@ -262,7 +252,7 @@ export class AdminCirclesService {
     };
   }
 
-  /** Makes a current member the owner; the old owner stays as a plain member. */
+  // Makes a current member the owner; the old owner stays as a plain member.
   async transfer(
     req: AppRequest,
     id: string,
@@ -295,7 +285,7 @@ export class AdminCirclesService {
     return { id: circleId, ownerId: input.userId, ...result };
   }
 
-  /** Removes a member (the owner too: the circle is handed over); the invite code is renewed. */
+  // Removes a member (the owner too: the circle is handed over); the invite code is renewed.
   async removeMember(
     req: AppRequest,
     id: string,

@@ -16,20 +16,11 @@ import {
 
 export const CIRCLE_ADMINS_ALLOWED_KEY = 'circleAdminsAllowed';
 
-/**
- * On a route behind CircleOwnerGuard: admins may do it too. backend.md §8:
- * "Owner and admins can rename, change the challenge, manage roles, remove
- * members, renew the code." Deleting the circle is the owner's alone.
- */
+// let circle admins use an owner route too; delete stays owner-only
 export const CircleAdminsAllowed = () =>
   SetMetadata(CIRCLE_ADMINS_ALLOWED_KEY, true);
 
-/**
- * CircleMemberGuard (404 for anyone outside the circle), then: the owner
- * only, or the owner and admins on a route marked `@CircleAdminsAllowed()`.
- * A member without the right badge gets `403 CIRCLE_OWNER_ONLY` /
- * `CIRCLE_ADMIN_ONLY` (they already know the circle exists).
- */
+// owner only, or owner and admins with @CircleAdminsAllowed(); others get 403
 @Injectable()
 export class CircleOwnerGuard extends CircleMemberGuard {
   constructor(

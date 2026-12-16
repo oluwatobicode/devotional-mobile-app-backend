@@ -1,10 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { REJECTION } from '../appliers/applier';
 
-/**
- * Swagger shapes for sync (documentation only). Validation is the Zod schemas in
- * sync.dto.ts and, per change type, in ../appliers/*.applier.ts.
- */
+// swagger shapes only; validation is in sync.dto.ts and the appliers
 const CHANGE_TYPES = [
   'preferences',
   'dayTrack',

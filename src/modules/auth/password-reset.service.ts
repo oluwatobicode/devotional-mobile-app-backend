@@ -22,10 +22,7 @@ import { linkInvalid } from './email-verification.service';
 import { SessionService } from './session.service';
 import { SignInLockoutService } from './sign-in-lockout.service';
 
-/**
- * Forgot / reset password (docs/backend.md section 6). A reset link works for
- * 1 hour, once; only its SHA-256 is stored. A reset signs out every session.
- */
+// password reset: 1 hour, single use, only the sha-256 stored; signs out all
 @Injectable()
 export class PasswordResetService {
   private readonly logger = new Logger(PasswordResetService.name);
@@ -38,13 +35,7 @@ export class PasswordResetService {
     private readonly lockout: SignInLockoutService,
   ) {}
 
-  /**
-   * POST /auth/forgot-password. Answers the same for every email, so it never
-   * reveals which addresses have accounts. Sends a reset link only to an
-   * account with a password, at most 3 an hour per address. Accounts that
-   * only use Google / Apple have no password to reset, so they get an email
-   * saying how they sign in instead (same answer to the caller either way).
-   */
+  // forgot password: same answer for every email; max 3 an hour per address
   async request(email: string): Promise<void> {
     // Counted for every address, known or not, before looking anything up.
     if (!(await this.withinEmailLimit(email))) return;
@@ -90,7 +81,7 @@ export class PasswordResetService {
     }
   }
 
-  /** Tells a Google / Apple-only account how it signs in. Never throws. */
+  // Tells a Google / Apple-only account how it signs in. Never throws.
   private async sendSignInMethod(user: {
     id: string;
     name: string;
@@ -119,11 +110,7 @@ export class PasswordResetService {
     }
   }
 
-  /**
-   * POST /auth/reset-password. A weak password is refused before the token
-   * is spent, so the user can try again with the same link. Two resets with
-   * the same token at once: the conditional update lets exactly one through.
-   */
+  // reset: weak password refused before the token is spent; one reset wins
   async reset(token: string, password: string): Promise<void> {
     const tokenHash = sha256(token);
     const found = await this.prisma.emailToken.findUnique({
@@ -176,8 +163,7 @@ export class PasswordResetService {
         },
         data: { usedAt: now },
       });
-      // Sign out everywhere before committing: if Redis is down the reset
-      // rolls back (and the link still works) rather than leaving sessions.
+      // sign out before commit: redis down rolls back and the link still works
       try {
         await this.sessions.revokeAll(user.id);
       } catch (err) {
@@ -204,7 +190,7 @@ export class PasswordResetService {
     }
   }
 
-  /** Counts a forgot-password request; false once the address is over 3 an hour. */
+  // Counts a forgot-password request; false once the address is over 3 an hour.
   private async withinEmailLimit(email: string): Promise<boolean> {
     const key = REDIS_KEYS.forgotPassword(sha256(email));
     let count: number;

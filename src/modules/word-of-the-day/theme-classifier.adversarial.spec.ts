@@ -1,16 +1,9 @@
 import type { Theme } from '../../types/themes';
 import { classifyThemes } from './theme-classifier';
 
-/**
- * Phase 3 adversarial: real-world prayers addressed to God ("Father", "Your will", "Your
- * children", "Holy Spirit", "I'll", "in Jesus' name"), looking for tags that would embarrass or
- * hurt the user when the word of the day says "Because you've been praying about {label}".
- *
- * `fine` cases held from the start. `embarrassing` cases were wrong tags found here, fixed with
- * the classifier's "not this theme" phrase lists (`NOT_THIS_THEME`).
- */
+// real prayers looking for embarrassing or hurtful tags
 
-/** [prayer, tags it must have, tags it must not have] */
+// [prayer, tags it must have, tags it must not have]
 type Case = readonly [string, Theme[], Theme[]];
 
 const fine: Case[] = [
@@ -53,10 +46,7 @@ const fine: Case[] = [
   ["Let's give thanks to the Lord", ['thanksgiving'], ['forgiveness']],
 ]; // prettier-ignore
 
-/**
- * Embarrassing or hurtful tags found here, now fixed. Each lists the tags it should have and the
- * wrong tag it used to get.
- */
+// wrong tags found here, now fixed
 const embarrassing: Case[] = [
   // Grief + children: a parent mourning a child would be shown "children" verses.
   ['My son died last year and I still cry', ['grief'], ['children']],

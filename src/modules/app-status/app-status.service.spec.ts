@@ -46,7 +46,7 @@ function setup() {
   return { service, db, redis, store, setRow };
 }
 
-/** Lets fire-and-forget work (background refresh, Redis write) finish. */
+// Lets fire-and-forget work (background refresh, Redis write) finish.
 const flush = () => new Promise((r) => setImmediate(r));
 
 describe('AppStatusService', () => {

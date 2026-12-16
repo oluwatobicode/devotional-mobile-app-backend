@@ -14,23 +14,19 @@ import {
 } from '../admin/campaigns/campaign-rules';
 import { notify } from '../notifications/notifications.service';
 
-/** "Now" for the sender: when a scheduled campaign is due. Pinned in tests. */
+// "Now" for the sender: when a scheduled campaign is due. Pinned in tests.
 export const CAMPAIGN_CLOCK = Symbol('CAMPAIGN_CLOCK');
 export type CampaignClock = () => Date;
 export const systemCampaignClock: CampaignClock = () => new Date();
 
-/** Limits per tick; tests lower them. */
+// Limits per tick; tests lower them.
 export const CAMPAIGN_SENDER_LIMITS = Symbol('CAMPAIGN_SENDER_LIMITS');
 export interface CampaignSenderLimits {
-  /** Users written as recipient rows per expansion step (one statement each). */
+  // Users written as recipient rows per expansion step (one statement each).
   expandPage: number;
-  /** Recipients handled per transaction (each takes that many sync locks in `notify`). */
+  // Recipients handled per transaction (each takes that many sync locks in `notify`).
   deliverPage: number;
-  /**
-   * Recipients handled per tick, all campaigns together. With a tick every 10 s, 1,000 is
-   * 100 a second: under half of what the push worker sends (2,000 per 5 s tick), so a big
-   * campaign never holds up circle pushes for more than a few seconds.
-   */
+  // recipients per tick; 1000 per 10s stays under half the push worker's rate
   perTick: number;
 }
 export const DEFAULT_CAMPAIGN_LIMITS: CampaignSenderLimits = {
@@ -41,9 +37,9 @@ export const DEFAULT_CAMPAIGN_LIMITS: CampaignSenderLimits = {
 
 export interface CampaignTickResult {
   started: number;
-  /** Recipient rows written this tick. */
+  // Recipient rows written this tick.
   expanded: number;
-  /** Recipients given an inbox item and / or a queued push. */
+  // Recipients given an inbox item and / or a queued push.
   sent: number;
   skipped: number;
   finished: number;
@@ -59,30 +55,7 @@ interface CampaignRow {
   audience: unknown;
 }
 
-/**
- * Sends staff campaigns (block 5.6, docs/backend.md §19 "Messages"). Runs in the worker
- * (`campaign-sender` queue, every 10 s, plus "send now"); safe with any number of workers.
- *
- * 1. **Start** (exactly once): one `UPDATE … SET status = 'SENDING' WHERE status = 'SCHEDULED'
- *    AND scheduledAt <= now`. Postgres re-checks the status under the row lock, so of two
- *    workers only one gets the row back.
- * 2. **Expand**: the audience (as on the preview) becomes `CampaignRecipient` rows, `PENDING`,
- *    5,000 users a step, keyset on the user id, only people who existed when it started. The
- *    step holds the campaign row (`FOR NO KEY UPDATE`), so two workers expand in turn and each
- *    continues from the other's cursor; `ON CONFLICT DO NOTHING` on (campaign, user) makes a
- *    repeat harmless.
- * 3. **Deliver**: pages of `PENDING` rows claimed `FOR UPDATE SKIP LOCKED` (two workers take
- *    different people), in one transaction with the campaign row held `FOR SHARE`: each
- *    person's facts are read now (deleted, suspended, staff, "News from Lamba" off, a device),
- *    then `notify` makes the inbox item and / or the push and the row becomes `SENT` (with the
- *    item and push ids) or `SKIPPED` (with why). The row and the notification commit together,
- *    so a retry or a second worker never sends twice; a failure rolls both back.
- * 4. **Finish**: `SENT` once every row is written and none is `PENDING`.
- *
- * **Cancel** (the admin route) takes the campaign row `FOR UPDATE`, which waits for any page
- * in flight, then marks the rest `SKIPPED` / `CANCELLED`; the next page sees the status and
- * stops. Logs hold counts only: never a recipient's id or email, nor the campaign's text.
- */
+// campaign sender: start once, expand, deliver with SKIP LOCKED, finish; no ids in logs
 @Injectable()
 export class CampaignSenderService {
   private readonly logger = new Logger(CampaignSenderService.name);
@@ -98,7 +71,7 @@ export class CampaignSenderService {
     this.limits = { ...DEFAULT_CAMPAIGN_LIMITS, ...limits };
   }
 
-  /** One round: start what is due, then expand and deliver up to `perTick` recipients. */
+  // One round: start what is due, then expand and deliver up to `perTick` recipients.
   async tick(
     override: Partial<CampaignSenderLimits> = {},
   ): Promise<CampaignTickResult> {
@@ -151,7 +124,7 @@ export class CampaignSenderService {
     return result;
   }
 
-  /** Scheduled campaigns whose time has come → `SENDING`, each exactly once. */
+  // Scheduled campaigns whose time has come → `SENDING`, each exactly once.
   private async startDue(now: Date): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ id: string; scheduledAt: Date }[]>`
@@ -174,7 +147,7 @@ export class CampaignSenderService {
     });
   }
 
-  /** Writes recipient rows until the audience is done (or the campaign stopped). */
+  // Writes recipient rows until the audience is done (or the campaign stopped).
   private async expand(
     campaignId: string,
     now: Date,
@@ -245,7 +218,7 @@ export class CampaignSenderService {
     }
   }
 
-  /** Handles up to `limit` pending recipients in one transaction; null when none (or stopped). */
+  // Handles up to `limit` pending recipients in one transaction; null when none (or stopped).
   private async deliverPage(
     campaignId: string,
     limit: number,
@@ -349,7 +322,7 @@ export class CampaignSenderService {
     );
   }
 
-  /** One read for a page of recipients: what decides whether they get it. */
+  // One read for a page of recipients: what decides whether they get it.
   private async factsOf(
     tx: Prisma.TransactionClient,
     userIds: string[],
@@ -375,7 +348,7 @@ export class CampaignSenderService {
     return new Map(rows.map((r) => [r.id, { ...r, exists: true }]));
   }
 
-  /** `SENT` once every recipient row is written and handled. */
+  // `SENT` once every recipient row is written and handled.
   private async finishIfDone(campaignId: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`

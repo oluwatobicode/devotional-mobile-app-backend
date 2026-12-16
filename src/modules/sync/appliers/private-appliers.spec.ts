@@ -7,11 +7,7 @@ import type { ApplyContext, ApplyOutcome, PulledRow } from './applier';
 import { APPLIER_BY_TYPE } from '.';
 import { TEXT_CONTEXT } from './private-text';
 
-/**
- * The private types (block 3.4b): merge rules and the encryption mapping, against an
- * in-memory stand-in for the tables they touch. The real database runs the same appliers in
- * test/sync-private.e2e-spec.ts.
- */
+// private types: merge rules and encryption mapping, in-memory stand-in
 
 type Row = Record<string, unknown>;
 const USER = 'u1';
@@ -25,7 +21,7 @@ type Key = { userId: string; id: string };
 const same = (k: Key) => (row: Row) =>
   row.userId === k.userId && row.id === k.id;
 
-/** Just enough of Prisma for these appliers. Counts writes to the synced tables. */
+// Just enough of Prisma for these appliers. Counts writes to the synced tables.
 function fakeDb() {
   const points: Row[] = [];
   const verses: Row[] = [];

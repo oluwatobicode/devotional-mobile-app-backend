@@ -4,7 +4,7 @@ import { linkBlocks } from './link-blocks';
 
 export interface ResetPasswordData {
   name: string;
-  /** The raw reset token (only its hash is stored). Lives 1 hour. */
+  // The raw reset token (only its hash is stored). Lives 1 hour.
   token: string;
 }
 

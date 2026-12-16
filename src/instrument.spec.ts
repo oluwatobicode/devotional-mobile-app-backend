@@ -1,9 +1,6 @@
 import * as Sentry from '@sentry/nestjs';
 
-/**
- * Sentry must never collect request bodies, headers or query strings: /sync/push and
- * /sync/pull (and other routes) carry private text (backend.md section 7).
- */
+// sentry must never collect bodies, headers or query strings (private text)
 describe('Sentry data collection (instrument.ts)', () => {
   beforeAll(() => {
     // Sentry warns that Jest can't host its module hooks; that's expected here.

@@ -1,61 +1,51 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { env } from '../../config/env.validation';
 
-/**
- * The only file that talks to Expo's push service (docs/backend.md §9). Everything else uses
- * `PushProvider`; tests swap in a fake. Plain `fetch`, no SDK.
- *
- * - Sends in chunks of 100 messages (Expo's limit per request), one request at a time.
- * - Reads receipts in chunks of 300 ids.
- * - `EXPO_ACCESS_TOKEN` is optional: sent as a bearer token when set (needed only if the
- *   Expo project turns on "enhanced push security").
- * - Never logs a message's text or a whole token: counts, HTTP statuses and Expo's error
- *   codes only (`maskToken` when a token must be named).
- */
+// only file talking to expo push; never log message text or a whole token
 
-/** One push to one device. */
+// One push to one device.
 export interface PushMessage {
   to: string;
   title: string;
   body: string;
-  /** The app's Android channel: `circles` or `reminders`. */
+  // The app's Android channel: `circles` or `reminders`.
   channelId: string;
   data: object;
 }
 
-/** Expo's answer for one message, in the order sent. */
+// Expo's answer for one message, in the order sent.
 export type PushTicket =
   | { status: 'ok'; id: string }
   | {
       status: 'error';
-      /** Expo's code (`DeviceNotRegistered`, `MessageRateExceeded`, …) or ours (`HTTP_503`, `NETWORK`). */
+      // expo's error code or ours
       error: string;
-      /** Worth trying again later (network, 5xx, 429, rate exceeded). */
+      // Worth trying again later (network, 5xx, 429, rate exceeded).
       retryable: boolean;
     };
 
-/** A receipt: did Apple / Google take the push. */
+// A receipt: did Apple / Google take the push.
 export type PushReceipt = { status: 'ok' } | { status: 'error'; error: string };
 
 export abstract class PushProvider {
-  /** One ticket per message, same order. Never throws for a send failure: those are tickets. */
+  // One ticket per message, same order. Never throws for a send failure: those are tickets.
   abstract send(messages: PushMessage[]): Promise<PushTicket[]>;
-  /** Receipts by ticket id. An id missing from the map isn't ready yet (or has expired). */
+  // Receipts by ticket id. An id missing from the map isn't ready yet (or has expired).
   abstract getReceipts(ticketIds: string[]): Promise<Map<string, PushReceipt>>;
 }
 
 export const EXPO_SEND_URL = 'https://exp.host/--/api/v2/push/send';
 export const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
-/** Expo's limit per send request. */
+// Expo's limit per send request.
 export const EXPO_SEND_CHUNK = 100;
-/** Receipt ids per request (what Expo's own SDK uses). */
+// Receipt ids per request (what Expo's own SDK uses).
 export const EXPO_RECEIPTS_CHUNK = 300;
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** Ticket errors worth retrying; everything else (DeviceNotRegistered, MessageTooBig, …) is final. */
+// ticket errors worth retrying; the rest are final
 const RETRYABLE_TICKET_ERRORS = new Set(['MessageRateExceeded']);
 
-/** `ExponentPushToken[abcd…]`: enough to tell tokens apart in a log, never the whole one. */
+// `ExponentPushToken[abcd…]`: enough to tell tokens apart in a log, never the whole one.
 export function maskToken(token: string): string {
   const open = token.indexOf('[');
   if (open < 0) return `${token.slice(0, 4)}…`;
@@ -84,7 +74,7 @@ interface ExpoReceipt {
 export class ExpoPushProvider extends PushProvider {
   private readonly logger = new Logger(ExpoPushProvider.name);
 
-  /** Replaced in unit tests. */
+  // Replaced in unit tests.
   fetchFn: typeof fetch = (...args: Parameters<typeof fetch>) => fetch(...args);
 
   async send(messages: PushMessage[]): Promise<PushTicket[]> {

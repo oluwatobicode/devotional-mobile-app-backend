@@ -30,10 +30,7 @@ import { newUserData } from '../src/modules/auth/new-user';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
-/**
- * Block 4.0: @Idempotent() on a test-only controller (no product route uses
- * it yet; POST /circles will in 4.4), against the real Redis.
- */
+// Block 4.0: @Idempotent() on a test-only controller, against real Redis
 
 jest.setTimeout(60_000);
 
@@ -46,7 +43,7 @@ type Thing = { id: string; name: string | null; n: number };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 
-/** What the test routes did, per user: how many things each one created. */
+// What the test routes did, per user: how many things each one created.
 const created = new Map<string, number>();
 let failNext: 'none' | 'crash' | 'conflict' = 'none';
 let emptyCalls = 0;
@@ -179,8 +176,7 @@ describe('Idempotency-Key (e2e)', () => {
     expect(second.body).toEqual(first.body);
     expect(created.get(userId)).toBe(1);
 
-    // Kept encrypted with the caller's key: Redis never holds the body in plain text
-    // (responses can carry testimonies and requests).
+    // Stored encrypted with the caller's key: Redis never sees the plain body
     const stored = await redis.client.get(
       idempotencyRedisKey(userId, 'POST', `${BASE}/things`, key),
     );

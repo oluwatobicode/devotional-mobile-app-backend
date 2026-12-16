@@ -8,53 +8,41 @@ import {
   SESSION_TTL_SEC,
 } from './auth.constants';
 
-/** The phone a session belongs to. Shown later in "signed-in devices"; never secret. */
+// The phone a session belongs to. Shown later in "signed-in devices"; never secret.
 export interface SessionDevice {
   userAgent?: string;
-  /** `X-App-Platform` header: `ios` | `android`. */
+  // `X-App-Platform` header: `ios` | `android`.
   platform?: string;
-  /** `X-App-Version` header, e.g. `2.1.0`. */
+  // `X-App-Version` header, e.g. `2.1.0`.
   appVersion?: string;
 }
 
-/** `session:{sid}` in Redis. No tokens or other secrets. */
+// `session:{sid}` in Redis. No tokens or other secrets.
 export interface SessionRecord extends SessionDevice {
   userId: string;
-  /**
-   * `admin` for a staff panel session (block 5.2); absent for the app's.
-   * Staff sessions share the store and the `user-sessions` set with app
-   * sessions, so sign out everywhere, a password reset or change, and
-   * account deletion end them too.
-   */
+  // staff session marker; shares the user-sessions set so sign-out-all ends it too
   kind?: 'admin';
-  /** ISO times. */
+  // ISO times.
   createdAt: string;
   lastSeenAt: string;
-  /** Staff sessions only: the fixed end (12 hours after sign-in). */
+  // Staff sessions only: the fixed end (12 hours after sign-in).
   expiresAt?: string;
 }
 
-/** A staff panel session: fixed lifetime, never slid. */
+// A staff panel session: fixed lifetime, never slid.
 export interface AdminSessionOptions {
   kind: 'admin';
   ttlSec: number;
 }
 
-/** What spending a refresh token found. */
+// What spending a refresh token found.
 export type SpendResult =
   | { status: 'ok'; sessionId: string }
-  /** The token was already spent: someone replayed it. */
+  // The token was already spent: someone replayed it.
   | { status: 'replay'; sessionId: string }
   | { status: 'unknown' };
 
-/**
- * Atomically spends a refresh token: GETDEL the live key and remember it as
- * used, or report a replay of a used one. Running as one script means two
- * refreshes with the same token can never both see it live, and the loser
- * always sees it as used (no window where it's in neither key).
- *
- * KEYS[1] refresh:{hash}, KEYS[2] refresh-used:{hash}; ARGV[1] TTL seconds.
- */
+// atomically spend a refresh token; two refreshes can never both see it live
 const SPEND_REFRESH_SCRIPT = `
 local sid = redis.call('GETDEL', KEYS[1])
 if sid then
@@ -66,7 +54,7 @@ if used then return {'replay', used} end
 return {'unknown'}
 `;
 
-/** True when a session last seen at `lastSeenAt` should have its TTL extended now. */
+// True when a session last seen at `lastSeenAt` should have its TTL extended now.
 export function isTouchDue(lastSeenAt: string, now: Date): boolean {
   const last = Date.parse(lastSeenAt);
   return (
@@ -74,13 +62,7 @@ export function isTouchDue(lastSeenAt: string, now: Date): boolean {
   );
 }
 
-/**
- * Redis sessions (docs/backend.md section 6). The session is the source of
- * truth: an access token only works while its session exists, so revoking
- * takes effect on the very next request.
- *
- * Redis errors are not caught here: callers decide (the guard fails closed).
- */
+// redis sessions are the source of truth; callers handle redis errors
 @Injectable()
 export class SessionService {
   constructor(private readonly redis: RedisService) {}
@@ -117,14 +99,13 @@ export class SessionService {
         admin?.ttlSec ?? SESSION_TTL_SEC,
       )
       .sadd(REDIS_KEYS.userSessions(userId), sessionId)
-      // Always the app's 30 days (the longest), so a staff sign-in never
-      // shortens the set that still lists the user's app sessions.
+      // always the app's 30 days so a staff sign-in never shortens the set
       .expire(REDIS_KEYS.userSessions(userId), SESSION_TTL_SEC)
       .exec();
     return { sessionId, session };
   }
 
-  /** The live session, or null when it ended (signed out, revoked, expired). */
+  // The live session, or null when it ended (signed out, revoked, expired).
   async get(sessionId: string): Promise<SessionRecord | null> {
     const raw = await this.client.get(REDIS_KEYS.session(sessionId));
     if (!raw) return null;
@@ -135,12 +116,7 @@ export class SessionService {
     }
   }
 
-  /**
-   * Slides the 30-day TTL, at most once an hour per session (so a busy
-   * session costs one read per request, not a write). Never brings back a
-   * session revoked in the meantime (`SET … XX`). Returns whether it wrote.
-   * Staff sessions are never extended: they end 12 hours after sign-in.
-   */
+  // slide the 30-day ttl at most hourly; never revives a revoked one; not staff
   async touch(
     sessionId: string,
     session: SessionRecord,
@@ -166,7 +142,7 @@ export class SessionService {
     return true;
   }
 
-  /** Ends one session (sign out, refresh-token replay). */
+  // Ends one session (sign out, refresh-token replay).
   async revoke(sessionId: string): Promise<void> {
     const session = await this.get(sessionId);
     const tx = this.client.multi().del(REDIS_KEYS.session(sessionId));
@@ -174,10 +150,7 @@ export class SessionService {
     await tx.exec();
   }
 
-  /**
-   * Ends every session of a user, except `exceptSessionId` if given (password
-   * change keeps the current phone signed in). Returns how many were ended.
-   */
+  // end every session, except exceptSessionId if given
   async revokeAll(userId: string, exceptSessionId?: string): Promise<number> {
     const key = REDIS_KEYS.userSessions(userId);
     const ids = (await this.client.smembers(key)).filter(
@@ -192,13 +165,7 @@ export class SessionService {
     return ids.length;
   }
 
-  /**
-   * Suspension (block 5.4): ends every session of the user, app and staff,
-   * like `revokeAll`, and remembers each ended session as suspended (→ the
-   * user id, for as long as its refresh token could live), so a refresh on
-   * one answers `403 ACCOUNT_SUSPENDED` rather than `401 SESSION_EXPIRED`.
-   * Returns how many sessions were ended.
-   */
+  // suspension: end all sessions and remember them as suspended
   async revokeAllForSuspension(userId: string): Promise<number> {
     const key = REDIS_KEYS.userSessions(userId);
     const ids = await this.client.smembers(key);
@@ -214,12 +181,12 @@ export class SessionService {
     return ids.length;
   }
 
-  /** The user whose suspension ended this session, or null (block 5.4). */
+  // The user whose suspension ended this session, or null (block 5.4).
   async suspendedSessionUser(sessionId: string): Promise<string | null> {
     return this.client.get(REDIS_KEYS.sessionSuspended(sessionId));
   }
 
-  /** Live sessions of the user by kind (staff panel counts; block 5.4). */
+  // Live sessions of the user by kind (staff panel counts; block 5.4).
   async countByKind(userId: string): Promise<{ app: number; admin: number }> {
     const ids = await this.client.smembers(REDIS_KEYS.userSessions(userId));
     const counts = { app: 0, admin: 0 };
@@ -240,7 +207,7 @@ export class SessionService {
     return counts;
   }
 
-  /** A new refresh token for the session. Only its SHA-256 is stored. */
+  // A new refresh token for the session. Only its SHA-256 is stored.
   async issueRefreshToken(sessionId: string): Promise<string> {
     const token = randomToken();
     await this.client.set(
@@ -252,7 +219,7 @@ export class SessionService {
     return token;
   }
 
-  /** Spends a refresh token once (see SPEND_REFRESH_SCRIPT). */
+  // Spends a refresh token once (see SPEND_REFRESH_SCRIPT).
   async spendRefreshToken(token: string): Promise<SpendResult> {
     const hash = sha256(token);
     const reply = (await this.client.eval(
@@ -270,7 +237,7 @@ export class SessionService {
   }
 }
 
-/** Device fields, trimmed and bounded: they come from request headers. */
+// Device fields, trimmed and bounded: they come from request headers.
 function pickDevice(device: SessionDevice): SessionDevice {
   const clip = (value: string | undefined, max: number) => {
     const v = value?.trim();

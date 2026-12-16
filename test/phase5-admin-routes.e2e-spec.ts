@@ -20,12 +20,7 @@ import { RedisService } from '../src/redis/redis.service';
 import type { Testimony } from '../src/types/circle.types';
 import type { ReportReceipt } from '../src/types/report.types';
 
-/**
- * Phase 5 test agent: every `/v1/admin/*` route, read from the router, against the documented
- * roles (backend.md §19, build-plan 5.2–5.6): without a token, with an app token, with each
- * staff role, with a suspended super admin; staff tokens on every app route; ids in the path
- * vs ids in the body (IDOR).
- */
+// Phase 5: every /v1/admin route vs its documented roles, app tokens and IDOR
 
 jest.setTimeout(240_000);
 
@@ -38,7 +33,7 @@ const ANY = [MODERATOR, CONTENT_EDITOR, SUPPORT];
 const SUPER: StaffRole[] = [];
 const ROLES = [SUPER_ADMIN, MODERATOR, CONTENT_EDITOR, SUPPORT];
 
-/** The documented roles of every admin route (SUPER_ADMIN always passes). */
+// The documented roles of every admin route (SUPER_ADMIN always passes).
 const EXPECTED: Record<string, StaffRole[] | 'public'> = {
   'POST /v1/admin/auth/sign-in': 'public',
   'POST /v1/admin/auth/totp': 'public',
@@ -127,7 +122,7 @@ describe('Phase 5 admin routes (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
 
-  /** A path with every `:param` filled with a fresh UUID. */
+  // A path with every `:param` filled with a fresh UUID.
   const fill = (path: string) =>
     path.replace(/:[A-Za-z]+/g, () => randomUUID());
   const send = (method: string, path: string, token?: string) => {
@@ -154,7 +149,7 @@ describe('Phase 5 admin routes (e2e)', () => {
     });
     return { id: data.id, email, name: `Person ${counter}` };
   }
-  /** A fresh staff session for the user (each request may end it). */
+  // A fresh staff session for the user (each request may end it).
   async function staffToken(userId: string): Promise<string> {
     const { sessionId } = await app
       .get(SessionService)

@@ -10,17 +10,10 @@ import {
   reject,
 } from './applier';
 
-/** Sermon ids are YouTube video ids. */
+// Sermon ids are YouTube video ids.
 export const sermonIdField = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
-/**
- * How far into a sermon the user is: `{ sermonId, watchedAt?, positionSec?, updatedAt }`.
- * The app keeps these as `sermons.watched: { [id]: at }` and `sermons.positions: { [id]: seconds }`.
- *
- * Per row, the latest `updatedAt` wins for `positionSec`. `watchedAt` is add-only: the earliest
- * one is kept and it is never cleared (the app has no "unwatch", and keeps the first time), so
- * an older position from another phone can't undo "watched". The sermon must exist.
- */
+// sermon progress: latest updatedAt wins for position; watchedAt is add-only
 export const sermonProgressChangeSchema = z.object({
   type: z.literal('sermonProgress'),
   op: z.literal('upsert'),

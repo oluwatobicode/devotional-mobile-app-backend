@@ -16,7 +16,7 @@ import {
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
-/** Block 4.2: POST / DELETE /v1/me/push-token, sign-out and delete-account cleanup. */
+// Block 4.2: POST / DELETE /v1/me/push-token, sign-out and delete-account cleanup.
 
 jest.setTimeout(60_000);
 
@@ -28,7 +28,7 @@ type ErrorBody = { error: { code: string; message: string } };
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 
 let tokenCounter = 0;
-/** A fresh, valid Expo token. */
+// A fresh, valid Expo token.
 const expoToken = (kind: 'Exponent' | 'Expo' = 'Exponent') =>
   `${kind}PushToken[${RUN}-${++tokenCounter}_abc]`;
 
@@ -55,7 +55,7 @@ describe('Push tokens (e2e)', () => {
       .findMany({ where: { userId }, orderBy: { lastSeenAt: 'asc' } })
       .then((rows) => rows.map((r) => r.token));
 
-  /** A user (with a password) signed in on two phones. */
+  // A user (with a password) signed in on two phones.
   async function newUser(): Promise<{
     userId: string;
     phoneA: string;

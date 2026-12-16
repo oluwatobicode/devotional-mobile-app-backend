@@ -18,7 +18,7 @@ export type SyncResult =
       updated: number;
       removed: number;
       unchanged: number;
-      /** Playlist entries left out: deleted / private / live / Shorts. */
+      // Playlist entries left out: deleted / private / live / Shorts.
       skipped: Record<SkipReason | 'deleted', number>;
     }
   | { status: 'skipped'; reason: 'not-configured' | 'already-running' };
@@ -27,24 +27,7 @@ const LOCK_KEY = 'sermon-sync:lock';
 const LOCK_TTL_SECONDS = 15 * 60;
 const MAX_ERROR_LENGTH = 500;
 
-/**
- * YouTube playlist → `Sermon` rows (docs/backend.md §10):
- *
- * 1–2. Page through the playlist, then fetch the videos 50 at a time.
- * 3.   Skip private, deleted, live and Shorts (under 60 s, or #shorts and
- *      3 minutes or shorter).
- * 4.   Clean the title, work out series / part, guess the topic, except
- *      for what an admin set (`topicSource` / `preacherSource` /
- *      `seriesSource = ADMIN`; series and part go together).
- * 5.   Upsert by video id, writing only rows that changed.
- * 6.   Sermons no longer in the playlist get `removedAt`; one that comes
- *      back has it cleared.
- * 7.   Non-embeddable videos are kept with `embeddable = false`.
- * 8.   A `SermonSyncRun` row records the counts or the error.
- *
- * Safe to run twice: a Redis lock stops overlapping runs and the writes are
- * idempotent. Never touches `hidden` (admin only).
- */
+// youtube playlist → sermons; redis lock, idempotent; never touches hidden
 @Injectable()
 export class SermonSyncService {
   private readonly logger = new Logger(SermonSyncService.name);
@@ -65,8 +48,7 @@ export class SermonSyncService {
     }
 
     const token = randomUUID();
-    // Fails safe: if Redis can't be reached the lock can't be taken, so the
-    // sync does not run; the error fails the job and BullMQ retries it later.
+    // fail safe: no redis means no lock, so the sync doesn't run
     let locked: string | null;
     try {
       locked = await this.redis.client.set(
@@ -86,9 +68,7 @@ export class SermonSyncService {
       return { status: 'skipped', reason: 'already-running' };
     }
 
-    // Everything after taking the lock is inside try/finally: if creating the
-    // run row fails (database blip), the lock must still be released, or every
-    // retry for the next 15 minutes would "succeed" as already-running.
+    // release the lock even if creating the run row fails
     try {
       const run = await this.prisma.sermonSyncRun.create({ data: {} });
       try {
@@ -118,7 +98,7 @@ export class SermonSyncService {
     }
   }
 
-  /** Never throws: if Redis is unreachable the lock just expires (TTL). */
+  // Never throws: if Redis is unreachable the lock just expires (TTL).
   private async releaseLock(token: string): Promise<void> {
     try {
       if ((await this.redis.client.get(LOCK_KEY)) === token) {
@@ -145,8 +125,7 @@ export class SermonSyncService {
     });
     const byId = new Map(existing.map((s) => [s.id, s]));
 
-    // Steps 3–4, 7. Deleted (and others' private) videos are missing from videos.list.
-    // Hidden sermons don't count towards a series (the app never sees them).
+    // hidden sermons don't count towards a series
     const { rows, skipped } = buildSermonRows(videos, {
       hiddenIds: new Set(existing.filter((s) => s.hidden).map((s) => s.id)),
     });

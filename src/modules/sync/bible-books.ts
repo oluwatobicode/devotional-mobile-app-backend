@@ -1,7 +1,4 @@
-/**
- * USFM book codes and chapter counts, as the app has them (lamb-app/src/data/bible-books.ts,
- * the public-domain KJV). Used to check the book and chapter of synced Bible rows.
- */
+// usfm book codes and chapter counts (kjv)
 export const CHAPTERS_BY_BOOK: Readonly<Record<string, number>> = {
   GEN: 50, EXO: 40, LEV: 27, NUM: 36, DEU: 34, JOS: 24, JDG: 21, RUT: 4,
   '1SA': 31, '2SA': 24, '1KI': 22, '2KI': 25, '1CH': 29, '2CH': 36, EZR: 10,
@@ -14,12 +11,12 @@ export const CHAPTERS_BY_BOOK: Readonly<Record<string, number>> = {
   REV: 22,
 }; // prettier-ignore
 
-/** The longest chapter (Psalm 119) has 176 verses. */
+// The longest chapter (Psalm 119) has 176 verses.
 export const MAX_VERSE = 176;
 
 export const isBook = (book: string): boolean =>
   Object.hasOwn(CHAPTERS_BY_BOOK, book);
 
-/** True when `book` is a USFM code and `chapter` is one of its chapters. */
+// True when `book` is a USFM code and `chapter` is one of its chapters.
 export const isChapterOf = (book: string, chapter: number): boolean =>
   isBook(book) && chapter >= 1 && chapter <= CHAPTERS_BY_BOOK[book];

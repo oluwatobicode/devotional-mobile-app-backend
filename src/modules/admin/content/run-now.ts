@@ -9,12 +9,7 @@ const PENDING_STATES = new Set([
   'active',
 ]);
 
-/**
- * Adds a staff "run now" job under a fixed id, so pressing the button twice queues one run: while
- * one is waiting or running, nothing new is added (`queued: false`). Finished jobs are removed
- * (`removeOnComplete` / `removeOnFail`), so the next press queues again. Two presses at the same
- * instant still add one job (BullMQ ignores a second add with the same id).
- */
+// run-now under a fixed job id, so a double press queues once
 export async function queueRunNow(
   queue: Queue,
   name: string,

@@ -23,28 +23,7 @@ export const MAX_POINT_TEXT = 2000;
 export const MAX_TESTIMONY = 5000;
 export const MAX_POINT_VERSES = 20;
 
-/**
- * A prayer point, as the app's `PrayerPoint`:
- * `{ id, text, verses: [{ ref: "Philippians 4:6–7", suggested }], createdAt?, answeredAt?, testimony?, updatedAt }`.
- * `updatedAt` is not in the app's store yet: the phone stamps it on every edit (add, answer,
- * reopen, remove a verse). Removing a point is `op: "delete"` with `{ id, updatedAt }`.
- *
- * Per point, the latest `updatedAt` wins the whole point, verses included (the list is
- * replaced, in the order sent). A delete is a newer edit that leaves a tombstone, so an older
- * edit from another phone can't bring the point back; a newer one can. On a tie the delete
- * wins. A delete for a point the server never saw still leaves a tombstone.
- *
- * Ids are the phone's and unique per user (the key is `(userId, id)`), so two users with the same
- * id (the app's demo points `p1` / `p2`) each keep their own point.
- *
- * A verse whose reference can't be read, or is out of range, is dropped and the point kept
- * with its other verses (logged by count only, never the text): the app's own `parseRef` is
- * looser than the server's chapter checks, and a point must never be lost for one verse.
- *
- * `text` and `testimony` are encrypted with the user's key. `themes` (backend.md section 12)
- * are worked out from the plain text in memory on every winning edit and stored as plain tags
- * (section 7 accepts that); a tombstone keeps no text, testimony, themes or verses.
- */
+// prayer point: latest updatedAt wins; text and testimony encrypted; bad verses dropped
 const verseField = z
   .object({ ref: z.string(), suggested: z.boolean() })
   .transform((v) => {
@@ -81,7 +60,7 @@ export const prayerPointChangeSchema = z.discriminatedUnion('op', [
 ]);
 export type PrayerPointChange = z.output<typeof prayerPointChangeSchema>;
 
-/** The columns a winning edit (or delete) sets. */
+// The columns a winning edit (or delete) sets.
 interface PointFields {
   textEnc: Bytes;
   themes: string[];
@@ -89,7 +68,7 @@ interface PointFields {
   answeredAt: Date | null;
   updatedAt: Date;
   deletedAt: Date | null;
-  /** The server's time the delete was stored (cleanup counts its 90 days from it). */
+  // The server's time the delete was stored (cleanup counts its 90 days from it).
   tombstonedAt: Date | null;
 }
 

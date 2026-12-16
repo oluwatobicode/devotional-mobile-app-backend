@@ -4,7 +4,7 @@ import type { InboxPage } from '../../types/inbox.types';
 import { encodeInboxCursor, type InboxQuery } from './dto/inbox.dto';
 import { inboxItemView } from './inbox.view';
 
-/** GET /v1/me/inbox (block 4.3): the caller's own items, newest first, dismissed ones left out. */
+// GET /v1/me/inbox (block 4.3): the caller's own items, newest first, dismissed ones left out.
 @Injectable()
 export class InboxService {
   constructor(private readonly prisma: PrismaService) {}

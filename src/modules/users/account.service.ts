@@ -39,10 +39,7 @@ const accountNotFound = () =>
 const emailInUse = () =>
   new AppException(HttpStatus.CONFLICT, ERROR.EMAIL_IN_USE);
 
-/**
- * The signed-in user's own account (block 2.6): profile, email change and
- * password change. Account deletion (2.7) lives beside it.
- */
+// signed-in user's own account: profile, email and password
 @Injectable()
 export class AccountService {
   private readonly logger = new Logger(AccountService.name);
@@ -56,7 +53,7 @@ export class AccountService {
     private readonly confirmation: AccountConfirmService,
   ) {}
 
-  /** GET /v1/me */
+  // GET /v1/me
   async getMe(userId: string): Promise<MeResult> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -80,15 +77,7 @@ export class AccountService {
     };
   }
 
-  /**
-   * PATCH /v1/me. Changing the email needs the current password (or, for
-   * accounts without one, a fresh Google / Apple sign-in); other fields
-   * need nothing. A new email is saved unverified, in one transaction with
-   * retiring the links sent to the old address; then a verify link goes to
-   * the new address and a notice to the old one. Mail problems are logged,
-   * never fail the request (the user can ask for a new link from the app).
-   * Linked Google / Apple identities keep the email they came with.
-   */
+  // email change needs re-confirm; mail errors are logged, never fail the request
   async updateMe(userId: string, input: UpdateMeInput): Promise<AppUser> {
     const current = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -107,8 +96,7 @@ export class AccountService {
       input.email !== undefined && input.email !== current.email
         ? input.email
         : undefined;
-    // A new email decides where reset links go: prove it's the user first,
-    // before anything (even "Email already in use") is answered.
+    // confirm before answering anything about a new email (even "in use")
     if (newEmail) {
       await this.confirmation.confirm(
         current,
@@ -134,9 +122,7 @@ export class AccountService {
             select: { id: true },
           });
           if (taken) throw emailInUse();
-          // Links sent to the old address stop working: an old verify link
-          // must not confirm the new address, and a reset link belongs to
-          // the address it was sent to.
+          // retire links sent to the old address
           await tx.emailToken.deleteMany({
             where: { userId, type: EmailTokenType.VERIFY_EMAIL },
           });
@@ -165,7 +151,7 @@ export class AccountService {
     return toAppUser(user);
   }
 
-  /** Verify link to the new address, notice to the old one. Never throws. */
+  // Verify link to the new address, notice to the old one. Never throws.
   private async sendEmailChangedMail(
     oldEmail: string,
     user: { id: string; name: string; email: string },
@@ -192,11 +178,7 @@ export class AccountService {
     }
   }
 
-  /**
-   * POST /v1/me/password. A wrong current password is a 400 (never 401: the
-   * app must not sign the user out) and counts towards a per-user pause.
-   * On success every other session is signed out; this one stays.
-   */
+  // wrong current password is 400 (never 401) and counts toward a pause
   async changePassword(
     auth: AuthContext,
     input: ChangePasswordInput,
@@ -232,8 +214,7 @@ export class AccountService {
     const passwordHash = await hashPassword(input.newPassword);
 
     await this.prisma.$transaction(async (tx) => {
-      // Only if the password is still the one we checked: two changes at
-      // once can't both pass the current-password check.
+      // only if the password is unchanged, so two changes can't both pass
       const { count } = await tx.user.updateMany({
         where: { id: userId, passwordHash: user.passwordHash },
         data: { passwordHash },
@@ -246,8 +227,7 @@ export class AccountService {
         where: { userId, type: EmailTokenType.RESET_PASSWORD, usedAt: null },
         data: { usedAt: new Date() },
       });
-      // Sign out the other phones before committing: if Redis is down the
-      // change rolls back rather than leaving them signed in.
+      // revoke other sessions before commit: redis down rolls the change back
       await redisOr503(this.sessions.revokeAll(userId, sessionId));
     });
 

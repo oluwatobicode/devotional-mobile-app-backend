@@ -48,12 +48,7 @@ import type {
 import type { AuthResult } from '../src/types/auth.types';
 import type { Circle } from '../src/types/circle.types';
 
-/**
- * Block 5.4: staff panel users and circles. Suspension (every sign-in path, refresh,
- * live app and staff sessions), user search and detail (no private text, audited view),
- * staff role rules, deletion through the 2.7 path, and circle close / transfer / member
- * removal with their notifications and the invite renewal.
- */
+// Block 5.4: staff users and circles: suspension, search, roles, delete, circles
 
 class FakeGoogle {
   isConfigured = () => true;
@@ -98,7 +93,7 @@ describe('Admin: users and circles (e2e)', () => {
   let sessions: SessionService;
   let passwordHash: string;
   const mail = { send: jest.fn(() => Promise.resolve()) };
-  /** The staff clock: moved 30 s per staff sign-in so each TOTP step is fresh. */
+  // The staff clock: moved 30 s per staff sign-in so each TOTP step is fresh.
   let now = new Date();
   let counter = 0;
   const secrets = new Map<string, Buffer>();
@@ -115,7 +110,7 @@ describe('Admin: users and circles (e2e)', () => {
   const newEmail = (tag: string) =>
     `${tag}-${Date.now()}-${++counter}${DOMAIN}`;
 
-  /** A password user straight in the database. */
+  // A password user straight in the database.
   async function newUser(name = 'Ada Member', role: StaffRole | null = null) {
     const email = newEmail('u');
     const data = newUserData(crypto, { email, name, passwordHash });
@@ -123,7 +118,7 @@ describe('Admin: users and circles (e2e)', () => {
     return { id: data.id, email, name };
   }
 
-  /** An app session for the user (as any sign-in makes one). */
+  // An app session for the user (as any sign-in makes one).
   const appSession = (user: { id: string; email: string; name: string }) =>
     app.get(AuthService).startSession(
       {
@@ -137,7 +132,7 @@ describe('Admin: users and circles (e2e)', () => {
       { platform: 'ios' },
     );
 
-  /** A staff member with two-factor already on (secret known to the test). */
+  // A staff member with two-factor already on (secret known to the test).
   async function newStaff(role: StaffRole, name = 'Staff Person') {
     const user = await newUser(name, role);
     const secret = randomBytes(20);
@@ -238,7 +233,7 @@ describe('Admin: users and circles (e2e)', () => {
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   };
 
-  /** No super admins yet (earlier tests' ones are demoted), so counts in a test are exact. */
+  // No super admins yet (earlier tests' ones are demoted), so counts in a test are exact.
   const noSuperAdmins = () =>
     prisma.user.updateMany({
       where: { staffRole: StaffRole.SUPER_ADMIN },
@@ -451,8 +446,7 @@ describe('Admin: users and circles (e2e)', () => {
 
     it('a sign-in racing the suspension: the session made before the flag is swept, one made after refuses itself', async () => {
       const user = await newUser('Race Person');
-      // Flag set without the sweep (as if the suspension committed while a sign-in
-      // was between reading the user and storing its session).
+      // Flag set without the sweep, as if suspended mid sign-in
       await prisma.user.update({
         where: { id: user.id },
         data: { suspendedAt: new Date() },
@@ -1136,7 +1130,7 @@ describe('Admin: users and circles (e2e)', () => {
   // ─── Circles ────────────────────────────────────────────────
 
   describe('circles', () => {
-    /** A circle: owner, an admin, a member, each signed in. */
+    // A circle: owner, an admin, a member, each signed in.
     async function circleWithMembers(name: string) {
       const owner = await newUser('Owner Olu');
       const adminMember = await newUser('Admin Ada');

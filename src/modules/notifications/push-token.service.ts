@@ -7,30 +7,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 import { SESSION_TTL_SEC } from '../auth/auth.constants';
 
-/**
- * At most this many tokens per user (several phones and tablets). Past it,
- * the least recently seen go: a token not seen for a long time is most
- * likely a phone that was wiped or sold.
- */
+// max tokens per user; least recently seen go first
 export const MAX_PUSH_TOKENS_PER_USER = 10;
 
-/**
- * `push-token:session:{sid}` → the token this session (this phone, signed
- * in) last registered. Lets a new token replace the old one, and sign-out
- * remove it. Same TTL as a session; refreshed on every registration.
- */
+// redis: session → token it last registered
 export const pushTokenSessionKey = (sessionId: string) =>
   `push-token:session:${sessionId}`;
 
-/**
- * Expo push tokens (docs/backend.md section 9, block 4.2).
- *
- * A **device is a session**: a phone signed in. Each registration remembers
- * the token against the session in Redis, so when the phone sends a new
- * token the old one is removed, and sign-out removes it. Tokens are unique
- * in the table: registering one that belongs to another user (a shared or
- * resold phone) moves it to the caller.
- */
+// push tokens: a device is a session; a token from another user moves to caller
 @Injectable()
 export class PushTokenService {
   private readonly logger = new Logger(PushTokenService.name);
@@ -40,7 +24,7 @@ export class PushTokenService {
     private readonly redis: RedisService,
   ) {}
 
-  /** POST /me/push-token: add or refresh, replace this phone's old token. */
+  // POST /me/push-token: add or refresh, replace this phone's old token.
   async register(
     auth: AuthContext,
     token: string,
@@ -66,11 +50,7 @@ export class PushTokenService {
     await this.pruneOldest(auth.userId);
   }
 
-  /**
-   * DELETE /me/push-token: `token`, or this session's token when left out.
-   * Only ever removes the caller's own token; anything else is a no-op, so
-   * repeating it is safe.
-   */
+  // remove caller's token (or this session's); never touches others'
   async remove(auth: AuthContext, token?: string): Promise<void> {
     const linkKey = pushTokenSessionKey(auth.sessionId);
     let linked: string | null;
@@ -97,10 +77,7 @@ export class PushTokenService {
     }
   }
 
-  /**
-   * After sign-out: removes the token this session registered. Never fails
-   * the sign-out (the app also sends DELETE /me/push-token first).
-   */
+  // after sign-out: remove this session's token; never fails sign-out
   async removeForSession(auth: AuthContext): Promise<void> {
     try {
       await this.remove(auth);
@@ -111,7 +88,7 @@ export class PushTokenService {
     }
   }
 
-  /** Upsert by token; a race on the unique token is retried once. */
+  // Upsert by token; a race on the unique token is retried once.
   private async upsert(
     userId: string,
     token: string,

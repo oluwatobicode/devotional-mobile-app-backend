@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 
-/** A rendered email ready to hand to a transport. */
+// A rendered email ready to hand to a transport.
 export interface OutgoingEmail {
   from: string;
   to: string;
@@ -10,11 +10,11 @@ export interface OutgoingEmail {
 }
 
 export interface SendOptions {
-  /** Lets the provider drop a duplicate when a retry follows a timeout. */
+  // Lets the provider drop a duplicate when a retry follows a timeout.
   idempotencyKey?: string;
 }
 
-/** How an email leaves the server. Inject with `@Inject(MAIL_TRANSPORT)`. */
+// How an email leaves the server. Inject with `@Inject(MAIL_TRANSPORT)`.
 export interface MailTransport {
   send(email: OutgoingEmail, options?: SendOptions): Promise<void>;
 }
@@ -25,11 +25,7 @@ export interface SentEmail extends OutgoingEmail {
   sentAt: Date;
 }
 
-/**
- * Used when there's no RESEND_API_KEY (dev) and always in tests. Logs the
- * subject and recipient only (never the body or links) and keeps the last
- * emails in memory so tests can read them, links included.
- */
+// dev/test transport: logs subject and recipient only, keeps mails for tests
 export class LogTransport implements MailTransport {
   static readonly KEEP = 50;
   private readonly logger = new Logger('MailTransport');
@@ -44,12 +40,12 @@ export class LogTransport implements MailTransport {
     return Promise.resolve();
   }
 
-  /** Sent emails, oldest first (at most KEEP). */
+  // Sent emails, oldest first (at most KEEP).
   get sent(): readonly SentEmail[] {
     return this.emails;
   }
 
-  /** The newest email to this address, if any. */
+  // The newest email to this address, if any.
   lastTo(to: string): SentEmail | undefined {
     return [...this.emails].reverse().find((e) => e.to === to);
   }
@@ -58,7 +54,7 @@ export class LogTransport implements MailTransport {
     this.emails.length = 0;
   }
 
-  /** Waits until an email matching `match` has been sent (for e2e tests). */
+  // Waits until an email matching `match` has been sent (for e2e tests).
   async waitFor(
     match: (email: SentEmail) => boolean,
     timeoutMs = 5000,
@@ -75,7 +71,7 @@ export class LogTransport implements MailTransport {
   }
 }
 
-/** Pulls the first link starting with `prefix` out of an email's text. */
+// Pulls the first link starting with `prefix` out of an email's text.
 export function findLink(
   email: OutgoingEmail,
   prefix: string,

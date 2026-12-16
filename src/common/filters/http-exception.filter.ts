@@ -11,7 +11,7 @@ import type { Response } from 'express';
 import { ERROR } from '../constants/messages.config';
 import { AppException, ErrorBody } from '../errors/app.exception';
 
-/** Fallback code + message for HttpExceptions that aren't AppExceptions. */
+// Fallback code + message for HttpExceptions that aren't AppExceptions.
 const BY_STATUS: Partial<Record<number, ErrorBody>> = {
   [HttpStatus.BAD_REQUEST]: ERROR.BAD_REQUEST,
   [HttpStatus.UNAUTHORIZED]: ERROR.UNAUTHORIZED,
@@ -65,13 +65,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   }
 }
 
-/**
- * Errors from Express's body parser (and other http-errors) aren't
- * HttpExceptions: they carry a 4xx `status` / `statusCode` and a `type`.
- * They are the client's fault, so they get that status (not a 500, and not
- * a Sentry report): a body over the limit is 413 PAYLOAD_TOO_LARGE, JSON
- * that doesn't parse is 400.
- */
+// body parser errors are the client's fault: keep their 4xx, no sentry
 function bodyParserError(
   exception: unknown,
 ): { status: number; body: ErrorBody } | null {

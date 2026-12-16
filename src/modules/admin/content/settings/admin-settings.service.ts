@@ -20,7 +20,7 @@ export class AdminSettingsService {
     private readonly appStatusCache: AppStatusService,
   ) {}
 
-  /** The stored value (the fallback when there is no row or it is unreadable). */
+  // The stored value (the fallback when there is no row or it is unreadable).
   async appStatusRow(): Promise<AdminAppStatus> {
     const row = await this.prisma.appSetting.findUnique({
       where: { key: APP_STATUS_SETTING_KEY },
@@ -37,11 +37,7 @@ export class AdminSettingsService {
     return this.appStatusRow();
   }
 
-  /**
-   * Replaces the setting and its audit row in one transaction, then drops the cached copies
-   * (this instance and Redis), so `GET /v1/app-status` shows it at once here and within the
-   * 30-second memory cache on other instances.
-   */
+  // replace setting + audit in one tx, then drop memory and redis caches
   async setAppStatus(
     value: AppStatusSetting,
     req: AppRequest,

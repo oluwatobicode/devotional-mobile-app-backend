@@ -75,24 +75,7 @@ import type {
   ReportReceipt,
 } from '../src/types/report.types';
 
-/**
- * Phase 5 test agent: tests that cross block boundaries (5.1–5.6 and the review fixes) with the
- * app's own routes, edge cases and races.
- *
- * - the staff journey: admin:create → password → TOTP setup with the setup code → /admin/me →
- *   promote a moderator → reports from a circle → view / hide / suspend → the author's app
- *   sessions end and refresh says suspended → unsuspend → staff delete (cascades, reports);
- * - admin vs app races: suspend vs sign-in and sync, close vs posts, transfer vs leaving,
- *   staff delete vs report actions, a hide vs the author deleting, a plan restart vs shortening;
- * - campaigns after a real engagement run, recipients changed between expansion and delivery
- *   (sync opt-out, suspension, deletion), the inbox and push payload, a page racing an opt-out,
- *   a page racing a circle close;
- * - content: plans in use through sync, the public ETags, challenge kinds, maintenance;
- * - the overview on known deltas and its cache;
- * - no secret, code or private text in any audit row this file caused.
- *
- * The four `BUG: …` tests are fixed and renamed (docs/build-plan.md "Phase 5 fixes").
- */
+// Phase 5 cross-block tests: staff journey, admin vs app races, campaigns, audit
 
 jest.setTimeout(180_000);
 
@@ -105,16 +88,16 @@ const readJson = (file: string): unknown =>
   JSON.parse(readFileSync(join(__dirname, '../prisma/data', file), 'utf8'));
 const PLANS_FILE = readJson('reading-plans.json') as ReadingPlan[];
 
-/** Private text this file writes; none may reach an audit row. */
+// Private text this file writes; none may reach an audit row.
 const SECRETS: string[] = [];
 const secret = (what: string) => {
   const text = `${what} zq${RUN}p${SECRETS.length}`;
   SECRETS.push(text);
   return text;
 };
-/** Codes, tickets, TOTP secrets and tokens used here; none may reach an audit row. */
+// Codes, tickets, TOTP secrets and tokens used here; none may reach an audit row.
 const CREDENTIALS: string[] = [PASSWORD];
-/** Every user id this file made (deleted ones too). */
+// Every user id this file made (deleted ones too).
 const USER_IDS: string[] = [];
 
 type ErrorBody = { error: { code: string; message: string } };
@@ -153,7 +136,7 @@ describe('Phase 5 adversarial (e2e)', () => {
   let engagement: EngagementService;
   const fake = new FakePushProvider();
   const mail = { send: jest.fn(() => Promise.resolve()) };
-  /** The admin and campaign clocks: real time plus an offset tests move forward. */
+  // The admin and campaign clocks: real time plus an offset tests move forward.
   let offset = 0;
   const clock = () => new Date(Date.now() + offset);
   let engagementNow = new Date();
@@ -187,7 +170,7 @@ describe('Phase 5 adversarial (e2e)', () => {
       .set('Idempotency-Key', randomUUID())
       .send(body);
 
-  /** A user straight in the database, with an app session (refresh token too). */
+  // A user straight in the database, with an app session (refresh token too).
   async function newUser(
     name = 'Person',
     opts: {
@@ -237,7 +220,7 @@ describe('Phase 5 adversarial (e2e)', () => {
     };
   }
 
-  /** A user through POST /v1/auth/sign-up. */
+  // A user through POST /v1/auth/sign-up.
   async function signUp(name: string): Promise<AppUser> {
     const email = `s-${++counter}-${RUN}${DOMAIN}`;
     const res = await http()
@@ -256,7 +239,7 @@ describe('Phase 5 adversarial (e2e)', () => {
     };
   }
 
-  /** A staff member with a staff session made directly (no two-factor round trip). */
+  // A staff member with a staff session made directly (no two-factor round trip).
   async function newStaff(role: StaffRole): Promise<StaffUser> {
     const u = await newUser(`Staff ${role}`, { staffRole: role });
     const { sessionId } = await app
@@ -271,7 +254,7 @@ describe('Phase 5 adversarial (e2e)', () => {
     return { userId: u.userId, access: accessToken, email: u.email };
   }
 
-  /** Password step, then the TOTP step (with the setup code the first time). */
+  // Password step, then the TOTP step (with the setup code the first time).
   async function staffSignIn(
     email: string,
     secrets: Map<string, Buffer>,
@@ -369,7 +352,7 @@ describe('Phase 5 adversarial (e2e)', () => {
       },
     });
 
-  /** A raw connection, to hold locks or uncommitted writes while the app runs. */
+  // A raw connection, to hold locks or uncommitted writes while the app runs.
   async function rawClient(): Promise<Client> {
     const url = new URL(process.env.DATABASE_URL!);
     url.search = '';
@@ -377,7 +360,7 @@ describe('Phase 5 adversarial (e2e)', () => {
     await c.connect();
     return c;
   }
-  /** Waits until some backend is waiting for a lock (the app has reached the held one). */
+  // Waits until some backend is waiting for a lock (the app has reached the held one).
   async function untilWaiting(c: Client, ms = 10_000) {
     const end = Date.now() + ms;
     while (Date.now() < end) {
@@ -409,7 +392,7 @@ describe('Phase 5 adversarial (e2e)', () => {
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   };
 
-  /** Plans and challenges this file makes (any run's: an aborted run leaves them). */
+  // Plans and challenges this file makes (any run's: an aborted run leaves them).
   const cleanContent = async () => {
     await prisma.planProgress.deleteMany({
       where: { planId: { startsWith: 'p5-' } },

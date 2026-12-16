@@ -18,13 +18,7 @@ import {
 } from './push.queue';
 import { ReportedWorkerHost } from './reported-worker-host';
 
-/**
- * Worker side of push (block 4.3): `send` every 5 s, `receipts` every 5 minutes (see
- * push.queue.ts for why it polls). Each scheduler has a fixed id, so however many workers
- * start there is one tick per interval; and if two ticks do overlap (a slow one, or two
- * workers), PushSenderService's `FOR UPDATE SKIP LOCKED` claim means no row is sent twice.
- * Only imported by WorkerModule. Failures reach Sentry through ReportedWorkerHost.
- */
+// push worker: send every 5 s, receipts every 5 min; skip locked, no double sends
 @Processor(PUSH_QUEUE, { concurrency: 1 })
 export class PushProcessor
   extends ReportedWorkerHost

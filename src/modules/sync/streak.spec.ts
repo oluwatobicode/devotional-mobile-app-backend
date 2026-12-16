@@ -143,8 +143,7 @@ describe('streakSummary', () => {
   });
 
   describe('a user who flies', () => {
-    // Days are stored as the phone's local day when they were done, and today comes from the
-    // time zone the user has now. A trip only shifts which day is "today".
+    // days are stored as the phone's local day; a trip only shifts "today"
     const progress = {
       plan: ALL,
       // 11th and 12th in Lagos, 13th done on arrival in Los Angeles.
@@ -166,8 +165,7 @@ describe('streakSummary', () => {
     });
 
     it('flying east across the date line skips a calendar day', () => {
-      // Done on Friday the 11th in Honolulu, flew overnight, landed in Auckland on Sunday
-      // the 13th: Saturday the 12th never happened for this user.
+      // honolulu fri 11th to auckland sun 13th: sat 12th never happened
       const trip = {
         plan: ALL,
         done: full('2026-12-10', '2026-12-11'),
@@ -227,8 +225,7 @@ describe('canAddGraceDay (server check on a pushed GraceDay)', () => {
   });
 
   it('allows a third grace day for the old month on the 1st, as the app does', () => {
-    // On 1 January the app counts January's grace days, so it will spend one on 31 December
-    // even if December already has two. The server agrees.
+    // on 1 jan the app counts january's grace days, so a 3rd december one is ok
     expect(graceDaysLeft(['2026-12-05', '2026-12-20'], '2027-01-01')).toBe(2);
     expect(canAddGraceDay(['2026-12-05', '2026-12-20'], '2026-12-31')).toBe(
       true,

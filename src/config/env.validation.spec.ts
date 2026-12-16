@@ -7,7 +7,7 @@ const minimal = {
   ENCRYPTION_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
 };
 
-/** Google / Apple sign-in settings production needs (fake values). */
+// Google / Apple sign-in settings production needs (fake values).
 const socialSignIn = {
   GOOGLE_CLIENT_IDS: 'ios.apps.googleusercontent.com',
   APPLE_BUNDLE_ID: 'com.treasure.lamba',

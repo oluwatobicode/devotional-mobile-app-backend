@@ -1,4 +1,4 @@
-/** Rejects with "timed out after N ms" if `promise` hasn't settled by then. */
+// Rejects with "timed out after N ms" if `promise` hasn't settled by then.
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {

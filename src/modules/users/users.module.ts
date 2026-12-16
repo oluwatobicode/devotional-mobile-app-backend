@@ -10,11 +10,7 @@ import { APPLE_REVOKE_QUEUE } from './apple-revoke.queue';
 import { ChangePasswordLockoutService } from './change-password-lockout.service';
 import { MeController } from './me.controller';
 
-/**
- * The signed-in user's own account: /me (block 2.6) and deleting it (2.7).
- * Registers the `apple-revoke` queue; the worker processes it
- * (AppleRevokeWorkerModule).
- */
+// users module: /me and account deletion; registers apple-revoke queue
 @Module({
   imports: [
     AuthModule,

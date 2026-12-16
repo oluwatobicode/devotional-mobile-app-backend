@@ -16,7 +16,7 @@ function respond(exception: unknown) {
   return { status, body };
 }
 
-/** What body-parser / http-errors throw: an Error with status and type. */
+// What body-parser / http-errors throw: an Error with status and type.
 const httpError = (props: Record<string, unknown>) =>
   Object.assign(new Error('body-parser says no'), props);
 

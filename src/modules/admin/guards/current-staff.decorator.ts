@@ -10,10 +10,7 @@ import type {
   StaffContext,
 } from '../../../common/types/request.types';
 
-/**
- * The signed-in staff member, `{ userId, sessionId, role }`, set by
- * AdminGuard on `/v1/admin/*` routes. The role is read fresh on each request.
- */
+// signed-in staff member, role read fresh each request
 export const CurrentStaff = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): StaffContext => {
     const staff = ctx.switchToHttp().getRequest<AppRequest>().staff;

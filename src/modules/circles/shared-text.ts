@@ -9,16 +9,7 @@ import {
   encodeInboxCursor,
 } from '../notifications/dto/inbox.dto';
 
-/**
- * Text members share with their circle (block 4.8, backend.md §7): testimonies and prayer
- * requests. Each is encrypted with the **author's** data key, under its own context (part of
- * the AAD, so a ciphertext moved to another column doesn't decrypt). The server decrypts in
- * memory only to show it to members of that circle. Never rename a context without migrating
- * the data.
- *
- * PRIVACY: nothing here logs text. A row that can't be decrypted is logged by kind, id and
- * error class only, and left out of the list.
- */
+// shared text: encrypted with the author's key; never log text
 export const SHARED_TEXT_CONTEXT = {
   testimonyAnswered: 'circleTestimony.answered',
   testimonyText: 'circleTestimony.text',
@@ -41,12 +32,7 @@ export const openShared = (
 
 const logger = new Logger('CircleText');
 
-/**
- * Turns rows written by several authors into views, loading each author's key once. A row
- * whose author key or ciphertext fails (wrong key, tampered, corrupt) is **left out** and
- * logged by id and error class, never its content: showing it with empty text would look
- * like the author wrote nothing.
- */
+// decrypt rows per author; failed rows are left out, logged by id only
 export async function openByAuthor<R extends { id: string; userId: string }, V>(
   kind: string,
   rows: readonly R[],
@@ -73,8 +59,7 @@ export async function openByAuthor<R extends { id: string; userId: string }, V>(
   for (const row of rows) {
     const key = await keyOf(row.userId);
     if (key instanceof Error) {
-      // The author's key doesn't unwrap, or the account went while we read: skip their rows.
-      // Anything else (the database is down) fails the request.
+      // author key gone: skip their rows; anything else fails the request
       if (!(key instanceof DecryptionError || key instanceof AppException)) {
         throw key;
       }
@@ -93,25 +78,25 @@ export async function openByAuthor<R extends { id: string; userId: string }, V>(
 
 // ─── Pagination ──
 
-/** Items per page of the testimony and request lists. */
+// Items per page of the testimony and request lists.
 export const SHARED_PAGE_DEFAULT = 20;
 export const SHARED_PAGE_MAX = 50;
-/** How many of each the circle response carries. */
+// How many of each the circle response carries.
 export const CIRCLE_WALL_PREVIEW = 20;
 
 const CURSOR_MESSAGE = 'That page link has expired. Please refresh.';
 
-/** Where a page ends: the last row's `createdAt` and `id` (newest first, id breaks ties). */
+// Where a page ends: the last row's `createdAt` and `id` (newest first, id breaks ties).
 export interface SharedCursor {
   createdAt: Date;
   id: string;
 }
 
-/** Opaque to the app (base64url of `{ t, i }`, the inbox's format). */
+// Opaque to the app (base64url of `{ t, i }`, the inbox's format).
 export const encodeSharedCursor = (cursor: SharedCursor): string =>
   encodeInboxCursor(cursor);
 
-/** `?cursor=…&limit=…` of the testimony and request lists. Unknown keys are dropped. */
+// `?cursor=…&limit=…` of the testimony and request lists. Unknown keys are dropped.
 export const sharedPageQuerySchema = z.object({
   cursor: z
     .string()
@@ -134,7 +119,7 @@ export const sharedPageQuerySchema = z.object({
 });
 export type SharedPageQuery = z.output<typeof sharedPageQuerySchema>;
 
-/** The `where` for rows older than the cursor (newest first). */
+// The `where` for rows older than the cursor (newest first).
 export const olderThan = (cursor: SharedCursor | undefined) =>
   cursor
     ? {
@@ -145,7 +130,7 @@ export const olderThan = (cursor: SharedCursor | undefined) =>
       }
     : {};
 
-/** Splits `limit + 1` rows into a page and the next cursor. */
+// Splits `limit + 1` rows into a page and the next cursor.
 export function pageOf<R extends { createdAt: Date; id: string }>(
   rows: readonly R[],
   limit: number,
@@ -161,6 +146,6 @@ export function pageOf<R extends { createdAt: Date; id: string }>(
   };
 }
 
-/** Any UUID (row ids are `uuid()`); anything else can't be a testimony or request. */
+// Any UUID (row ids are `uuid()`); anything else can't be a testimony or request.
 export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

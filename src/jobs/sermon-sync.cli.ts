@@ -8,11 +8,7 @@ import { SermonSyncService } from '../modules/sermons/sermon-sync.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { RedisModule } from '../redis/redis.module';
 
-/**
- * `npm run sermons:sync`: runs the sermon sync once, in this process, and
- * exits (0 on success or skip, 1 on failure). Needs YOUTUBE_API_KEY and
- * YOUTUBE_PLAYLIST_ID in .env.
- */
+// npm run sermons:sync: run once and exit
 @Module({
   imports: [
     LoggerModule.forRoot(loggerConfig),

@@ -21,7 +21,7 @@ import {
   type AppleAuthConfig,
 } from './apple-auth.service';
 
-/** Everything runs on keys made here: no calls to Apple. */
+// Everything runs on keys made here: no calls to Apple.
 const BUNDLE_ID = 'com.treasure.lamba';
 const KID = 'apple-test-kid';
 
@@ -78,7 +78,7 @@ function makeService(
   return { service, post };
 }
 
-/** The form body sent in the n-th HTTP call. */
+// The form body sent in the n-th HTTP call.
 const formOf = (post: jest.Mock, call = 0) =>
   Object.fromEntries(
     new URLSearchParams((post.mock.calls[call] as [string, string])[1]),

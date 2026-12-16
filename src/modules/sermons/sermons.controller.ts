@@ -23,11 +23,7 @@ import { SermonsService } from './sermons.service';
 
 const CACHE_CONTROL = 'public, max-age=300';
 
-/**
- * Public reads are not rate limited: many phones share one IP (church Wi-Fi,
- * carrier NAT), and both answers are cacheable. Caching headers are set only
- * once the response is known to succeed, so an error is never cached.
- */
+// public reads not rate limited; errors never cached
 @ApiTags('sermons')
 @Controller('sermons')
 export class SermonsController {
@@ -86,5 +82,5 @@ export class SermonsController {
   }
 }
 
-/** Kept here too for existing imports; lives in common/utils/etag.ts. */
+// Kept here too for existing imports; lives in common/utils/etag.ts.
 export { etagMatches };

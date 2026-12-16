@@ -3,12 +3,7 @@ import { chapterRefCheck, chapterRefShape, timeField } from '../dto/fields';
 import { incomingWins } from '../merge';
 import { APPLIED, type SyncApplier, iso, registerApplier } from './applier';
 
-/**
- * Where "Continue reading" opens: `{ book: "GEN", chapter: 3, updatedAt }`.
- * The app keeps this as `bible.current: { book, chapter }`.
- *
- * One row per user; the latest `updatedAt` wins.
- */
+// bible position: one row per user, latest updatedAt wins
 export const biblePositionChangeSchema = z.object({
   type: z.literal('biblePosition'),
   op: z.literal('upsert'),

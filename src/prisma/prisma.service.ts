@@ -21,17 +21,7 @@ export class PrismaService
     await this.$disconnect();
   }
 
-  /**
-   * Runs `fn` in a transaction that holds this user's sync lock.
-   *
-   * Every write to a user's synced rows (sync push, a finished prayer session
-   * creating a DayTrack, gap covers, inbox items, jobs) must go through here.
-   * The lock makes one user's `rev` numbers commit in order, so
-   * GET /sync/pull?since=<rev> never skips a row. See docs/backend.md section 3.
-   *
-   * `options` are Prisma's transaction options; long writers (a sync push of
-   * 500 changes) raise `timeout`, which also covers waiting for the lock.
-   */
+  // every write to synced rows must hold this lock so pull never skips a rev
   withUserSyncLock<T>(
     userId: string,
     fn: (tx: Prisma.TransactionClient) => Promise<T>,

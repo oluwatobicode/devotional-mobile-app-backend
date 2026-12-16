@@ -5,10 +5,7 @@ import {
   systemCampaignClock,
 } from './campaign-sender.service';
 
-/**
- * The staff campaign sender (block 5.6). Imported by the worker's `campaign-sender` job; tests
- * import it next to AppModule and pin `CAMPAIGN_CLOCK`. Needs Prisma (global).
- */
+// staff campaign sender; tests pin CAMPAIGN_CLOCK
 @Module({
   providers: [
     CampaignSenderService,

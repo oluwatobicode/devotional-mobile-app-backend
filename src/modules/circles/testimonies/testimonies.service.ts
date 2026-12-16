@@ -42,12 +42,7 @@ type TestimonyRow = Prisma.TestimonyGetPayload<{
 const notFound = () =>
   new AppException(HttpStatus.NOT_FOUND, ERROR.TESTIMONY_NOT_FOUND);
 
-/**
- * The testimony wall (block 4.8). Members only (CircleMemberGuard on every route). The two
- * texts are encrypted with the author's key (`circleTestimony.answered` / `.text`) and
- * decrypted only to show them to members of the circle. A hidden testimony (moderation, 5.5)
- * is left out of every list and can't be amened.
- */
+// testimony wall; texts encrypted with author's key, shown to members only
 @Injectable()
 export class TestimoniesService {
   constructor(
@@ -56,7 +51,7 @@ export class TestimoniesService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /** Newest first (`createdAt`, then id). Rows that don't decrypt are left out. */
+  // Newest first (`createdAt`, then id). Rows that don't decrypt are left out.
   async page(
     circleId: string,
     viewerId: string,
@@ -75,16 +70,12 @@ export class TestimoniesService {
     };
   }
 
-  /** Testimonies on the wall (not hidden): the app's "12 answered prayers". */
+  // Testimonies on the wall (not hidden): the app's "12 answered prayers".
   count(circleId: string): Promise<number> {
     return this.prisma.testimony.count({ where: { circleId, hiddenAt: null } });
   }
 
-  /**
-   * Shares a testimony, or updates the caller's own one with the same `pointId` (the app's
-   * `addTestimony`: answering the same prayer point again rewrites it, keeping its place and
-   * its amens). A new one tells everyone else in the circle (`answered`, no text).
-   */
+  // share a testimony, or rewrite the caller's own for the same point
   async create(
     m: CircleMembership,
     input: CreateTestimonyInput,
@@ -152,7 +143,7 @@ export class TestimoniesService {
     return { testimony: await this.one(circleId, id, userId), created };
   }
 
-  /** Author, or the circle's owner or an admin. Hard delete: the words are the author's. */
+  // Author, or the circle's owner or an admin. Hard delete: the words are the author's.
   async remove(m: CircleMembership, testimonyId: string): Promise<void> {
     const { circleId, userId } = m;
     if (!UUID_PATTERN.test(testimonyId)) throw notFound();
@@ -172,10 +163,7 @@ export class TestimoniesService {
     });
   }
 
-  /**
-   * Amen (`say: true`) or take it back (`false`), once per member: saying it twice, or taking
-   * back one never said, changes nothing. Returns the testimony with the new count.
-   */
+  // amen or take it back; idempotent
   async amen(
     m: CircleMembership,
     testimonyId: string,
@@ -202,7 +190,7 @@ export class TestimoniesService {
     return this.one(circleId, testimonyId, userId);
   }
 
-  /** One testimony as the viewer sees it. */
+  // One testimony as the viewer sees it.
   private async one(
     circleId: string,
     id: string,

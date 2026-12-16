@@ -1,9 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-/**
- * Swagger shapes for Google / Apple sign-in (documentation only). Validation
- * is the Zod schemas in social-auth.dto.ts.
- */
+// swagger shapes for social sign-in (docs only); validation in social-auth.dto.ts
 export class GoogleSignInBodyDto {
   @ApiProperty({
     description:

@@ -16,7 +16,7 @@ import {
   type CreateStaffArgs,
 } from './create-staff';
 
-/** `npm run admin:create -- --email … [--name …] [--role …] [--reset-totp]`. See create-staff.ts. */
+// npm run admin:create -- --email … [--name …] [--role …] [--reset-totp]
 @Module({ imports: [PrismaModule, RedisModule, CryptoModule] })
 class CreateStaffCliModule {}
 
@@ -85,7 +85,7 @@ async function main(): Promise<number> {
   }
 }
 
-/** One line from stdin; hidden while typed at a terminal. Never echoed or logged. */
+// One line from stdin; hidden while typed at a terminal. Never echoed or logged.
 function readPassword(prompt: string): Promise<string> {
   return new Promise((resolve) => {
     const rl = createInterface({
@@ -100,8 +100,7 @@ function readPassword(prompt: string): Promise<string> {
         rl as unknown as { _writeToOutput: (s: string) => void }
       )._writeToOutput = () => undefined;
     }
-    // Resolve before close(): it fires 'close' synchronously, which would
-    // otherwise settle the promise with an empty password first.
+    // resolve before close(): it fires 'close' synchronously
     rl.once('line', (line) => {
       resolve(line);
       if (process.stdin.isTTY) process.stdout.write('\n');

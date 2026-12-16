@@ -33,7 +33,7 @@ import {
 } from './admin-plans.dto';
 import { AdminPlansService } from './admin-plans.service';
 
-/** Reading plans (block 5.3). Content editors and super admins. */
+// Reading plans (block 5.3). Content editors and super admins.
 @ApiTags('admin: content')
 @Staff('CONTENT_EDITOR')
 @Controller('admin/plans')

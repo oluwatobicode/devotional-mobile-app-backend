@@ -4,7 +4,7 @@ import { SYNC_CLOCK, systemClock } from './sync.clock';
 import { SyncController } from './sync.controller';
 import { SyncService } from './sync.service';
 
-/** Sync push and pull (block 3.4a; private types in 3.4b). backend.md section 3. */
+// Sync push and pull (block 3.4a; private types in 3.4b). backend.md section 3.
 @Module({
   imports: [BoardModule],
   controllers: [SyncController],

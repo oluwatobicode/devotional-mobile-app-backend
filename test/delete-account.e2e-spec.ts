@@ -41,15 +41,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { REDIS_KEY_PREFIX, RedisService } from '../src/redis/redis.service';
 import type { AuthResult } from '../src/types/auth.types';
 
-/**
- * Block 2.7: DELETE /me. Real database, Redis, mail queue (log transport)
- * and AppleAuthService with a fake HTTP client (no calls to Apple); Google
- * and Apple identity tokens are fakes: the JSON of the profile they vouch for.
- *
- * "Every table" is found from Postgres itself: every foreign key that points
- * at "User". The test seeds a row for each one and fails if a new table with
- * a user relation is added without a row here, so it can't go unchecked.
- */
+// Block 2.7: DELETE /me; every FK to User gets a seeded row, so none goes unchecked
 
 jest.setTimeout(60_000);
 
@@ -84,7 +76,7 @@ class FakeGoogle {
   }
 }
 
-/** The real service (client secret, revoke request), with fake identity tokens. */
+// The real service (client secret, revoke request), with fake identity tokens.
 class TestApple extends AppleAuthService {
   verifyIdentityToken(identityToken: string): Promise<AppleProfile> {
     try {
@@ -99,7 +91,7 @@ class TestApple extends AppleAuthService {
   }
 }
 
-/** A foreign key column pointing at "User". */
+// A foreign key column pointing at "User".
 interface UserFk {
   table: string;
   column: string;
@@ -144,7 +136,7 @@ describe('Account: DELETE /me (e2e)', () => {
     return { email, auth: dataOf<AuthResult>(res) };
   }
 
-  /** A Google / Apple-only account (no password) with a session. */
+  // A Google / Apple-only account (no password) with a session.
   async function socialUser(
     provider: AuthProvider,
     appleRefreshToken?: string,
@@ -197,7 +189,7 @@ describe('Account: DELETE /me (e2e)', () => {
     return out;
   }
 
-  /** Rows the shared parents need (one set per run). */
+  // Rows the shared parents need (one set per run).
   const shared = {
     sermonId: `${RUN}-sermon`,
     planId: `${RUN}-plan`,
@@ -291,11 +283,7 @@ describe('Account: DELETE /me (e2e)', () => {
     ).id;
   }
 
-  /**
-   * A row in every table with a user relation, all for this one user (so
-   * deleting another user can't touch them). Returns the ids of rows that
-   * hang off the user's rows (verses of a point, a session's points, …).
-   */
+  // A row in every user-linked table for this user; returns ids of child rows
   async function seedUser(userId: string) {
     const tag = randomUUID();
     const enc = (text: string, ctx: string) =>
@@ -643,8 +631,7 @@ describe('Account: DELETE /me (e2e)', () => {
         'Report.reporterId',
       ]),
     );
-    // Same number as the relations to User in the Prisma schema, so the
-    // database list is complete (and nothing is missing a foreign key).
+    // Matches the Prisma relation count, so the database list is complete
     const { models } = (
       prisma as unknown as {
         _runtimeDataModel: {
@@ -667,13 +654,11 @@ describe('Account: DELETE /me (e2e)', () => {
     const mine = await seedUser(userId);
     await seedUser(other.auth.user.id);
 
-    // Every table with a user relation has a row for this user: a new
-    // table added without seeding a row here fails this line.
+    // Every user-linked table has a row: a new unseeded table fails here
     const before = await countsFor(userId);
     const missing = Object.entries(before).filter(([, n]) => n === 0);
     expect(missing).toEqual([]);
-    // Reports about this person (by someone else): deleted with the account
-    // (Phase 5 review). The other user's report about a circle stays.
+    // Reports about this person go with the account; others' circle reports stay
     await prisma.report.create({
       data: {
         reporterId: other.auth.user.id,
@@ -1010,8 +995,7 @@ describe('Account: DELETE /me (e2e)', () => {
         400,
         'CONFIRM_WITH_PROVIDER',
       );
-      // An empty body (or none) asks for a Google / Apple sign-in, not a
-      // password this account doesn't have.
+      // An empty body asks for a social sign-in, not a password it doesn't have
       const empty = await deleteMe(auth.accessToken, {});
       expectError(empty, 400, 'CONFIRM_WITH_PROVIDER');
       expect(errorOf(empty).message).toBe(
@@ -1182,8 +1166,7 @@ describe('Account: DELETE /me (e2e)', () => {
         attempts: 8,
         removeOnComplete: true,
       });
-      // Nothing in Redis holds the plain token.
-      // (keys() returns full names; the client adds its prefix again.)
+      // No Redis value holds the plain token (keys() returns prefixed names)
       const keys = (await redis.client.keys('*')).map((k) =>
         k.slice(REDIS_KEY_PREFIX.length),
       );

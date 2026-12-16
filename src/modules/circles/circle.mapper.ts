@@ -22,16 +22,16 @@ import {
 } from '../../types/circle.types';
 import type { Board, BoardExpectation } from './board/board.service';
 
-/** Family and group circles. */
+// Family and group circles.
 export const MAX_MEMBERS = 12;
-/** Prayer partner circles: just two people. */
+// Prayer partner circles: just two people.
 export const MAX_PARTNER_MEMBERS = 2;
 
 export function maxMembersFor(type: CircleType): number {
   return type === CircleType.PARTNER ? MAX_PARTNER_MEMBERS : MAX_MEMBERS;
 }
 
-/** The rule's `{minutes}` when a challenge has none (the app's `ruleText`). */
+// The rule's `{minutes}` when a challenge has none (the app's `ruleText`).
 const DEFAULT_RULE_MINUTES = 30;
 
 export const CIRCLE_CHALLENGE_SELECT = {
@@ -43,11 +43,7 @@ export const CIRCLE_CHALLENGE_SELECT = {
   minutes: true,
 } as const satisfies Prisma.ChallengeSelect;
 
-/**
- * Everything a circle response reads. Members are the ones still in the
- * circle, oldest first, with their name and nothing else from `User`: never
- * an email or anything private.
- */
+// circle select: members' names only, never email or anything private
 export const CIRCLE_SELECT = {
   id: true,
   name: true,
@@ -58,7 +54,7 @@ export const CIRCLE_SELECT = {
   challengeMinutes: true,
   createdAt: true,
   challenge: { select: CIRCLE_CHALLENGE_SELECT },
-  /** The live code (at most one: a partial unique index). Expired ones are hidden by toCircle. */
+  // The live code (at most one: a partial unique index). Expired ones are hidden by toCircle.
   invites: {
     where: { revokedAt: null },
     select: { code: true, expiresAt: true },
@@ -99,15 +95,7 @@ export const BADGE_FROM_DB: Record<CircleBadge, CircleBadgeId> = {
   [CircleBadge.ADMIN]: CIRCLE_BADGE.ADMIN,
 };
 
-/**
- * The circle's challenge as the app's `startChallenge` builds it: the
- * challenge's title as the label, its rule with the minutes filled in,
- * minutes only for prayer challenges, its length in days.
- *
- * `circleMinutes` is what the circle picked (`Circle.challengeMinutes`);
- * without it, the challenge's own default (the app's `ruleText` uses 30 when
- * the challenge has none).
- */
+// circle challenge as the app's startChallenge builds it
 export function toCircleChallenge(
   challenge: ChallengeRow,
   startedOn: Date,
@@ -128,10 +116,7 @@ export function toCircleChallenge(
   };
 }
 
-/**
- * The minutes to store for a challenge: only prayer challenges have them,
- * and only when the circle picked some.
- */
+// only prayer challenges store minutes, and only when picked
 export function minutesToStore(
   kind: ChallengeKind,
   minutes: number | undefined,
@@ -141,15 +126,12 @@ export function minutesToStore(
     : null;
 }
 
-/** The colour a member has, by their place in join order. */
+// The colour a member has, by their place in join order.
 export function colorAt(index: number) {
   return AVATAR_COLORS[index % AVATAR_COLORS.length];
 }
 
-/**
- * Colours go by join order, so everyone in a circle has a different one
- * (seven colours; the eighth member shares the first one's).
- */
+// colours by join order (seven, the eighth repeats)
 function toMember(
   row: MemberRow,
   index: number,
@@ -168,10 +150,7 @@ function toMember(
   };
 }
 
-/**
- * What `BoardService` needs to tell whether a cached board still fits this
- * circle row (the same challenge, start day, members and roles).
- */
+// what BoardService needs to check a cached board still fits
 export function boardExpectation(row: CircleRow): BoardExpectation {
   return {
     id: row.id,
@@ -195,24 +174,21 @@ export function toNotify(row: {
   };
 }
 
-/** Same defaults as `CircleMember` and the app's `createCircle`. */
+// Same defaults as `CircleMember` and the app's `createCircle`.
 const DEFAULT_NOTIFY: CircleNotify = {
   finishes: true,
   nudges: true,
   evening: false,
 };
 
-/** Who is looking: their user id and time zone (for the invite's expiry day). */
+// Who is looking: their user id and time zone (for the invite's expiry day).
 export interface CircleViewer {
   userId: string;
   timeZone?: string | null;
   now?: Date;
 }
 
-/**
- * The circle's live invite code and its last day on the viewer's calendar,
- * or `null`s when there is none or it has expired.
- */
+// live invite code and last day, or nulls
 export function toInvite(
   invite: { code: string; expiresAt: Date } | undefined,
   viewer: Omit<CircleViewer, 'userId'>,
@@ -227,11 +203,7 @@ export function toInvite(
   };
 }
 
-/**
- * The last day a code works, on the viewer's calendar: the day of the
- * moment it expires (a code made at 10:00 on the 15th stops at 10:00 on the
- * 22nd, so the app's "expires in 7 days" holds).
- */
+// a code's last day on the viewer's calendar
 export function inviteLastDay(
   expiresAt: Date,
   timeZone?: string | null,
@@ -239,12 +211,7 @@ export function inviteLastDay(
   return localToday(timeZone ?? undefined, expiresAt);
 }
 
-/**
- * A circle in the app's shape, as the viewer (a member) sees it. Only the
- * viewer's own `notify` switches are included. Every member sees the live
- * invite code (the app lets anyone in the circle share it); only owners and
- * admins can renew it.
- */
+// circle as a member sees it; only own notify switches
 export function toCircle(
   row: CircleRow,
   viewer: string | CircleViewer,
@@ -257,9 +224,7 @@ export function toCircle(
   let partner: PartnerInfo | null = null;
   if (row.type === CircleType.PARTNER) {
     const other = row.members.find((m) => m.userId !== viewerId);
-    // Board (4.6): the shared streak and what the partner did today. `focus`
-    // stays "": the app has no daily focus outside its sample data (it hides
-    // the card when empty).
+    // board: shared streak and partner's today; focus stays ""
     const otherStatus = other
       ? board?.members.find((m) => m.userId === other.userId)
       : undefined;
@@ -269,8 +234,7 @@ export function toCircle(
       focus: '',
       todayTracks: otherStatus?.todayTracks ?? [],
     };
-    // 4.7: the partner (the only other member) stood in the gap for the viewer on the
-    // viewer's today or yesterday. No note is kept with a cover.
+    // partner stood in the gap for the viewer today or yesterday
     const mine = other
       ? board?.members.find((m) => m.userId === viewerId)
       : undefined;

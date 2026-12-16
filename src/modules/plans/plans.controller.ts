@@ -18,14 +18,10 @@ import { ReadingPlanListResponseDto } from './dto/reading-plan.dto';
 import { PlansService } from './plans.service';
 
 const CACHE_CONTROL = 'public, max-age=300';
-/** `/plans/mine` is the caller's own: no shared caches, always checked (ETag still works). */
+// `/plans/mine` is the caller's own: no shared caches, always checked (ETag still works).
 const MINE_CACHE_CONTROL = 'private, no-cache';
 
-/**
- * The reading plans (block 4.1a): the backend owns them, the app caches this list and keeps
- * its bundled file only as the first-launch fallback. Public and not rate limited, like
- * /sermons. The ETag is a hash of the body, so any edit (or hiding a plan) changes it.
- */
+// reading plans: public, not rate limited; etag is a hash of the body
 @ApiTags('plans')
 @Controller('plans')
 export class PlansController {
@@ -73,7 +69,7 @@ export class PlansController {
   }
 }
 
-/** Sets `ETag` and `Cache-Control`; a matching `If-None-Match` gets 304 and no body. */
+// Sets `ETag` and `Cache-Control`; a matching `If-None-Match` gets 304 and no body.
 function withEtag(
   plans: ReadingPlan[],
   ifNoneMatch: string | undefined,

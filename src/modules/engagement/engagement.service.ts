@@ -14,42 +14,38 @@ import {
   engagementZone,
 } from './engagement-rules';
 
-/** The job's "now". A provider so tests can pin it; everywhere else the real clock. */
+// The job's "now". A provider so tests can pin it; everywhere else the real clock.
 export const ENGAGEMENT_CLOCK = Symbol('ENGAGEMENT_CLOCK');
 export type EngagementClock = () => Date;
 export const systemEngagementClock: EngagementClock = () => new Date();
 
-/** Users read, computed and written per batch. */
+// Users read, computed and written per batch.
 export const ENGAGEMENT_PAGE_SIZE = 1000;
 
-/**
- * Days of history loaded per batch, before the earliest local today in it. Covers the 30-day
- * window and almost every streak; a user whose streak reaches further back gets their whole
- * history loaded on its own (`fullHistory` in the result).
- */
+// days of history per batch; longer streaks load full history
 export const ENGAGEMENT_HISTORY_DAYS = 62;
 
 export type SegmentCounts = Record<EngagementSegment, number>;
 
 export interface EngagementResult {
-  /** Users computed and written. */
+  // Users computed and written.
   users: number;
-  /** Batches. */
+  // Batches.
   batches: number;
-  /** Users whose streak went past the loaded window, so their whole history was read. */
+  // Users whose streak went past the loaded window, so their whole history was read.
   fullHistory: number;
-  /** Users skipped because they were deleted while the batch ran. */
+  // Users skipped because they were deleted while the batch ran.
   skipped: number;
-  /** Users per segment after this run. */
+  // Users per segment after this run.
   segments: SegmentCounts;
 }
 
 export interface SegmentOverview {
-  /** Users per segment. Users with no row yet (they signed up after the last run) count as NEW. */
+  // Users per segment. Users with no row yet (they signed up after the last run) count as NEW.
   counts: SegmentCounts;
-  /** All users (the sum of `counts`). */
+  // All users (the sum of `counts`).
   total: number;
-  /** When the newest row was computed; null before the first run. */
+  // When the newest row was computed; null before the first run.
   computedAt: Date | null;
 }
 
@@ -68,30 +64,11 @@ const emptyCounts = (): SegmentCounts => ({
   LAPSED: 0,
 });
 
-/**
- * The daily `engagement` job's work (block 5.1, backend.md §19 "Engagement", §14): fills
- * `UserEngagement` for every user: last active day, segment, streak, active days in the last 30
- * and tracks used. The rules are in `engagement-rules.ts`.
- *
- * **Scale.** Users are read in batches of 1,000 (keyset on id), never all at once. Per batch:
- * one user query (with their plan), one query for the latest active day per user (an index seek
- * each), one for the active days of the last ~2 months grouped per day, one for grace days in the
- * same window; then one upsert for the whole batch. Users whose streak reaches the window's start
- * get their whole history read in one more query for just them.
- *
- * **Idempotent.** Each row is a function of the user's rows and `now`, written with an upsert:
- * running twice (a retry, a run started by hand) gives the same rows. Every run rewrites every
- * row, so `updatedAt` is when it was last computed.
- *
- * **Deleted users.** Rows cascade with the user. The upsert joins `User` with `FOR KEY SHARE`,
- * so a user deleted while their batch runs is skipped instead of failing the batch.
- *
- * Logs counts only, never ids or emails.
- */
+// daily engagement job: batched, idempotent upserts; logs counts only
 @Injectable()
 export class EngagementService {
   private readonly logger = new Logger('Engagement');
-  /** Users per batch; tests lower it to cover paging. */
+  // Users per batch; tests lower it to cover paging.
   pageSize = ENGAGEMENT_PAGE_SIZE;
 
   constructor(
@@ -99,7 +76,7 @@ export class EngagementService {
     @Inject(ENGAGEMENT_CLOCK) private readonly clock: EngagementClock,
   ) {}
 
-  /** Recomputes every user's row. Safe to run twice; a run started by hand does the same. */
+  // Recomputes every user's row. Safe to run twice; a run started by hand does the same.
   async run(now: Date = this.clock()): Promise<EngagementResult> {
     const started = Date.now();
     const result: EngagementResult = {
@@ -141,7 +118,7 @@ export class EngagementService {
     return result;
   }
 
-  /** Users per segment, for the admin overview (5.6) and campaigns to a segment. */
+  // Users per segment, for the admin overview (5.6) and campaigns to a segment.
   async segmentCounts(
     options: { excludeStaff?: boolean } = {},
   ): Promise<SegmentOverview> {
@@ -170,7 +147,7 @@ export class EngagementService {
     return { counts, total, computedAt };
   }
 
-  /** Computes one batch's rows (no writes). */
+  // Computes one batch's rows (no writes).
   private async computeBatch(
     users: UserRow[],
     now: Date,
@@ -236,7 +213,7 @@ export class EngagementService {
     return rows;
   }
 
-  /** The latest day with any `DayTrack`, per user (one index seek each). */
+  // The latest day with any `DayTrack`, per user (one index seek each).
   private async lastActive(ids: string[]): Promise<Map<string, LocalDate>> {
     const rows = await this.prisma.$queryRaw<{ id: string; day: string }[]>`
       SELECT u.id, d."localDate"::text AS day
@@ -250,7 +227,7 @@ export class EngagementService {
     return new Map(rows.map((r) => [r.id, r.day]));
   }
 
-  /** Days with ticks on or after `from` (all of them when null), with that day's tracks. */
+  // Days with ticks on or after `from` (all of them when null), with that day's tracks.
   private async activeDays(
     ids: string[],
     from: LocalDate | null,
@@ -272,7 +249,7 @@ export class EngagementService {
     return byUser;
   }
 
-  /** Grace days on or after `from` (all of them when null). */
+  // Grace days on or after `from` (all of them when null).
   private async graceDays(
     ids: string[],
     from: LocalDate | null,
@@ -291,11 +268,7 @@ export class EngagementService {
     return byUser;
   }
 
-  /**
-   * One upsert for the batch. Users deleted since they were read are skipped (the join with
-   * `User` takes `FOR KEY SHARE`, so a delete in progress is waited for and then the row is
-   * left out, rather than failing the batch on the foreign key). Returns the written rows' segments.
-   */
+  // one upsert per batch; users deleted meanwhile are skipped
   private async write(
     rows: (EngagementValues & { userId: string })[],
     now: Date,
@@ -327,14 +300,14 @@ export class EngagementService {
   }
 }
 
-/** `AND "localDate" >= from`, or nothing when the whole history is wanted. */
+// `AND "localDate" >= from`, or nothing when the whole history is wanted.
 function since(from: LocalDate | null): Prisma.Sql {
   return from === null
     ? Prisma.empty
     : Prisma.sql`AND "localDate" >= ${from}::date`;
 }
 
-/** The stored fields only. */
+// The stored fields only.
 function pick(v: EngagementValues): EngagementValues {
   return {
     lastActiveOn: v.lastActiveOn,

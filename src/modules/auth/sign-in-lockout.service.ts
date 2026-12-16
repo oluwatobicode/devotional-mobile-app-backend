@@ -10,12 +10,7 @@ import {
   SIGN_IN_MAX_FAILURES,
 } from './auth.constants';
 
-/**
- * Sign-in lockout: 5 failed sign-ins for the same email from the same IP
- * pause sign-in for that pair for 15 minutes (`429 TOO_MANY_ATTEMPTS`).
- * Keyed by email + IP so a stranger can't lock someone out from elsewhere.
- * The email is hashed in the key: no addresses in Redis key names.
- */
+// lockout: 5 fails per email+ip pause 15 min; email hashed in the key
 @Injectable()
 export class SignInLockoutService {
   constructor(private readonly redis: RedisService) {}
@@ -24,13 +19,7 @@ export class SignInLockoutService {
     return REDIS_KEYS.signInFails(sha256(email), ip);
   }
 
-  /**
-   * Counts this sign-in try and throws 429 while the pair is locked. Called
-   * before the password is checked, so parallel tries can't slip past the
-   * limit; a successful sign-in clears the count (`clear`). Failures are
-   * counted over 15 minutes from the first; the 5th restarts the 15 minutes,
-   * so the pause is always a full 15 minutes.
-   */
+  // count the try before the password check; throws 429 while locked
   async beginAttempt(email: string, ip: string): Promise<void> {
     const secondsLeft = await countAttempt(
       this.redis.client,
@@ -41,12 +30,12 @@ export class SignInLockoutService {
     if (secondsLeft > 0) throw lockedException(secondsLeft);
   }
 
-  /** A successful sign-in forgets earlier failures. */
+  // A successful sign-in forgets earlier failures.
   async clear(email: string, ip: string): Promise<void> {
     await this.redis.client.del(this.key(email, ip));
   }
 
-  /** A password reset forgets the email's failures from every IP. */
+  // A password reset forgets the email's failures from every IP.
   async clearForEmail(email: string): Promise<void> {
     // SCAN ignores the client's keyPrefix: match and strip it by hand.
     const match = `${REDIS_KEY_PREFIX}${REDIS_KEYS.signInFails(sha256(email), '*')}`;
@@ -69,7 +58,7 @@ export class SignInLockoutService {
   }
 }
 
-/** 429 TOO_MANY_ATTEMPTS saying how long to wait. Also used by change password (2.6). */
+// 429 TOO_MANY_ATTEMPTS saying how long to wait. Also used by change password (2.6).
 export function lockedException(secondsLeft: number): AppException {
   const minutes = Math.max(1, Math.ceil(secondsLeft / 60));
   return new AppException(HttpStatus.TOO_MANY_REQUESTS, {

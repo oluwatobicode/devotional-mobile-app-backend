@@ -1,19 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 
-/** Items per page of GET /v1/me/inbox. */
+// Items per page of GET /v1/me/inbox.
 export const INBOX_PAGE_DEFAULT = 20;
 export const INBOX_PAGE_MAX = 50;
 
 const CURSOR_MESSAGE = 'That page link has expired. Please refresh.';
 
-/** Where a page ends: the last item's `createdAt` and `id` (newest first, id breaks ties). */
+// Where a page ends: the last item's `createdAt` and `id` (newest first, id breaks ties).
 export interface InboxCursor {
   createdAt: Date;
   id: string;
 }
 
-/** Opaque to the app: base64url of `{ t, i }`. */
+// Opaque to the app: base64url of `{ t, i }`.
 export function encodeInboxCursor(cursor: InboxCursor): string {
   return Buffer.from(
     JSON.stringify({ t: cursor.createdAt.toISOString(), i: cursor.id }),
@@ -38,7 +38,7 @@ export function decodeInboxCursor(raw: string): InboxCursor | null {
   }
 }
 
-/** GET /v1/me/inbox?cursor=…&limit=…. Unknown keys are dropped. */
+// GET /v1/me/inbox?cursor=…&limit=…. Unknown keys are dropped.
 export const inboxQuerySchema = z.object({
   cursor: z
     .string()

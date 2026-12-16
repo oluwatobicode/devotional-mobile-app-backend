@@ -1,24 +1,4 @@
-/**
- * Turns a YouTube title into what the app shows. Pure: no I/O.
- *
- *   "THE SURE MERCIES OF DAVID | WOFBEC 2026 | APOSTLE EMMANUEL IREN"
- *   → { title: "The Sure Mercies of David", event: "WOFBEC 2026",
- *       preacher: "Apostle Emmanuel Iren", seriesKey: "WOFBEC 2026" }
- *
- * Rules (lamb-app/docs/backend.md §1.1):
- * - Split on `|`. The first part is the title; the last part is the preacher
- *   (always with 3+ parts; with 2 parts only when it starts with a title such
- *   as "Apostle" or "Pastor", otherwise it is the event). A middle part is the
- *   event / conference.
- * - Hashtags (`#shorts`, `#cci`) are removed. A title that is nothing but
- *   hashtags keeps its words instead ("#Grace #Faith" → "Grace Faith").
- * - ALL CAPS parts become Title Case: small words lower case unless first,
- *   last or next to a colon; known acronyms (PH, WOFBEC…) stay upper case;
- *   "1ST" → "1st". Parts already in mixed case are kept as written.
- * - "Part N" stays in the title and sets `part`.
- * - `seriesKey` is the event if there is one, otherwise the title before
- *   "Part N". The sync only keeps it as `series` when 2+ sermons share it.
- */
+// youtube title → title, event, preacher, series key
 
 export interface CleanedTitle {
   title: string;
@@ -138,11 +118,7 @@ export function cleanTitle(raw: string): CleanedTitle {
   return result;
 }
 
-/**
- * For a title with nothing left once hashtags are removed (e.g. "#Grace
- * #Faith"): the raw title without `#` and `|`, or the raw title itself, so a
- * sermon never has an empty title.
- */
+// fallback so a sermon never has an empty title
 function fallbackTitle(raw: string): string {
   const plain = raw
     .replace(/[#|｜]/g, ' ')
@@ -151,7 +127,7 @@ function fallbackTitle(raw: string): string {
   return plain || raw;
 }
 
-/** Removes hashtags and squashes spaces. */
+// Removes hashtags and squashes spaces.
 function tidy(text: string): string {
   return text
     .replace(/(^|\s)#[\p{L}\p{N}_]+/gu, ' ')
@@ -164,7 +140,7 @@ function parsePartNumber(text: string): number | undefined {
   return ROMAN[text.toLowerCase()];
 }
 
-/** Title Case for ALL CAPS text; text that already has lower case is kept. */
+// Title Case for ALL CAPS text; text that already has lower case is kept.
 export function toTitleCase(text: string): string {
   if (/\p{Ll}/u.test(text)) return text;
 

@@ -25,7 +25,7 @@ import {
 import { newUserData } from './new-user';
 import type { SessionDevice } from './session.service';
 
-/** Name for a new account when the provider gives none (Apple after the first try). */
+// Name for a new account when the provider gives none (Apple after the first try).
 export const FALLBACK_NAME = 'Friend';
 
 const LABEL: Record<AuthProvider, string> = {
@@ -33,15 +33,15 @@ const LABEL: Record<AuthProvider, string> = {
   APPLE: 'Apple',
 };
 
-/** A person the provider vouched for, in one shape for both providers. */
+// A person the provider vouched for, in one shape for both providers.
 interface VerifiedIdentity {
   provider: AuthProvider;
-  /** The provider's stable user id (`sub`). */
+  // The provider's stable user id (`sub`).
   sub: string;
   email?: string;
-  /** The provider says it checked this email. */
+  // The provider says it checked this email.
   emailVerified: boolean;
-  /** For a new account only; never overwrites an existing name. */
+  // For a new account only; never overwrites an existing name.
   name?: string;
 }
 
@@ -51,18 +51,7 @@ interface Resolved {
   how: 'returning' | 'linked' | 'created';
 }
 
-/**
- * Google and Apple sign-in (docs/backend.md section 6, block 2.5):
- *
- * 1. a known identity (provider + sub) signs in its user;
- * 2. a new identity whose email has an account links to it only when both
- *    sides verified the email; otherwise ACCOUNT_EXISTS;
- * 3. otherwise a new account is made (no password), only when the provider
- *    verified the email (SOCIAL_EMAIL_UNVERIFIED otherwise).
- *
- * Every path ends in AuthService.startSession, so the response is the same as
- * email sign-in.
- */
+// social sign-in: known identity, link if both verified, else new verified account
 @Injectable()
 export class SocialAuthService {
   private readonly logger = new Logger(SocialAuthService.name);
@@ -137,7 +126,7 @@ export class SocialAuthService {
     return this.auth.startSession(user, device);
   }
 
-  /** Finds, links or creates the user for a verified identity. */
+  // Finds, links or creates the user for a verified identity.
   private async resolve(
     identity: VerifiedIdentity,
     timezone: string | undefined,
@@ -169,8 +158,7 @@ export class SocialAuthService {
         select: APP_USER_SELECT,
       });
       if (existing) {
-        // Both sides must have verified the address, or someone could sign up
-        // with another person's email and wait for their Google sign-in.
+        // link only if both sides verified the email, or accounts could be hijacked
         if (!identity.emailVerified || !existing.emailVerifiedAt) {
           throw accountExists(provider);
         }
@@ -182,9 +170,7 @@ export class SocialAuthService {
         return { user: existing, identityId: linked.id, how: 'linked' };
       }
 
-      // A new account takes the address only if the provider checked it:
-      // otherwise anyone could hold someone else's email, and its owner could
-      // then never sign up, reset or link.
+      // new account only with a provider-verified email, or emails could be squatted
       if (!identity.emailVerified) throw emailUnverified(provider);
 
       const created = await this.prisma.user.create({
@@ -203,8 +189,7 @@ export class SocialAuthService {
       const { identities, ...user } = created;
       return { user, identityId: identities[0].id, how: 'created' };
     } catch (err) {
-      // The same person signing in twice at once (or sign-up racing with this):
-      // the loser's write hits a unique index. Look again once.
+      // concurrent sign-in lost on a unique index: look again once
       if (!retried && isUniqueViolation(err)) {
         return this.resolve(identity, timezone, true);
       }
@@ -212,13 +197,7 @@ export class SocialAuthService {
     }
   }
 
-  /**
-   * Swaps Apple's authorization code for a refresh token and stores it
-   * encrypted with the user's key. A failure here never blocks sign-in: the
-   * person proved who they are with the identity token, and Apple sends a new
-   * code on their next sign-in. Without a stored token the link can't be
-   * revoked on deletion, so it's logged as a warning.
-   */
+  // store apple refresh token encrypted; failure never blocks sign-in, just warns
   private async storeAppleRefreshToken(
     userId: string,
     identityId: string,

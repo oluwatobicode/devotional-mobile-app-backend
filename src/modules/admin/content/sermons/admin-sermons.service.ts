@@ -37,7 +37,7 @@ import type {
   TodaySermonPut,
 } from './admin-sermons.dto';
 
-/** Fixed id of the staff "run now" sync job (one at a time). */
+// Fixed id of the staff "run now" sync job (one at a time).
 export const SERMON_SYNC_RUN_NOW_JOB_ID = 'sermon-sync-run-now';
 
 @Injectable()
@@ -90,10 +90,7 @@ export class AdminSermonsService {
     return toAdminSermon(await this.find(id));
   }
 
-  /**
-   * Staff edits (docs/backend.md §19): a field set here is marked `ADMIN`, so the weekly sync
-   * keeps it; `auto` hands fields back to the sync.
-   */
+  // staff edits are marked ADMIN so the sync keeps them; auto hands back
   async update(
     id: string,
     patch: AdminSermonPatch,
@@ -165,7 +162,7 @@ export class AdminSermonsService {
     ]);
   }
 
-  /** "Run now": adds a `run-now` job to the worker's sermon-sync queue. */
+  // "Run now": adds a `run-now` job to the worker's sermon-sync queue.
   runNow(): Promise<QueuedJob> {
     return queueRunNow(
       this.queue,
@@ -195,7 +192,7 @@ export class AdminSermonsService {
     };
   }
 
-  /** Sets today's sermon: one in the app's list, on one day or until cleared. */
+  // Sets today's sermon: one in the app's list, on one day or until cleared.
   async setTodaySermon(
     body: TodaySermonPut,
     req: AppRequest,
@@ -234,7 +231,7 @@ export class AdminSermonsService {
     return this.todaySermon();
   }
 
-  /** Back to the app's daily cycle. */
+  // Back to the app's daily cycle.
   async clearTodaySermon(req: AppRequest): Promise<void> {
     const { count } = await this.prisma.appSetting.deleteMany({
       where: { key: TODAY_SERMON_SETTING },
@@ -263,7 +260,7 @@ function isVisible(row: SermonRow): boolean {
   );
 }
 
-/** The stored pick (a bare id from before 5.3, or `{ id, date }`). */
+// The stored pick (a bare id from before 5.3, or `{ id, date }`).
 function readPick(
   value: unknown,
 ): { sermonId: string; date: string | null } | null {

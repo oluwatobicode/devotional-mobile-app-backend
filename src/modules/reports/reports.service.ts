@@ -29,7 +29,7 @@ import {
 const error = (status: HttpStatus, e: (typeof ERROR)[keyof typeof ERROR]) =>
   new AppException(status, e);
 
-/** What a reporter can't see answers exactly like what doesn't exist (ids can't be probed). */
+// What a reporter can't see answers exactly like what doesn't exist (ids can't be probed).
 const NOT_FOUND: Record<ReportTarget, () => AppException> = {
   TESTIMONY: () => error(HttpStatus.NOT_FOUND, ERROR.TESTIMONY_NOT_FOUND),
   CIRCLE_REQUEST: () => error(HttpStatus.NOT_FOUND, ERROR.REQUEST_NOT_FOUND),
@@ -47,24 +47,7 @@ type ReportRow = {
   createdAt: Date;
 };
 
-/**
- * `POST /v1/reports` (block 5.5, docs/backend.md section 19 "Reporting in the app").
- *
- * - **Who may report what:** only what the reporter can see. A testimony or request: a
- *   current member of its circle, and not hidden (hidden reads as gone, as in 4.8). A
- *   circle: a current member. A person: someone who shares a circle with them now.
- *   Anything else answers like a missing item (`404 TESTIMONY_NOT_FOUND` /
- *   `REQUEST_NOT_FOUND` / `CIRCLE_NOT_FOUND` / `MEMBER_NOT_FOUND`), so ids can't be probed.
- * - **Not your own:** yourself, your own testimony or request, a circle you own →
- *   `400 CANNOT_REPORT_OWN` (an owner deletes their own circle instead).
- * - **One open report per reporter and item**, under the item's advisory lock
- *   (`lockReportTarget`): reporting again while yours is open returns it (`200`, nothing
- *   changes, the note is not replaced). Once staff handle it, a new report is a new row.
- * - **Three distinct open reporters hide** a testimony or request (`hiddenAt`, written in
- *   the same transaction, with a `SYSTEM` audit row `report.auto-hide`). Circles and people
- *   are only flagged for review (the staff list's `flagged`): closing a circle or
- *   suspending someone takes a person's decision.
- */
+// report: only what you can see (else 404); 3 distinct reporters auto-hide posts
 @Injectable()
 export class ReportsService {
   constructor(
@@ -126,7 +109,7 @@ export class ReportsService {
     return { report: toReceipt(row), created };
   }
 
-  /** Throws unless `reporterId` may report the item (see the class comment). */
+  // Throws unless `reporterId` may report the item (see the class comment).
   private async assertCanReport(
     tx: Prisma.TransactionClient,
     reporterId: string,
@@ -149,8 +132,7 @@ export class ReportsService {
                 select: { circleId: true, userId: true },
               });
         if (!item) throw notFound();
-        // Membership under the circle's lock FOR SHARE (as a post does, 4.8): a removal
-        // that committed first is seen.
+        // re-read membership under the circle lock so a committed removal is seen
         if (!(await this.memberRow(tx, item.circleId, reporterId))) {
           throw notFound();
         }
@@ -181,7 +163,7 @@ export class ReportsService {
     }
   }
 
-  /** The reporter's current place in a circle that isn't closed, read under its lock FOR SHARE. */
+  // The reporter's current place in a circle that isn't closed, read under its lock FOR SHARE.
   private async memberRow(
     tx: Prisma.TransactionClient,
     circleId: string,
@@ -196,7 +178,7 @@ export class ReportsService {
     });
   }
 
-  /** At three distinct open reporters, hides the testimony or request (once). */
+  // At three distinct open reporters, hides the testimony or request (once).
   private async autoHide(
     tx: Prisma.TransactionClient,
     type: ReportTarget,

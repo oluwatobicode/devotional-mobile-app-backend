@@ -10,10 +10,10 @@ import type { Sermon, SermonList } from '../../types/sermon.types';
 import { SERMON_SELECT, toSermon } from './sermon.mapper';
 import { todaysSermonIndex } from './todays-sermon';
 
-/** `AppSetting` key holding the sermon id staff picked for today. */
+// `AppSetting` key holding the sermon id staff picked for today.
 export const TODAY_SERMON_SETTING = 'today_sermon';
 
-/** What the app may see: in the playlist, not hidden, playable in the app. */
+// What the app may see: in the playlist, not hidden, playable in the app.
 export const VISIBLE_SERMON: Prisma.SermonWhereInput = {
   orgId: null,
   removedAt: null,
@@ -55,13 +55,7 @@ export class SermonsService {
     return `"${createHash('sha256').update(seed).digest('base64url').slice(0, 27)}"`;
   }
 
-  /**
-   * `GET /v1/sermons/today?date=YYYY-MM-DD`: the sermon staff picked
-   * (`AppSetting` `today_sermon`) if it is still visible; otherwise the app's
-   * daily cycle through the newest-first list (see todays-sermon.ts), so the
-   * server and the app agree. `date` is the phone's local day; without it,
-   * today in Lagos.
-   */
+  // staff pick if still visible, else the app's daily cycle
   async today(date: LocalDate = localToday()): Promise<Sermon> {
     const pickedId = await this.pickedTodayId(date);
     if (pickedId) {
@@ -92,11 +86,7 @@ export class SermonsService {
     return toSermon(sermon);
   }
 
-  /**
-   * The setting's value is the sermon id, or `{ "id": "…", "date"?: "YYYY-MM-DD" }` (what the
-   * admin panel writes, block 5.3). With a `date`, the pick holds only on that local day;
-   * without one, until staff clear it.
-   */
+  // staff pick: sermon id, or { id, date } to hold only on that day
   private async pickedTodayId(date: LocalDate): Promise<string | undefined> {
     const setting = await this.prisma.appSetting.findUnique({
       where: { key: TODAY_SERMON_SETTING },
@@ -105,7 +95,7 @@ export class SermonsService {
   }
 }
 
-/** See `pickedTodayId`. Anything unexpected in the setting counts as no pick. */
+// See `pickedTodayId`. Anything unexpected in the setting counts as no pick.
 export function pickedSermonId(
   value: unknown,
   date: LocalDate,

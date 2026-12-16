@@ -3,22 +3,16 @@ import { z } from 'zod';
 
 const MEMBER_MESSAGE = 'Please choose someone in the circle.';
 
-/**
- * A member of the circle: their user id (what `Circle.members[].id` carries), or `"me"`,
- * which is always refused (`NOT_FOR_YOURSELF`) but reads better than "not found".
- */
+// member's user id, or "me" which is always refused
 const memberIdField = z
   .string(MEMBER_MESSAGE)
   .regex(/^[A-Za-z0-9_-]{1,64}$/, MEMBER_MESSAGE);
 
-/** POST /v1/circles/:id/nudges: the app's `nudge(id, memberId)`. Unknown keys are dropped. */
+// POST /v1/circles/:id/nudges: the app's `nudge(id, memberId)`. Unknown keys are dropped.
 export const nudgeSchema = z.object({ memberId: memberIdField });
 export type NudgeInput = z.infer<typeof nudgeSchema>;
 
-/**
- * POST /v1/circles/:id/gaps: the app's `standInGap(id, memberId)`, sent **after** the prayer
- * session it prayed is finished and pushed (sync `prayerSession`), with that session's id.
- */
+// stand in the gap: sent after the prayer session is finished and pushed
 export const gapSchema = z.object({
   memberId: memberIdField,
   sessionId: z

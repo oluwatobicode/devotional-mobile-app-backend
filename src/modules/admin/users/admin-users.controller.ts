@@ -43,20 +43,7 @@ import {
 } from './admin-users.dto';
 import { AdminUsersService, USER_AUDIT } from './admin-users.service';
 
-/**
- * Staff panel: users (block 5.4). Roles (SUPER_ADMIN always passes):
- *
- * | Route                               | Roles                       |
- * | ----------------------------------- | --------------------------- |
- * | `GET /users`, `GET /users/:id`      | SUPPORT, MODERATOR          |
- * | `POST /users/:id/sign-out-all`      | SUPPORT, MODERATOR          |
- * | `POST /users/:id/suspend`, `unsuspend` | MODERATOR                |
- * | `DELETE /users/:id`                 | MODERATOR                   |
- * | `PATCH /users/:id/staff-role`       | super admins only           |
- *
- * Acting on a staff member's account (sign out, suspend, delete) needs a super admin;
- * nobody suspends, deletes or changes the role of themselves (`staff-rules.ts`).
- */
+// staff users panel; acting on a staff account needs a super admin, never self
 @ApiTags('admin: users')
 @ApiNotFoundResponse({ description: 'USER_NOT_FOUND' })
 @Controller('admin/users')

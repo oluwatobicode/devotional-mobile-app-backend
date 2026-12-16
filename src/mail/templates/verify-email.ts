@@ -4,7 +4,7 @@ import { linkBlocks } from './link-blocks';
 
 export interface VerifyEmailData {
   name: string;
-  /** The raw verify token (only its hash is stored). Lives 24 hours. */
+  // The raw verify token (only its hash is stored). Lives 24 hours.
   token: string;
 }
 

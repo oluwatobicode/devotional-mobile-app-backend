@@ -16,7 +16,7 @@ import { welcomeEmail, type WelcomeData } from './welcome';
 
 export type { RenderedEmail } from './layout';
 
-/** What each template needs. Nothing else is ever put in a mail job. */
+// What each template needs. Nothing else is ever put in a mail job.
 export interface MailTemplateData {
   welcome: WelcomeData;
   'verify-email': VerifyEmailData;
@@ -29,10 +29,7 @@ export interface MailTemplateData {
 
 export type MailTemplate = keyof MailTemplateData;
 
-/**
- * The fields each template reads. MailService copies only these into the
- * job, so a caller passing a whole user object can't leak anything else.
- */
+// only these fields are copied into the job
 export const TEMPLATE_FIELDS: {
   [K in MailTemplate]: ReadonlyArray<keyof MailTemplateData[K]>;
 } = {
@@ -75,7 +72,7 @@ export function renderEmail<K extends MailTemplate>(
   return RENDERERS[template](data, config);
 }
 
-/** Copies only the fields the template uses, as strings. */
+// Copies only the fields the template uses, as strings.
 export function pickTemplateData<K extends MailTemplate>(
   template: K,
   data: MailTemplateData[K],

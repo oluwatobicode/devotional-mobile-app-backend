@@ -2,14 +2,10 @@ import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import Redis from 'ioredis';
 import { env } from '../config/env.validation';
 
-/** Every app key lives under this prefix, e.g. `lamba:session:{sid}`. */
+// Every app key lives under this prefix, e.g. `lamba:session:{sid}`.
 export const REDIS_KEY_PREFIX = 'lamba:';
 
-/**
- * Fail fast when Redis is slow or down, so callers (rate limiter, app-status
- * cache, sync lock) fall back at once instead of hanging the request. The
- * client keeps reconnecting in the background (ioredis default).
- */
+// fail fast when redis is slow so callers fall back at once
 export const REDIS_CLIENT_OPTIONS = {
   commandTimeout: 500,
   maxRetriesPerRequest: 1,
@@ -18,7 +14,7 @@ export const REDIS_CLIENT_OPTIONS = {
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
-  /** App client. Keys are written without the prefix: `session:{sid}`. */
+  // App client. Keys are written without the prefix: `session:{sid}`.
   readonly client: Redis;
 
   constructor() {

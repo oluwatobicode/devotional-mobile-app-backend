@@ -22,11 +22,7 @@ import { seedReadingPlans } from '../src/modules/plans/plans.seed';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
-/**
- * Block 3.4a: POST /v1/sync/push and GET /v1/sync/pull, against the real database and
- * Redis. Each user has two "phones" (two sessions). The sync clock is pinned to
- * 2026-12-13 11:00 in Lagos (users' default time zone) unless a test moves it.
- */
+// Block 3.4a: sync push and pull, two phones per user, clock pinned in Lagos
 
 jest.setTimeout(120_000);
 
@@ -40,7 +36,7 @@ type ErrorBody = { error: { code: string; message: string } };
 type Change = { type: string; op: string; data: Record<string, unknown> };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
-/** An ISO time `minutes` from the pinned now. */
+// An ISO time `minutes` from the pinned now.
 const T = (minutes: number) =>
   new Date(NOW.getTime() + minutes * 60_000).toISOString();
 
@@ -58,7 +54,7 @@ const dayTrack = (localDate: string, track: string) =>
   up('dayTrack', { localDate, track });
 const graceDay = (localDate: string) => up('graceDay', { localDate });
 let sessions = 0;
-/** A finished prayer session on that day: the only thing that ticks Prayer (3.4b). */
+// A finished prayer session on that day: the only thing that ticks Prayer (3.4b).
 const prayed = (date: string) =>
   up('prayerSession', {
     id: `${RUN}-ses-${++sessions}`,
@@ -69,7 +65,7 @@ const prayed = (date: string) =>
     finishedAt: `${date}T09:00:00.000Z`,
   });
 
-/** The row a change is about, so a list of changes can be folded into a state. */
+// The row a change is about, so a list of changes can be folded into a state.
 function rowKey({
   type,
   data: d,
@@ -102,7 +98,7 @@ function rowKey({
   }
 }
 
-/** What a phone ends up with after applying pulled changes in order (ids dropped: made on the server). */
+// A phone's state after applying pulled changes in order (ids dropped)
 function fold(changes: PullChange[]): Record<string, unknown> {
   const state: Record<string, unknown> = {};
   for (const c of changes) {
@@ -136,7 +132,7 @@ describe('Sync push and pull (e2e)', () => {
       .get('/v1/sync/pull')
       .query(limit ? { since, limit } : { since })
       .set('Authorization', `Bearer ${token}`);
-  /** Pulls every page from `since`; returns the changes and the final cursor. */
+  // Pulls every page from `since`; returns the changes and the final cursor.
   async function pullAll(
     token: string,
     since = '0',
@@ -159,7 +155,7 @@ describe('Sync push and pull (e2e)', () => {
       code,
     });
 
-  /** A user signed in on two phones. */
+  // A user signed in on two phones.
   async function newUser(): Promise<{
     userId: string;
     phoneA: string;
@@ -534,8 +530,7 @@ describe('Sync push and pull (e2e)', () => {
           up('chapterRead', { book, chapter: i + 1 }),
         );
 
-      // B pulls page by page from its cursor, over and over, while A and another user
-      // push big batches at the same time (taking revs from the same sequence).
+      // B pages from its cursor while A and another user push big batches
       let cursor = '0';
       const seen: PullChange[] = [];
       let pushing = true;

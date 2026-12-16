@@ -59,7 +59,7 @@ import { RequestsService } from './requests.service';
 const CIRCLE_ID = { name: 'id', format: 'uuid' } as const;
 const REQUEST_ID = { name: 'requestId', format: 'uuid' } as const;
 
-/** Circle prayer requests (block 4.8). Members only; anyone else gets 404 CIRCLE_NOT_FOUND. */
+// Circle prayer requests (block 4.8). Members only; anyone else gets 404 CIRCLE_NOT_FOUND.
 @ApiTags('circles')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })

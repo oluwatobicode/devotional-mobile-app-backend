@@ -8,9 +8,9 @@ import {
 } from '../content/admin-page';
 import { reasonField } from '../users/admin-users.dto';
 
-/** `GET /v1/admin/circles?q=&closed=&cursor=&limit=`: newest first. */
+// `GET /v1/admin/circles?q=&closed=&cursor=&limit=`: newest first.
 export const adminCircleListSchema = z.object({
-  /** Part of the name (any case), a whole circle id, or an invite code (any spelling). */
+  // Part of the name (any case), a whole circle id, or an invite code (any spelling).
   q: searchField,
   closed: booleanQuery.optional(),
   cursor: timeIdCursor,
@@ -18,11 +18,11 @@ export const adminCircleListSchema = z.object({
 });
 export type AdminCircleListQuery = z.output<typeof adminCircleListSchema>;
 
-/** `POST /circles/:id/close { reason }`: kept on the circle (`closedReason`), never shown to members. */
+// close reason stays on the circle, never shown to members
 export const closeCircleSchema = z.object({ reason: reasonField }).strict();
 export type CloseCircleInput = z.output<typeof closeCircleSchema>;
 
-/** `POST /circles/:id/transfer { userId }`: a current member. */
+// `POST /circles/:id/transfer { userId }`: a current member.
 export const transferCircleSchema = z
   .object({
     userId: z

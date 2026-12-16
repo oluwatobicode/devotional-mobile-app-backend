@@ -3,14 +3,7 @@ import type { z } from 'zod';
 import { ERROR } from '../constants/messages.config';
 import { AppException } from '../errors/app.exception';
 
-/**
- * Validates a body, query or param against a Zod schema.
- *
- *   @Post() create(@Body(new ZodValidationPipe(createCircleSchema)) dto: CreateCircleDto)
- *
- * The first issue's message is shown to the user, so write friendly messages
- * in the schemas (`z.string().min(1, 'Please add a name.')`).
- */
+// validate against a zod schema; the first issue's message reaches the user
 @Injectable()
 export class ZodValidationPipe<T extends z.ZodType> implements PipeTransform {
   constructor(private readonly schema: T) {}

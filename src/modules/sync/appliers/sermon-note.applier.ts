@@ -22,20 +22,7 @@ import { sermonIdField } from './sermon-progress.applier';
 export const MAX_NOTE_FIELD = 5000;
 export const MAX_NOTE_VERSES = 30;
 
-/**
- * The user's notes on a sermon, as the app's `SermonNote` plus the sermon id:
- * `{ sermonId, stoodOut, verses: ["Hebrews 11:1"], action, updatedAt }`. The app keeps them as
- * `sermons.notes: { [sermonId]: note }`. The app never deletes a note (it saves empty fields);
- * `op: "delete"` with `{ sermonId, updatedAt }` is accepted for when it does.
- *
- * Per sermon, the latest `updatedAt` wins the whole note. A delete leaves a tombstone with no
- * text, so an older edit can't bring the note back; on a tie the delete wins. The sermon must
- * exist.
- *
- * `stoodOut`, `action` and `verses` are encrypted with the user's key. The verses are typed
- * freely in the app (any text), so they are user-written text too: stored as one encrypted
- * list. Empty fields are stored as nothing and come back as "" / [].
- */
+// sermon note: latest updatedAt wins; delete tombstones; fields encrypted
 const ref = { sermonId: sermonIdField, updatedAt: timeField };
 export const sermonNoteChangeSchema = z.discriminatedUnion('op', [
   z.object({
@@ -56,14 +43,14 @@ export const sermonNoteChangeSchema = z.discriminatedUnion('op', [
 ]);
 export type SermonNoteChange = z.output<typeof sermonNoteChangeSchema>;
 
-/** The columns a winning edit (or delete) sets. */
+// The columns a winning edit (or delete) sets.
 interface NoteFields {
   stoodOutEnc: Bytes | null;
   versesEnc: Bytes | null;
   actionEnc: Bytes | null;
   updatedAt: Date;
   deletedAt: Date | null;
-  /** The server's time the delete was stored (cleanup counts its 90 days from it). */
+  // The server's time the delete was stored (cleanup counts its 90 days from it).
   tombstonedAt: Date | null;
 }
 

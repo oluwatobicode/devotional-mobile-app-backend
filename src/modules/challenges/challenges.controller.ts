@@ -16,10 +16,7 @@ import { ChallengesService } from './challenges.service';
 
 const CACHE_CONTROL = 'public, max-age=300';
 
-/**
- * The challenge templates circles pick from (block 4.1). Public and not rate limited, like
- * /sermons. The ETag is a hash of the body, so any edit changes it.
- */
+// challenge templates: public, not rate limited, etag is a body hash
 @ApiTags('challenges')
 @Controller('challenges')
 export class ChallengesController {

@@ -3,22 +3,15 @@ import { cleanTitle } from './title-cleaner';
 import { guessTopic } from './topic-guesser';
 import type { YoutubeVideo } from './youtube.provider';
 
-/**
- * Pure rules behind the sermon sync (docs/backend.md §10, steps 3, 4 and 7).
- * No I/O, so they are unit tested directly.
- */
+// pure sermon sync rules
 
-/**
- * A Short is under a minute, or tagged #shorts (title or description, any
- * case) and no longer than YouTube's 3-minute Shorts limit. A long sermon
- * whose description mentions #shorts is kept.
- */
+// a short: under a minute, or #shorts and at most 3 minutes
 export const MIN_SERMON_SECONDS = 60;
 export const MAX_SHORT_SECONDS = 180;
 
 export type SkipReason = 'private' | 'short' | 'live';
 
-/** Why a video is left out of the sermon list, or null to keep it. */
+// Why a video is left out of the sermon list, or null to keep it.
 export function skipReason(video: YoutubeVideo): SkipReason | null {
   if (video.privacyStatus === 'private') return 'private';
   if (video.liveBroadcastContent && video.liveBroadcastContent !== 'none') {
@@ -34,7 +27,7 @@ export function skipReason(video: YoutubeVideo): SkipReason | null {
   return null;
 }
 
-/** What the sync wants a Sermon row to look like. */
+// What the sync wants a Sermon row to look like.
 export interface SermonRow {
   id: string;
   rawTitle: string;
@@ -54,15 +47,11 @@ export interface BuildResult {
 }
 
 export interface BuildOptions {
-  /** Sermons an admin hid (known at sync time): not counted towards a series. */
+  // Sermons an admin hid (known at sync time): not counted towards a series.
   hiddenIds?: ReadonlySet<string>;
 }
 
-/**
- * Videos → sermon rows. Skips private, live and Shorts; keeps non-embeddable
- * ones (flagged). `series` is only set when 2 or more sermons the app will
- * see share it: embeddable, and not hidden by an admin when the sync runs.
- */
+// videos → sermon rows; skip private, live and shorts; series needs 2+ visible
 export function buildSermonRows(
   videos: YoutubeVideo[],
   { hiddenIds = new Set<string>() }: BuildOptions = {},

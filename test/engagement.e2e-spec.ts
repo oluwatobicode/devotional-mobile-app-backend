@@ -31,12 +31,7 @@ import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { WorkerModule } from '../src/worker.module';
 
-/**
- * Block 5.1: the daily engagement job. The clock is pinned (ENGAGEMENT_CLOCK) at 03:00 WAT on
- * 15 March 2026, when it is still 14 March in Los Angeles. Activity is written straight to the
- * database. The job reads every user in the test database (other files leave theirs), so the
- * checks look at this file's users and compare totals with the user count.
- */
+// Block 5.1: engagement job, clock pinned to 15 Mar 03:00 WAT (14th in LA)
 
 jest.setTimeout(60_000);
 
@@ -44,7 +39,7 @@ const DOMAIN = '@engagement-e2e.test';
 const RUN = Date.now().toString(36);
 const LAGOS = 'Africa/Lagos';
 const LA = 'America/Los_Angeles';
-/** 03:00 WAT (02:00 UTC) on 15 March 2026; 19:00 on 14 March in Los Angeles. */
+// 03:00 WAT (02:00 UTC) on 15 March 2026; 19:00 on 14 March in Los Angeles.
 const NOW = new Date('2026-03-15T02:00:00Z');
 const TODAY = '2026-03-15';
 const LA_TODAY = '2026-03-14';
@@ -113,7 +108,7 @@ describe('Engagement job (e2e)', () => {
     await prisma.dayTrack.createMany({ data });
   }
 
-  /** `count` days ending on `last`. */
+  // `count` days ending on `last`.
   const run = (last: string, count: number): string[] =>
     Array.from({ length: count }, (_, i) => addDays(last, -i));
 

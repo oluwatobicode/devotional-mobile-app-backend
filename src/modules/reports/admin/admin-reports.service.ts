@@ -61,7 +61,7 @@ import {
   removeMemberByStaff,
 } from '../../circles/staff-actions';
 
-/** Reports listed on one item's detail page. */
+// Reports listed on one item's detail page.
 const DETAIL_REPORTS_MAX = 100;
 
 const reportNotFound = () =>
@@ -86,7 +86,7 @@ interface GroupRow {
   reportId: string;
 }
 
-/** A testimony or request as moderation sees it (no text). */
+// A testimony or request as moderation sees it (no text).
 interface ContentRow {
   id: string;
   circleId: string;
@@ -94,21 +94,7 @@ interface ContentRow {
   hiddenAt: Date | null;
 }
 
-/**
- * The staff side of reports (block 5.5, docs/backend.md section 19), `/v1/admin/reports`,
- * moderators and super admins:
- *
- * - **list:** reports with one status, grouped by the item they are about, newest activity
- *   first, with counts per item (reports, distinct reporters, reasons) and a text-free
- *   summary of the item. No note, no content.
- * - **detail:** one report's item with its words decrypted for this view only (a testimony's
- *   `answered` and `text`, a request's `text`, each with its author's key), every report on
- *   it with the reporter (staff only) and their note (decrypted with the reporter's key).
- *   Audited `report.view` by the route (`@AuditView`).
- * - **act / dismiss:** under the item's lock, does the action and resolves **every open
- *   report on the item** (`ACTIONED` with the action, or `DISMISSED`), with the audit row in
- *   the same transaction.
- */
+// staff reports: list without content, audited detail, act/dismiss under item lock
 @Injectable()
 export class AdminReportsService {
   private readonly logger = new Logger(AdminReportsService.name);
@@ -186,7 +172,7 @@ export class AdminReportsService {
     };
   }
 
-  /** A text-free summary of each item on the page: a few queries for the whole page. */
+  // A text-free summary of each item on the page: a few queries for the whole page.
   private async summaries(
     rows: readonly GroupRow[],
   ): Promise<Map<string, ReportTargetSummary>> {
@@ -396,10 +382,7 @@ export class AdminReportsService {
     };
   }
 
-  /**
-   * The reported words, decrypted with the author's key for this moderator's view only.
-   * Never logged; a failure is logged by id and error class and shows as unreadable.
-   */
+  // decrypt reported words for this view only; never logged
   private async openContent(
     type: ReportTarget,
     row: {
@@ -465,7 +448,7 @@ export class AdminReportsService {
     };
   }
 
-  /** Reports for staff: the reporter, and the note decrypted with the reporter's key. */
+  // Reports for staff: the reporter, and the note decrypted with the reporter's key.
   private async staffReports(
     rows: readonly StaffReportRow[],
   ): Promise<StaffReport[]> {
@@ -544,7 +527,7 @@ export class AdminReportsService {
       targetId,
       resolved: 0,
     };
-    /** Rows for the circle's or person's own history (5.4's actions), besides `report.*`. */
+    // Rows for the circle's or person's own history (5.4's actions), besides `report.*`.
     const extra: {
       action: string;
       targetType: string;
@@ -581,8 +564,7 @@ export class AdminReportsService {
             input,
           );
           if (!circleId || !userId) throw actionInvalid();
-          // 5.4's staff removal: the 4.5 path (code renewed, `memberRemoved`); an owner's
-          // circle is handed over first.
+          // staff removal; owner's circle is handed over first
           const removed = await removeMemberByStaff(tx, {
             circleId,
             userId,
@@ -611,8 +593,7 @@ export class AdminReportsService {
             select: { deletedAt: true },
           });
           if (!circle) throw circleNotFound();
-          // Already closed (from the circles page, or another report): only the reports
-          // are resolved.
+          // already closed: only resolve the reports
           if (circle.deletedAt) break;
           const closed = await closeCircleByStaff(tx, {
             circleId,
@@ -691,19 +672,13 @@ export class AdminReportsService {
       await this.boards.circleChanged(result.circleId);
     }
     if (input.action === 'suspend_user' && result.userId) {
-      // After the commit, as 5.4's suspend: every session ends and is remembered as
-      // suspended (a refresh says ACCOUNT_SUSPENDED). Redis down → 503 with the suspension
-      // saved; acting again sweeps them.
+      // after commit end sessions as suspended; redis down → 503, act again to sweep
       await redisOr503(this.sessions.revokeAllForSuspension(result.userId));
     }
     return result;
   }
 
-  /**
-   * 5.4's suspension rules inside this transaction (`staff-rules.ts`): the staff-roles lock,
-   * the actor's role read again, nobody on themselves, a staff account only by a super
-   * admin, never the last active super admin. Sets `suspendedAt` (kept if already set).
-   */
+  // suspend: never self, staff only by super admin, never the last super admin
   private async suspendInTx(
     tx: Prisma.TransactionClient,
     userId: string,
@@ -727,12 +702,7 @@ export class AdminReportsService {
     return true;
   }
 
-  /**
-   * Resolves every open report on the item as `DISMISSED`. A hidden testimony or request
-   * comes back: an item with open reports can only have been hidden automatically (an
-   * action resolves every open report, and nobody can report a hidden item), so the
-   * moderator's "nothing wrong" undoes the automatic hide.
-   */
+  // dismiss every open report; undoes an automatic hide
   async dismiss(
     reportId: string,
     staff: StaffContext,
@@ -795,7 +765,7 @@ export class AdminReportsService {
     return result;
   }
 
-  /** The testimony or request (no text), read under the item's lock. */
+  // The testimony or request (no text), read under the item's lock.
   private async contentRow(
     tx: Prisma.TransactionClient,
     type: ReportTarget,
@@ -829,11 +799,7 @@ export class AdminReportsService {
     if (count === 0) throw targetGone();
   }
 
-  /**
-   * Which circle and person an action is about: a testimony's or request's own circle and
-   * author (it must still exist); the reported circle plus `userId`; the reported person
-   * plus `circleId`. A value the report fixes can't be overridden from the body.
-   */
+  // circle and person for an action; values fixed by the report can't be overridden
   private circleAndUser(
     type: ReportTarget,
     targetId: string,
@@ -852,10 +818,7 @@ export class AdminReportsService {
     }
   }
 
-  /**
-   * A member named in the body for a reported circle, or a circle named for a reported
-   * person, must be (or have been) in it: an action from a report stays about that report.
-   */
+  // named member/circle must be linked to the reported item
   private async assertWasMember(
     tx: Prisma.TransactionClient,
     type: ReportTarget,

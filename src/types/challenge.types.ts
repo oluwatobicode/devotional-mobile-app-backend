@@ -1,7 +1,4 @@
-/**
- * Challenge shapes the app reads. Must match the entries of `challenges` in
- * lamb-app/src/data/circles.json (`ChallengeTemplate` in lamb-app/src/lib/circles.ts).
- */
+// challenge shapes; must match the app's circles.json
 
 export const CHALLENGE_KIND = {
   PRAYER: 'prayer',
@@ -16,7 +13,7 @@ export type ChallengeTemplate = {
   title: string;
   kind: ChallengeKindId;
   days: number;
-  /** "Pray {minutes} min daily": the app fills in {minutes} */
+  // "Pray {minutes} min daily": the app fills in {minutes}
   rule: string;
   minutes?: number;
   icon: string;

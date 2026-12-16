@@ -8,10 +8,7 @@ import {
 } from 'jose';
 import { GoogleAuthService, GoogleTokenError } from './google-auth.service';
 
-/**
- * Real google-auth-library verification, with Google's certificates replaced
- * by a key made here (no network).
- */
+// real google verification with a locally made key (no network)
 const IOS_CLIENT = 'ios-client.apps.googleusercontent.com';
 const ANDROID_CLIENT = 'android-client.apps.googleusercontent.com';
 const KID = 'google-test-kid';

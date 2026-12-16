@@ -20,19 +20,16 @@ import { newUserData } from './new-user';
 import { SessionService, type SessionDevice } from './session.service';
 import { SignInLockoutService } from './sign-in-lockout.service';
 
-/** Who is signing in from where: for the lockout and the session's device info. */
+// Who is signing in from where: for the lockout and the session's device info.
 export interface ClientInfo extends SessionDevice {
   ip: string;
 }
 
-/**
- * Email sign-up / sign-in, refresh and sign-out (docs/backend.md section 6).
- * Every way of signing in (Google and Apple in 2.5) ends in `startSession`.
- */
+// email sign-up / sign-in, refresh, sign-out; every sign-in ends in startSession
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
-  /** bcrypt hash of a random password, compared against for unknown emails. */
+  // bcrypt hash of a random password, compared against for unknown emails.
   private dummyHash?: Promise<string>;
 
   constructor(
@@ -44,7 +41,7 @@ export class AuthService implements OnModuleInit {
     private readonly verification: EmailVerificationService,
   ) {}
 
-  /** Hash the dummy password in the background now, not on the first sign-in. */
+  // Hash the dummy password in the background now, not on the first sign-in.
   onModuleInit(): void {
     void this.getDummyHash();
   }
@@ -97,8 +94,7 @@ export class AuthService implements OnModuleInit {
 
   async signIn(input: SignInInput, client: ClientInfo): Promise<AuthResult> {
     const { email, password } = input;
-    // Counted before the password is checked, so parallel tries can't all
-    // slip past the limit; cleared below when the password is right.
+    // count before the password check so parallel tries can't slip past
     await redisOr503(this.lockout.beginAttempt(email, client.ip));
 
     const user = await this.prisma.user.findUnique({
@@ -114,10 +110,7 @@ export class AuthService implements OnModuleInit {
     return this.startSession(user, client);
   }
 
-  /**
-   * Swaps a refresh token for a new pair. Each token works once; presenting
-   * a spent one again (a stolen copy, or two refreshes racing) ends the session.
-   */
+  // refresh tokens work once; a replay ends the session
   async refresh(refreshToken: string): Promise<AuthResult> {
     const spent = await redisOr503(
       this.sessions.spendRefreshToken(refreshToken),
@@ -161,12 +154,7 @@ export class AuthService implements OnModuleInit {
     return this.issue(user, sessionId);
   }
 
-  /**
-   * Whether `password` matches `hash`. Without a hash (unknown email, or an
-   * account without a password) it still runs bcrypt against a dummy hash and
-   * answers false, so every answer takes the same time. Shared with staff
-   * sign-in (block 5.2).
-   */
+  // constant-time check: runs bcrypt on a dummy hash when there is none
   async checkPassword(
     password: string,
     hash: string | null | undefined,
@@ -182,18 +170,7 @@ export class AuthService implements OnModuleInit {
     await redisOr503(this.sessions.revoke(auth.sessionId));
   }
 
-  /**
-   * Creates a session and its tokens for a user who just proved who they are.
-   * Every way in (email, Google, Apple) ends here, so this is where a
-   * suspended account is refused (`403 ACCOUNT_SUSPENDED`, block 5.4).
-   *
-   * Checked **after** the session is stored, on a fresh read: suspending
-   * writes `suspendedAt` first and then ends every listed session, so either
-   * this read sees the suspension (and drops the new session), or the
-   * session was already listed when the suspension swept them. Checking
-   * before would leave a window where a sign-in that read the user just
-   * before the suspension keeps a session for up to 30 days.
-   */
+  // start session; suspension checked after storing it, on a fresh read (race-safe)
   async startSession(
     user: AppUserFields,
     device: SessionDevice,
@@ -209,7 +186,7 @@ export class AuthService implements OnModuleInit {
     return this.issue(user, sessionId);
   }
 
-  /** Ends `sessionId` and answers `403 ACCOUNT_SUSPENDED` if the user is suspended. */
+  // Ends `sessionId` and answers `403 ACCOUNT_SUSPENDED` if the user is suspended.
   private async refuseIfSuspended(
     userId: string,
     sessionId: string,
@@ -223,11 +200,7 @@ export class AuthService implements OnModuleInit {
     throw accountSuspended();
   }
 
-  /**
-   * A refresh on a session that a suspension ended: `403 ACCOUNT_SUSPENDED`
-   * while the user is still suspended (after an unsuspend it is just an
-   * ended session, `401 SESSION_EXPIRED`).
-   */
+  // refresh on a suspended-ended session: 403 while still suspended, else 401
   private async throwIfSuspendedSession(sessionId: string): Promise<void> {
     const userId = await redisOr503(
       this.sessions.suspendedSessionUser(sessionId),
@@ -259,10 +232,7 @@ export class AuthService implements OnModuleInit {
 
 const redisLogger = new Logger('AuthRedis');
 
-/**
- * Sessions and the lockout live in Redis. If it can't be reached, answer 503
- * AUTH_UNAVAILABLE ("try again") rather than a 500, and never skip the check.
- */
+// redis down → 503 AUTH_UNAVAILABLE, never skip the check
 export async function redisOr503<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
@@ -279,7 +249,7 @@ export async function redisOr503<T>(work: Promise<T>): Promise<T> {
 const sessionExpired = () =>
   new AppException(HttpStatus.UNAUTHORIZED, ERROR.SESSION_EXPIRED);
 
-/** Block 5.4: the account is suspended (sign-in, refresh, staff sign-in). */
+// Block 5.4: the account is suspended (sign-in, refresh, staff sign-in).
 export const accountSuspended = () =>
   new AppException(HttpStatus.FORBIDDEN, ERROR.ACCOUNT_SUSPENDED);
 

@@ -42,11 +42,7 @@ import {
 import { SyncService } from './sync.service';
 import type { PullResult, PushResult } from '../../types/sync.types';
 
-/**
- * Per-user limits. A phone pushes after changes and pulls on start-up, on foreground and
- * after each push, paging 1,000 rows at a time; the first sign-in upload (3.5) sends
- * several pushes of 500 in a row. These leave room for that and stop a runaway loop.
- */
+// per-user limits: room for start-up pulls and import pushes, stops runaway loops
 export const SYNC_RATE_LIMITS = {
   push: { default: { limit: 60, ttl: 60_000 } },
   pull: { default: { limit: 120, ttl: 60_000 } },

@@ -1,9 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-/**
- * Swagger shapes for the auth endpoints (documentation only). Validation is
- * the Zod schemas in auth.dto.ts; the real types are in src/types/auth.types.ts.
- */
+// swagger shapes for auth (docs only); validation is in auth.dto.ts
 export class SignUpBodyDto {
   @ApiProperty({ example: 'Treasure Odetokun' })
   name!: string;

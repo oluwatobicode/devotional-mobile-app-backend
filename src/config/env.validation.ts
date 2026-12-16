@@ -91,10 +91,7 @@ export const envSchema = z
         message: 'is required in production',
       });
     }
-    // Google / Apple sign-in (block 2.5). Optional in development and tests
-    // (the endpoints answer 503 SIGN_IN_METHOD_UNAVAILABLE); production needs
-    // them all, including the Apple key, which revokes Sign in with Apple when
-    // an account is deleted (Apple requires it).
+    // google/apple keys required in production (apple revoke on delete)
     if (env.NODE_ENV === 'production') {
       for (const key of SOCIAL_SIGN_IN_KEYS) {
         const value = env[key];
@@ -133,7 +130,7 @@ export function validateEnv(raw: NodeJS.ProcessEnv): Env {
   return result.data;
 }
 
-/** Validated once at startup. */
+// Validated once at startup.
 export const env: Env = validateEnv(process.env);
 
 export const isProduction = env.NODE_ENV === 'production';

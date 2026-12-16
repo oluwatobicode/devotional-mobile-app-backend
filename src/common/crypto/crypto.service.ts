@@ -21,23 +21,19 @@ import { envKeyring, unwrapKey, wrapKey } from './master-key';
 import type { MasterKeyring } from './master-key';
 import { UserKey } from './user-key';
 
-/** How long an unwrapped key stays in memory after it's loaded. */
+// How long an unwrapped key stays in memory after it's loaded.
 export const USER_KEY_TTL_MS = 5 * 60 * 1000;
-/** Most keys held at once; the least recently used is dropped first. */
+// Most keys held at once; the least recently used is dropped first.
 export const USER_KEY_CACHE_SIZE = 5000;
 
-/** Keyring used by CryptoService; tests can override the provider. */
+// Keyring used by CryptoService; tests can override the provider.
 export const MASTER_KEYRING = Symbol('MASTER_KEYRING');
 
-/**
- * A value sealed with its own one-off key (`sealDetached`). Both parts are
- * base64, so it can sit in a JSON job; neither is readable without the
- * master key.
- */
+// a value sealed with its own one-off key, both parts base64
 export interface DetachedSealed {
-  /** The one-off key, wrapped with the master key. */
+  // The one-off key, wrapped with the master key.
   key: string;
-  /** The value, encrypted with the one-off key. */
+  // The value, encrypted with the one-off key.
   value: string;
 }
 
@@ -46,12 +42,7 @@ interface CachedKey {
   expiresAt: number;
 }
 
-/**
- * Per-user encryption (docs/backend.md section 7).
- *
- * Unwrapped keys live only in this process's memory: never in Redis, logs or
- * responses. Call `forget(userId)` when an account is deleted.
- */
+// per-user encryption; unwrapped keys stay in memory only, forget() on delete
 @Injectable()
 export class CryptoService {
   private readonly logger = new Logger(CryptoService.name);
@@ -66,22 +57,13 @@ export class CryptoService {
     this.keyring = keyring ?? envKeyring();
   }
 
-  /**
-   * A new data key for sign-up: store `wrapped` in `User.dekWrapped` of the
-   * row with id `userId` (the wrapping is bound to it, so the id must be
-   * chosen before the row is created). `dek` is the plain key; don't keep it
-   * longer than you need it.
-   */
+  // new data key for sign-up; wrapping is bound to userId, pick the id first
   createUserKey(userId: string): { dek: Buffer; wrapped: Bytes } {
     const dek = generateDataKey();
     return { dek, wrapped: wrapKey(dek, userDekAad(userId), this.keyring) };
   }
 
-  /**
-   * The user's data key, from memory or unwrapped from `User.dekWrapped`.
-   * Pass `db` when calling inside a transaction, so loading the key reads on
-   * that transaction's connection instead of waiting for a second one.
-   */
+  // user's data key; pass db inside a tx so it reads on that connection
   async forUser(
     userId: string,
     db: Prisma.TransactionClient = this.prisma,
@@ -116,7 +98,7 @@ export class CryptoService {
     return load;
   }
 
-  /** Drops the user's key from memory (account deletion, key change). */
+  // Drops the user's key from memory (account deletion, key change).
   forget(userId: string): void {
     this.cache.delete(userId);
     this.loading.delete(userId);
@@ -138,12 +120,7 @@ export class CryptoService {
     return (await this.forUser(userId)).decrypt(data, context);
   }
 
-  /**
-   * Seals a value that must outlive its user's data key for a short while
-   * (e.g. the Apple refresh token a retry job revokes after the account is
-   * deleted). A fresh key encrypts it and travels with it, wrapped with the
-   * master key, so a queue in Redis only ever holds ciphertext.
-   */
+  // seal with a one-off key so redis only ever holds ciphertext
   sealDetached(plaintext: string, context: string): DetachedSealed {
     const dek = generateDataKey();
     try {
@@ -160,7 +137,7 @@ export class CryptoService {
     }
   }
 
-  /** Opens a `sealDetached` value. Throws DecryptionError if it was changed. */
+  // Opens a `sealDetached` value. Throws DecryptionError if it was changed.
   openDetached(sealed: DetachedSealed, context: string): string {
     const dek = unwrapKey(
       Buffer.from(sealed.key, 'base64'),
@@ -202,10 +179,7 @@ export class CryptoService {
     }
   }
 
-  /**
-   * Unwraps a key with the old AAD (`lamba:dek:v1`, not bound to a user), or
-   * null. Remove once no database holds such keys (none in production).
-   */
+  // unwrap with the old unbound v1 aad, or null; remove once none remain
   private unwrapLegacy(wrapped: Uint8Array): Buffer | null {
     try {
       return unwrapKey(wrapped, LEGACY_DEK_AAD, this.keyring);
@@ -214,7 +188,7 @@ export class CryptoService {
     }
   }
 
-  /** Rewraps a legacy key for its user. Best effort: it's read either way. */
+  // Rewraps a legacy key for its user. Best effort: it's read either way.
   private async rewrap(
     userId: string,
     old: Uint8Array,

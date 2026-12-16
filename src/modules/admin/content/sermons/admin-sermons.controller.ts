@@ -41,7 +41,7 @@ import {
 } from './admin-sermons.dto';
 import { AdminSermonsService } from './admin-sermons.service';
 
-/** Sermons, sync runs and today's sermon (block 5.3). Content editors and super admins. */
+// Sermons, sync runs and today's sermon (block 5.3). Content editors and super admins.
 @ApiTags('admin: content')
 @Staff('CONTENT_EDITOR')
 @Controller('admin')

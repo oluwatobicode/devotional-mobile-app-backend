@@ -54,10 +54,7 @@ import {
   type CreateTestimonyInput,
 } from './testimony.dto';
 
-/**
- * Per user. Each new testimony notifies the whole circle; 30 an hour is far more than anyone
- * shares, and stops a script from flooding a circle.
- */
+// per-user limit; stops a script flooding a circle
 export const SHARED_POST_RATE_LIMIT = {
   default: { limit: 30, ttl: 60 * 60_000 },
 } as const;
@@ -65,7 +62,7 @@ export const SHARED_POST_RATE_LIMIT = {
 const CIRCLE_ID = { name: 'id', format: 'uuid' } as const;
 const TESTIMONY_ID = { name: 'testimonyId', format: 'uuid' } as const;
 
-/** The testimony wall (block 4.8). Members only; anyone else gets 404 CIRCLE_NOT_FOUND. */
+// The testimony wall (block 4.8). Members only; anyone else gets 404 CIRCLE_NOT_FOUND.
 @ApiTags('circles')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })

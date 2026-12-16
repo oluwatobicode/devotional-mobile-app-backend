@@ -16,12 +16,7 @@ import { RequestsService } from './requests/requests.service';
 import { TestimoniesController } from './testimonies/testimonies.controller';
 import { TestimoniesService } from './testimonies/testimonies.service';
 
-/**
- * Circles (block 4.4), invites and members (4.5), nudges and gap covers (4.7). Needs Prisma and Redis (global) and
- * NotificationsService (`notify` in the action's transaction). Exports the guards and the
- * services for the circle blocks that follow (4.6–4.9). Account deletion uses the plain
- * functions in `circle-membership.ts` and needs nothing from here.
- */
+// circles, invites, members, nudges; exports guards and services
 @Module({
   imports: [NotificationsModule, BoardModule],
   controllers: [

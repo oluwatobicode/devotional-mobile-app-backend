@@ -33,17 +33,12 @@ const KIND_FROM_DB: Record<ChallengeKind, ChallengeKindId> = {
   [ChallengeKind.READING]: CHALLENGE_KIND.READING,
 };
 
-/**
- * The track a challenge's done day is counted from, as the app counts it
- * (lamb-app/src/lib/circles.ts `trackForChallenge`): a reading challenge reads the Bible track,
- * every other one (prayer, fasting and prayer, thanks) the Prayer track. The app records no
- * fasting and no thank-you notes, so those days are counted by prayer alone.
- */
+// reading challenges count the bible track, all others the prayer track
 export function trackForKind(kind: ChallengeKindId): Track {
   return kind === CHALLENGE_KIND.READING ? Track.BIBLE : Track.PRAYER;
 }
 
-/** A stored challenge in the app's shape (`minutes` left out when empty, as in the app's file). */
+// A stored challenge in the app's shape (`minutes` left out when empty, as in the app's file).
 export function toChallenge(row: ChallengeRow): ChallengeTemplate {
   return {
     id: row.id,
@@ -57,7 +52,7 @@ export function toChallenge(row: ChallengeRow): ChallengeTemplate {
   };
 }
 
-/** The columns the seed owns for one challenge. */
+// The columns the seed owns for one challenge.
 export function challengeColumns(c: ChallengeTemplate, sortOrder: number) {
   return {
     title: c.title,

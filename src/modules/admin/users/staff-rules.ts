@@ -5,23 +5,9 @@ import type { StaffContext } from '../../../common/types/request.types';
 import type { Prisma } from '../../../generated/prisma/client';
 import { StaffRole } from '../../../generated/prisma/enums';
 
-/**
- * Who may act on whose account in the staff panel (block 5.4):
- *
- * - **Nobody on themselves** for suspend, delete and staff-role changes
- *   (`403 STAFF_SELF_ACTION`): you can't lock yourself out or demote yourself.
- * - **Only a super admin acts on a staff member's account** (sign out, suspend,
- *   unsuspend, delete) → `403 STAFF_ROLE_REQUIRED` for anyone else (backend.md §19:
- *   moderators handle users, "no deletes of staff"; support can't sign out a super admin).
- * - **At least one active super admin** (staff role `SUPER_ADMIN`, not suspended) is
- *   always left (`409 LAST_SUPER_ADMIN`) after a demotion, suspension or deletion.
- *
- * Changes to staff accounts run under one advisory lock (`lockStaffRoles`), and the actor
- * is read again under it, so two super admins demoting or suspending each other at the
- * same moment can't both pass and leave nobody in charge.
- */
+// staff rules: never on yourself; staff targets need super admin; keep one super admin
 
-/** Serializes changes to staff accounts (role, suspension, deletion). Taken first. */
+// Serializes changes to staff accounts (role, suspension, deletion). Taken first.
 export async function lockStaffRoles(
   tx: Prisma.TransactionClient,
 ): Promise<void> {
@@ -34,7 +20,7 @@ export const staffSelfAction = () =>
 export const staffRoleRequired = () =>
   new AppException(HttpStatus.FORBIDDEN, ERROR.STAFF_ROLE_REQUIRED);
 
-/** Refuses a non-super-admin acting on a staff member's account. */
+// Refuses a non-super-admin acting on a staff member's account.
 export function assertMayActOnAccount(
   actorRole: StaffRole,
   target: { staffRole: StaffRole | null },
@@ -44,11 +30,7 @@ export function assertMayActOnAccount(
   }
 }
 
-/**
- * The actor's role read again inside the transaction (after `lockStaffRoles`): the
- * guard's read is from before the lock. No longer staff → `403 NOT_STAFF`; suspended
- * meanwhile → `403 ACCOUNT_SUSPENDED`.
- */
+// re-read the actor's role under lockStaffRoles; the guard's read is stale
 export async function actorRoleInTx(
   tx: Prisma.TransactionClient,
   staff: StaffContext,
@@ -66,10 +48,7 @@ export async function actorRoleInTx(
   return actor.staffRole;
 }
 
-/**
- * Refuses a change that would leave no active super admin: `targetId` is an active super
- * admin about to stop being one (demoted, suspended or deleted).
- */
+// refuse a change that would leave no active super admin
 export async function assertNotLastSuperAdmin(
   tx: Prisma.TransactionClient,
   targetId: string,

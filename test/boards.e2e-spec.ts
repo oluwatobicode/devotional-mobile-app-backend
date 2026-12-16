@@ -29,11 +29,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 import type { Circle } from '../src/types/circle.types';
 
-/**
- * Block 4.6: boards. Ticks, sessions and gap covers are written straight to the database
- * (gap covers have no endpoint until 4.7), except where the sync push itself is under test.
- * The board's clock is pinned per test; sync keeps the real clock.
- */
+// Block 4.6: boards; rows written to the DB, board clock pinned, sync real
 
 jest.setTimeout(60_000);
 
@@ -84,7 +80,7 @@ describe('Boards (e2e)', () => {
     return { userId: user.id, access: session.accessToken, email };
   }
 
-  /** A circle owned by `owner` with the challenge started on `startedOn`. */
+  // A circle owned by `owner` with the challenge started on `startedOn`.
   async function newCircle(
     owner: TestUser,
     opts: {
@@ -156,7 +152,7 @@ describe('Boards (e2e)', () => {
       },
     });
 
-  /** What 4.7 will write: `by` stood in the gap for `forUser` on `day` (their calendar). */
+  // What 4.7 will write: `by` stood in the gap for `forUser` on `day` (their calendar).
   async function cover(
     circleId: string,
     by: TestUser,
@@ -251,8 +247,7 @@ describe('Boards (e2e)', () => {
       detail: '',
     });
 
-    // An hour later London has reached the 16th: its tick was for the 15th. The cached
-    // board no longer fits (a member's day turned), so it is computed again.
+    // London is on the 16th now: a member's day turned, so the board recomputes
     pinned = new Date('2026-12-16T00:30:00Z');
     circle = await getCircle(london, id);
     expect(memberOf(circle, lagos).doneToday).toBe(true);

@@ -8,11 +8,7 @@ import { AdminCirclesService } from '../circles/admin-circles.service';
 import { AdminUsersController } from './admin-users.controller';
 import { AdminUsersService } from './admin-users.service';
 
-/**
- * Staff panel: users and circles (block 5.4, docs/backend.md §19). Imports AdminModule
- * for AuditService; AdminGuard and AuditInterceptor are global. Account deletion comes
- * from UsersModule (the 2.7 path); circle writes are `circles/staff-actions.ts`.
- */
+// staff panel: users and circles
 @Module({
   imports: [AdminModule, AuthModule, UsersModule, BoardModule],
   controllers: [AdminUsersController, AdminCirclesController],

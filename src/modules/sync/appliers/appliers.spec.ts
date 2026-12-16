@@ -4,14 +4,11 @@ import type { Prisma } from '../../../generated/prisma/client';
 import type { ApplyContext, ApplyOutcome } from './applier';
 import { APPLIERS, APPLIER_BY_TYPE, syncChangeSchema } from '.';
 
-/**
- * Merge rules per applier, against an in-memory stand-in for the Prisma transaction.
- * The real database runs the same appliers in test/sync.e2e-spec.ts.
- */
+// per-applier merge rules against an in-memory tx stand-in
 
 type Row = Record<string, unknown>;
 
-/** Flattens Prisma's compound unique keys (`{ userId_days: { userId, days } }`). */
+// Flattens Prisma's compound unique keys (`{ userId_days: { userId, days } }`).
 function flatWhere(where: Row): Row {
   const out: Row = {};
   for (const [k, v] of Object.entries(where)) {

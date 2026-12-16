@@ -7,7 +7,7 @@ import { DecryptionError } from '../src/common/crypto/aes-gcm';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 
-/** Per-user encryption against the real database (block 2.1). */
+// Per-user encryption against the real database (block 2.1).
 describe('CryptoService with Postgres', () => {
   let prisma: PrismaService;
   let crypto: CryptoService;

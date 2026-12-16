@@ -38,19 +38,12 @@ import {
   todaysSermon,
 } from './fixtures/lamb-app-contract';
 
-/**
- * Phase 1 (blocks 1.1–1.3) tested together and harder: maintenance across
- * blocks, the app's own logic fed with real responses, today's-sermon parity,
- * sync edge cases, HTTP caching semantics, robustness and rate limits.
- *
- * Runs against the test database and Redis db picked by test/setup (it
- * deletes sermons and flushes the Redis db): `npm run test:e2e`.
- */
+// Phase 1 cross-block tests: maintenance, app parity, sync, caching, limits
 
-/** Test-only routes. */
+// Test-only routes.
 @Controller('test-phase1')
 class Phase1TestController {
-  /** Echoes the request id pino-http assigned (from x-request-id or a UUID). */
+  // Echoes the request id pino-http assigned (from x-request-id or a UUID).
   @Get('request-id')
   @Public()
   @SkipThrottle()
@@ -59,7 +52,7 @@ class Phase1TestController {
     return { id: req.id };
   }
 
-  /** An ordinary route under the default 120 a minute limit. */
+  // An ordinary route under the default 120 a minute limit.
   @Get('throttled')
   @Public()
   throttled(): { pong: true } {
@@ -67,21 +60,17 @@ class Phase1TestController {
   }
 }
 
-/**
- * Stands in for YouTube. `pages` is the playlist as YouTube pages it; the
- * fake joins them like the real provider does. Failures can be injected on a
- * given page or on the n-th videos.list batch.
- */
+// Fake YouTube: pages the playlist like the real one; failures injectable
 class FakeYoutube {
   configured = true;
   pages: string[][] = [];
   videos = new Map<string, YoutubeVideo>();
-  /** Reject when the listing reaches this page (0-based), after reading earlier ones. */
+  // Reject when the listing reaches this page (0-based), after reading earlier ones.
   failOnPage: number | null = null;
-  /** Reject on this getVideos call (0-based count since the last reset). */
+  // Reject on this getVideos call (0-based count since the last reset).
   failOnVideosCall: number | null = null;
   videosCalls = 0;
-  /** Lets a test hold a run inside listPlaylistItems. */
+  // Lets a test hold a run inside listPlaylistItems.
   gate: Promise<void> | null = null;
 
   get playlistId(): string {
@@ -197,7 +186,7 @@ describe('Phase 1 (e2e)', () => {
     await appStatus.invalidate();
   }
 
-  /** Inserts `n` visible sermons directly (faster than a sync). */
+  // Inserts `n` visible sermons directly (faster than a sync).
   async function insertSermons(
     n: number,
     { sameDayEvery = 1 }: { sameDayEvery?: number } = {},
@@ -305,16 +294,14 @@ describe('Phase 1 (e2e)', () => {
     });
 
     it('turning it off in Postgres alone is not seen until the cache is dropped (30 s), then sermons are back', async () => {
-      // Write "off" straight to the table, without invalidate(): this
-      // instance keeps its 30 s in-memory copy, so sermons stay blocked.
+      // Write "off" without invalidate(): the 30 s memory copy keeps sermons blocked
       await prisma.appSetting.update({
         where: { key: APP_STATUS_SETTING_KEY },
         data: { value: STATUS },
       });
       await http().get('/v1/sermons').expect(503);
 
-      // AppStatusService.invalidate() (what the admin panel will call)
-      // drops memory + Redis, so the next request reads Postgres.
+      // invalidate() drops memory and Redis, so the next request reads Postgres
       await appStatus.invalidate();
       const res = await http().get('/v1/sermons').expect(200);
       expect(sermonsOf(res).sermons).toHaveLength(3);
@@ -662,9 +649,7 @@ describe('Phase 1 (e2e)', () => {
       expect(typeof (res.body as ErrorBody).error.message).toBe('string');
     });
 
-    // A phone whose clock reset to the epoch west of UTC shows 1969-12-31.
-    // The cycle continues backwards (non-negative modulo); the app's own
-    // todaysSermon() returns undefined there, so there is no parity to keep.
+    // Pre-1970 dates continue the cycle backwards; the app has no parity there
     it('a date before 1970 still picks a sermon, continuing the cycle', async () => {
       await resetSermons();
       await insertSermons(3);
@@ -904,8 +889,7 @@ describe('Phase 1 (e2e)', () => {
         title: `HOW MIRACLES HAPPEN AGAIN | WOFBEC 2026 | ${PREACHER}`,
         publishedAt: '2026-11-29T18:00:00Z',
       });
-      // 'b' changed title; 'a' loses its series: with 'b' hidden it is the
-      // only WOFBEC 2026 sermon the app sees.
+      // 'b' retitled; 'a' loses its series, being the only visible WOFBEC 2026 one
       await expect(sync.run()).resolves.toMatchObject({ updated: 2 });
       const b = await prisma.sermon.findUniqueOrThrow({ where: { id: 'b' } });
       expect(b).toMatchObject({

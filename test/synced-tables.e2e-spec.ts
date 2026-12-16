@@ -22,19 +22,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisModule } from '../src/redis/redis.module';
 import { RedisService } from '../src/redis/redis.service';
 
-/**
- * Block 3.3: synced tables. Real database and Redis.
- *
- * - Every Prisma model with a `rev` column (read from Prisma's runtime data
- *   model, checked against information_schema) must have the `set_sync_rev`
- *   trigger and an index starting with userId that includes rev. A new
- *   synced table without them fails here.
- * - The trigger bumps `rev` on insert, update and soft delete, from one
- *   sequence shared by every table.
- * - The cleanup job removes only tombstones stored (tombstonedAt, server
- *   time) more than 90 days ago, records the highest purged rev per user,
- *   and removes expired email tokens.
- */
+// Block 3.3: every rev table has trigger and index; rev bumps; cleanup purges
 
 jest.setTimeout(60_000);
 
@@ -54,7 +42,7 @@ describe('Synced tables (e2e)', () => {
   const userIds: string[] = [];
   const sermonId = `${RUN}-sermon`;
 
-  /** Synced tables (table name → model name), from Prisma's runtime data model. */
+  // Synced tables (table name → model name), from Prisma's runtime data model.
   let synced: Map<string, string>;
   let models: Record<string, RuntimeModel>;
 
@@ -119,8 +107,7 @@ describe('Synced tables (e2e)', () => {
 
   describe('trigger and index coverage', () => {
     it('finds the synced tables, and they match the rev columns in Postgres', async () => {
-      // Guards the discovery itself: if Prisma's runtime data model moved,
-      // an empty list would make every check below pass vacuously.
+      // Guards discovery: an empty list would let every check below pass
       expect(synced.size).toBeGreaterThanOrEqual(14);
 
       const rows = await prisma.$queryRaw<{ table: string }[]>`
@@ -176,8 +163,7 @@ describe('Synced tables (e2e)', () => {
         const userRev = indexes.some(
           (r) => r.columns[0] === 'userId' && r.columns.includes('rev'),
         );
-        // One row per user (Preferences, BiblePosition): the primary key
-        // finds it directly, so a (userId, rev) index would add nothing.
+        // One row per user: the primary key finds it, so no (userId, rev) index
         const onePerUser = indexes.some(
           (r) =>
             r.primary && r.columns.length === 1 && r.columns[0] === 'userId',

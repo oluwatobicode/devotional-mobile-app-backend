@@ -3,14 +3,7 @@ import { chapterRefCheck, chapterRefShape, timeField } from '../dto/fields';
 import { earliest, latest, sameTime } from '../merge';
 import { APPLIED, type SyncApplier, iso, registerApplier } from './applier';
 
-/**
- * A chapter marked read: `{ book: "JHN", chapter: 3, firstReadAt?, lastReadAt? }`.
- * The app keeps these as `bible.read: { "JHN": [1, 2, 3] }` (no times; either defaults to the
- * other, then to the time of the push).
- *
- * Add-only: once read, always read. Reading again only moves `firstReadAt` earlier or
- * `lastReadAt` later; the same times again change nothing.
- */
+// chapter read: add-only; only moves firstReadAt earlier or lastReadAt later
 export const chapterReadChangeSchema = z.object({
   type: z.literal('chapterRead'),
   op: z.literal('upsert'),
@@ -48,8 +41,7 @@ export const chapterReadApplier: SyncApplier<ChapterReadChange> = {
       });
       return APPLIED;
     }
-    // No times sent (the app's `bible.read` has none): the chapter is already read, and a
-    // retried push must not move `lastReadAt` to the new push's time (and bump `rev`).
+    // no times sent: already read, a retry must not move lastReadAt or bump rev
     if (!data.firstReadAt && !data.lastReadAt) return APPLIED;
     const firstReadAt = earliest(existing.firstReadAt, first)!;
     const lastReadAt = latest(existing.lastReadAt, last)!;

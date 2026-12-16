@@ -1,10 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 
-/**
- * One plan in prisma/data/reading-plans.json (the app's src/data/reading-plans.json, as is).
- * Strict: a misspelt field fails the seed instead of being dropped.
- */
+// plan schema is strict so a misspelt field fails the seed
 const planDaySchema = z
   .object({
     book: z.string().regex(/^[1-3A-Z][A-Z0-9]{2}$/),
@@ -42,7 +39,7 @@ export const readingPlanFileSchema = z
     message: 'Two plans share an id',
   });
 
-/** Swagger shapes for GET /v1/plans (documentation only; the type is src/types/plan.types.ts). */
+// Swagger shapes for GET /v1/plans (documentation only; the type is src/types/plan.types.ts).
 export class PlanDayDto {
   @ApiProperty({ example: 'MAT', description: 'USFM book code' })
   book!: string;

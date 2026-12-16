@@ -3,15 +3,7 @@ import type { PrismaClient } from '../../generated/prisma/client';
 import { challengeColumns } from './challenge.mapper';
 import { challengeFileSchema } from './dto/challenge.dto';
 
-/**
- * Upserts the challenges from prisma/data/challenges.json (the app's `challenges`, as is): every
- * field is applied, `sortOrder` is the position in the file and `track` follows the kind
- * (`trackForKind`). A challenge whose fields already match isn't written. Never deletes: circles
- * and church challenges point at these rows.
- *
- * Staff edits win (block 5.3): a challenge changed in the admin panel (`editedAt` set) is left
- * as it is and counted as `kept`. To hand it back to the file, clear its `editedAt`.
- */
+// upsert challenges from json; never deletes; staff-edited ones are kept
 export async function seedChallenges(
   prisma: Pick<PrismaClient, 'challenge'>,
   file: unknown,

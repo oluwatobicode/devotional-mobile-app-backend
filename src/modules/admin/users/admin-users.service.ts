@@ -46,7 +46,7 @@ import {
   staffSelfAction,
 } from './staff-rules';
 
-/** Audit actions written by this service (`AuditLog.action`). */
+// Audit actions written by this service (`AuditLog.action`).
 export const USER_AUDIT = {
   signOutAll: 'user.sign-out-all',
   suspend: 'user.suspend',
@@ -89,12 +89,7 @@ const PROVIDER: Record<AuthProvider, 'google' | 'apple'> = {
   [AuthProvider.APPLE]: 'apple',
 };
 
-/**
- * Staff panel users (block 5.4, docs/backend.md §19 "Users"): search, detail (no private
- * content), sign out everywhere, suspend / unsuspend, delete (the 2.7 path), staff roles.
- * Rules for acting on staff accounts are in `staff-rules.ts`. Every write is audited; the
- * ones that change the database write their row in the same transaction.
- */
+// staff user actions; every write audited, in the same tx where it writes
 @Injectable()
 export class AdminUsersService {
   private readonly logger = new Logger(AdminUsersService.name);
@@ -106,7 +101,7 @@ export class AdminUsersService {
     private readonly deletion: AccountDeletionService,
   ) {}
 
-  /** Email or name containing `q` (any case), or the user with id `q`; newest first. */
+  // Email or name containing `q` (any case), or the user with id `q`; newest first.
   async list(query: AdminUserListQuery): Promise<AdminPage<AdminUserListItem>> {
     const and: Prisma.UserWhereInput[] = [];
     if (query.q) {
@@ -142,11 +137,7 @@ export class AdminUsersService {
     ]);
   }
 
-  /**
-   * Everything staff need to help someone, and nothing private: no prayer, notes,
-   * journal, testimony or request text (only counts), never the password hash, TOTP
-   * secret, Apple token or session tokens. Audited as `user.view` (`@AuditView`).
-   */
+  // user detail: never private content, hashes, secrets or tokens
   async detail(id: string): Promise<AdminUserDetail> {
     if (!isUuid(id)) throw userNotFound();
     const userId = id.toLowerCase();
@@ -274,7 +265,7 @@ export class AdminUsersService {
     };
   }
 
-  /** Who suspended them and why: the latest `user.suspend` audit row. */
+  // Who suspended them and why: the latest `user.suspend` audit row.
   private async suspensionOf(
     userId: string,
     at: Date,
@@ -304,7 +295,7 @@ export class AdminUsersService {
     return row;
   }
 
-  /** Ends every session (app and staff). Support may do it; a staff account needs a super admin. */
+  // Ends every session (app and staff). Support may do it; a staff account needs a super admin.
   async signOutAll(
     req: AppRequest,
     id: string,
@@ -316,17 +307,7 @@ export class AdminUsersService {
     return { sessionsEnded };
   }
 
-  /**
-   * Suspends the account: `suspendedAt` (kept if already set) and an audit row with the
-   * reason, in one transaction; then every session ends (app and staff) and is
-   * remembered as suspended, so a refresh says `403 ACCOUNT_SUSPENDED`. Sign-in (email,
-   * Google, Apple), refresh and staff sign-in are refused from then on.
-   *
-   * Sessions are ended after the commit: a sign-in racing this either sees `suspendedAt`
-   * (it checks after storing its session) or had its session listed in time to be swept.
-   * Redis down → `503` with the suspension already saved; suspending again (allowed,
-   * nothing else changes) sweeps the sessions.
-   */
+  // suspend: save + audit in a tx, then end sessions after commit (race-safe)
   async suspend(
     req: AppRequest,
     id: string,
@@ -386,7 +367,7 @@ export class AdminUsersService {
     };
   }
 
-  /** Lifts a suspension. They sign in again as usual (their old sessions stay ended). */
+  // Lifts a suspension. They sign in again as usual (their old sessions stay ended).
   async unsuspend(
     req: AppRequest,
     id: string,
@@ -425,13 +406,7 @@ export class AdminUsersService {
     return { id: userId, suspendedAt: null, changed };
   }
 
-  /**
-   * Deletes the account through the 2.7 path (`AccountDeletionService`): Apple revoked,
-   * circles handed over, everything cascades, sessions ended, the account-deleted email.
-   * The staff-role lock, the checks and the audit row run inside the deletion's
-   * transaction. Like every audit row about a deleted user, the row then loses the user
-   * id (backend.md §16 step 5); its meta keeps the reason.
-   */
+  // delete via the account-deletion path; checks and audit inside its tx
   async delete(req: AppRequest, id: string, input: ReasonInput): Promise<void> {
     const staff = req.staff!;
     const userId = this.parseId(id);
@@ -439,8 +414,7 @@ export class AdminUsersService {
     let targetStaffRole: StaffRole | null = null;
     await this.deletion.deleteByStaff(userId, {
       notFound: userNotFound,
-      // Also run before the deletion starts: a refused deletion must not revoke
-      // the person's Sign in with Apple (step 1).
+      // also checked before deletion starts so a refusal doesn't revoke apple
       check: async (tx) => {
         await lockStaffRoles(tx);
         const actorRole = await actorRoleInTx(tx, staff);
@@ -466,14 +440,7 @@ export class AdminUsersService {
     });
   }
 
-  /**
-   * Gives, changes or removes a staff role (super admins only; the route is
-   * `@Staff()`). Never your own (`STAFF_SELF_ACTION`), never the last active super
-   * admin (`LAST_SUPER_ADMIN`). Takes effect on their next request (AdminGuard reads the
-   * role every time; removed staff have their session ended there). Someone staff without
-   * two-factor yet gets a new one-time setup code in the answer (shown once; the super
-   * admin hands it over), which their first staff sign-in needs.
-   */
+  // set staff role: never your own, never the last active super admin
   async setStaffRole(
     req: AppRequest,
     id: string,
@@ -497,8 +464,7 @@ export class AdminUsersService {
       ) {
         await assertNotLastSuperAdmin(tx, userId);
       }
-      // Staff without two-factor yet get a one-time setup code (they need it to turn
-      // two-factor on); leaving staff loses any code.
+      // staff without two-factor get a setup code; leaving staff loses it
       const setup =
         input.role && !target.totpEnabledAt
           ? newStaffSetupCode(new Date())
@@ -552,12 +518,7 @@ export class AdminUsersService {
     return user;
   }
 
-  /**
-   * The target's row, locked until the transaction ends. `FOR NO KEY UPDATE`, not
-   * `FOR UPDATE`: it doesn't block rows that only reference the user (a nudge or inbox
-   * item for them, taken under a circle lock), so holding it while account deletion
-   * locks circles can't deadlock with a circle action waiting on it.
-   */
+  // lock target FOR NO KEY UPDATE, not FOR UPDATE, to avoid circle lock deadlocks
   private async targetInTx(tx: Prisma.TransactionClient, userId: string) {
     const rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;

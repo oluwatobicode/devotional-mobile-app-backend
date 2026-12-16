@@ -15,12 +15,7 @@ import {
 } from './campaign-sender.queue';
 import { ReportedWorkerHost } from './reported-worker-host';
 
-/**
- * Worker side of staff campaigns (block 5.6): a `tick` every 10 s under a fixed scheduler id,
- * plus the `run-now` job "send now" adds. Every job does the same thing
- * (`CampaignSenderService.tick`); overlapping ticks (two workers) are safe, see the service.
- * Only imported by WorkerModule. Failures reach Sentry through ReportedWorkerHost.
- */
+// campaign sender worker: 10 s tick plus run-now; overlapping ticks are safe
 @Processor(CAMPAIGN_QUEUE, { concurrency: 1 })
 export class CampaignSenderProcessor
   extends ReportedWorkerHost

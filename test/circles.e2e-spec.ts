@@ -21,10 +21,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 import type { Circle, CircleNotify } from '../src/types/circle.types';
 
-/**
- * Block 4.4: circles. Members other than the creator are added straight to
- * the database (joining with a code is tested in circle-members.e2e-spec.ts).
- */
+// Block 4.4: circles; extra members added in the DB (joining tested elsewhere)
 
 jest.setTimeout(60_000);
 
@@ -46,7 +43,7 @@ describe('Circles (e2e)', () => {
   let prisma: PrismaService;
   let redis: RedisService;
   let counter = 0;
-  /** Every response body a circle route sent, checked for emails at the end. */
+  // Every response body a circle route sent, checked for emails at the end.
   const bodies: string[] = [];
   const emails: string[] = [];
 
@@ -104,7 +101,7 @@ describe('Circles (e2e)', () => {
     return { userId: user.id, access: session.accessToken, email };
   }
 
-  /** Puts a user in a circle (what accepting an invite will do in 4.5). */
+  // Puts a user in a circle (what accepting an invite will do in 4.5).
   const addMember = (
     circleId: string,
     u: TestUser,
@@ -124,7 +121,7 @@ describe('Circles (e2e)', () => {
     totalDays: 21,
   };
 
-  /** A family circle owned by `owner`, with an admin and a plain member. */
+  // A family circle owned by `owner`, with an admin and a plain member.
   async function familyCircle() {
     const [owner, admin, member, outsider] = await Promise.all([
       newUser('Tobi Owner'),

@@ -1,18 +1,6 @@
 import type Redis from 'ioredis';
 
-/**
- * Counts one password try and says whether it may go ahead, in one atomic
- * step. Counting *before* the password is checked is what makes the limit
- * hold under concurrency: with "check, then record the failure", a burst of
- * parallel requests all pass the check before any failure is recorded.
- *
- * - The window starts at the first try; the try that reaches `max` restarts
- *   it, so the pause after the limit is always a full `lockSec`.
- * - Returns 0 when the try may go ahead, otherwise the seconds left.
- * - The caller clears the key once the password proved right.
- *
- * KEYS[1] counter; ARGV[1] max tries; ARGV[2] window / pause in seconds.
- */
+// atomically count a try before the password check; returns seconds left or 0
 const COUNT_ATTEMPT_SCRIPT = `
 local n = redis.call('INCR', KEYS[1])
 local max = tonumber(ARGV[1])

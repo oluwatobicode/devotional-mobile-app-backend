@@ -46,11 +46,7 @@ import { AdminReportsService } from './admin-reports.service';
 
 const REPORT_ID = { name: 'id', format: 'uuid' } as const;
 
-/**
- * Reports and moderation for staff (block 5.5), `/v1/admin/reports`. Moderators and super
- * admins. Writes are audited inside their transaction (`report.<action>`,
- * `report.dismiss`); the detail is audited as `report.view`.
- */
+// staff reports; writes audited in-transaction, detail audited as report.view
 @ApiTags('admin')
 @Staff('MODERATOR')
 @ApiNotFoundResponse({ description: 'REPORT_NOT_FOUND' })

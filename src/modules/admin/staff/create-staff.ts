@@ -10,20 +10,16 @@ import type { PrismaService } from '../../../prisma/prisma.service';
 import type { SessionService } from '../../auth/session.service';
 import { newStaffSetupCode } from '../auth/setup-code';
 
-/**
- * Makes someone staff from the command line (`npm run admin:create`): the
- * first SUPER_ADMIN, before anyone can do it in the panel, and the way back
- * in for a staff member who lost their authenticator (`--reset-totp`).
- */
+// make someone staff from the cli: first super admin, or reset a lost totp
 export interface CreateStaffInput {
   email: string;
   role: StaffRole;
-  /** Only to create a new account: its name and password. */
+  // Only to create a new account: its name and password.
   name?: string;
   password?: string;
-  /** Clear two-factor (set up again at next sign-in) and end their sessions. */
+  // Clear two-factor (set up again at next sign-in) and end their sessions.
   resetTotp?: boolean;
-  /** Default now (tests pin it). */
+  // Default now (tests pin it).
   now?: Date;
 }
 
@@ -33,11 +29,7 @@ export interface CreateStaffResult {
   previousRole: StaffRole | null;
   role: StaffRole;
   totpReset: boolean;
-  /**
-   * The one-time setup code (Phase 5 review), when two-factor isn't on (a new account, a
-   * promotion, or `--reset-totp`): print it once; they enter it with their first code.
-   * Null when two-factor is already on.
-   */
+  // one-time setup code when two-factor is off, else null
   setupCode: string | null;
   setupCodeExpiresAt: Date | null;
 }
@@ -48,7 +40,7 @@ export async function createStaff(
   deps: {
     prisma: PrismaService;
     crypto: CryptoService;
-    /** Needed for `resetTotp` (ends their sessions). */
+    // Needed for `resetTotp` (ends their sessions).
     sessions?: SessionService;
   },
   input: CreateStaffInput,
@@ -92,8 +84,7 @@ export async function createStaff(
   }
 
   const resetTotp = !!input.resetTotp;
-  // Two-factor not on (new, never set up, or reset now): a new one-time setup code, which
-  // replaces any earlier one. Without it, the password alone could enrol an authenticator.
+  // two-factor off: new setup code, else the password alone could enrol totp
   const setup =
     resetTotp || !existing?.totpEnabledAt
       ? newStaffSetupCode(input.now ?? new Date())
@@ -151,7 +142,7 @@ export interface CreateStaffArgs {
   help: boolean;
 }
 
-/** `--email a@b.c [--name "Ada"] [--role SUPER_ADMIN] [--reset-totp]`. */
+// `--email a@b.c [--name "Ada"] [--role SUPER_ADMIN] [--reset-totp]`.
 export function parseCreateStaffArgs(argv: readonly string[]): CreateStaffArgs {
   const args: CreateStaffArgs = {
     role: StaffRole.SUPER_ADMIN,

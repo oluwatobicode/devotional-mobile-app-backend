@@ -31,29 +31,25 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { REDIS_KEY_PREFIX, RedisService } from '../src/redis/redis.service';
 import type { AuthResult } from '../src/types/auth.types';
 
-/**
- * Block 2.3: email sign-up / sign-in, Redis sessions, refresh rotation and
- * replay, the global SessionGuard, the sign-in lockout and per-user limits.
- * Runs against the test database and Redis db (flushes Redis between tests).
- */
+// Block 2.3: email auth, Redis sessions, refresh rotation, guard, lockout, limits
 
-/** Routes that only exist in this test. */
+// Routes that only exist in this test.
 @Controller('test-auth')
 class AuthTestController {
-  /** A protected route (no @Public()). */
+  // A protected route (no @Public()).
   @Get('me')
   me(@CurrentUser() auth: AuthContext): AuthContext {
     return auth;
   }
 
-  /** Protected, with a tiny limit, to see who the rate limiter counts. */
+  // Protected, with a tiny limit, to see who the rate limiter counts.
   @Get('limited')
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   limited(@CurrentUser() auth: AuthContext): { userId: string } {
     return { userId: auth.userId };
   }
 
-  /** Public, same tiny limit: counted per IP. */
+  // Public, same tiny limit: counted per IP.
   @Get('public-limited')
   @Public()
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
@@ -74,7 +70,7 @@ const resultOf = (res: request.Response) =>
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 
 let ipCounter = 0;
-/** A fresh client IP (trust proxy 1: X-Forwarded-For is req.ip). */
+// A fresh client IP (trust proxy 1: X-Forwarded-For is req.ip).
 const nextIp = () =>
   `10.23.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`;
 
@@ -122,7 +118,7 @@ describe('Auth: sessions and email sign-in (e2e)', () => {
       .get('/v1/test-auth/me')
       .set('Authorization', `Bearer ${accessToken}`);
 
-  /** Signs up a new user and returns the email and the auth result. */
+  // Signs up a new user and returns the email and the auth result.
   async function newUser(
     extra: Record<string, unknown> = {},
   ): Promise<{ email: string; auth: AuthResult }> {
@@ -527,8 +523,7 @@ describe('Auth: sessions and email sign-in (e2e)', () => {
         const res = await signIn(e, p).expect(401);
         return { body: res.body as ErrorBody, ms: Date.now() - started };
       };
-      // Warm both paths once, then take the fastest of 3 tries each (the
-      // fastest is the least disturbed by a busy machine).
+      // Warm both paths, then take the fastest of 3 (least disturbed by load)
       await timed(email, 'wrong password 0');
       await timed(newEmail('nobody'), 'wrong password 0');
       const wrongRuns: { body: ErrorBody; ms: number }[] = [];
@@ -599,8 +594,7 @@ describe('Auth: sessions and email sign-in (e2e)', () => {
     it('parallel wrong passwords can’t get past the 5 tries (each try is counted before bcrypt runs)', async () => {
       const { email } = await newUser();
       const ip = nextIp();
-      // Before the fix, all 12 passed the "locked?" check before any failure
-      // was recorded, so each got a bcrypt guess.
+      // Before the fix all 12 passed the lock check first, each getting a guess
       const results = await Promise.all(
         Array.from({ length: 12 }, (_, i) =>
           signIn(email, `parallel guess ${i}`, ip),

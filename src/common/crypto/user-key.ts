@@ -1,11 +1,7 @@
 import { inspect } from 'node:util';
 import { Bytes, decrypt, encrypt } from './aes-gcm';
 
-/**
- * A user's unwrapped data key. The bytes sit in a private field and the
- * object prints and serializes as `[UserKey]`, so logging it (or a structure
- * containing it) never leaks the key. Never copy the bytes out of here.
- */
+// unwrapped data key; prints as [UserKey], never copy the bytes out
 export class UserKey {
   readonly #key: Buffer;
 

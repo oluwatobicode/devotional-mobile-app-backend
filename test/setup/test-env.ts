@@ -1,16 +1,7 @@
 import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
 
-/**
- * Where the e2e tests run. They delete rows and flush Redis, so they must
- * never point at the dev database:
- *
- * - `TEST_DATABASE_URL` / `TEST_REDIS_URL` win when set;
- * - otherwise the database is `DATABASE_URL`'s with `_test` appended
- *   (`lamba` → `lamba_test`; a name already ending in `_test` is kept), and
- *   Redis is `REDIS_URL`'s server, db 15;
- * - anything whose database name doesn't end in `_test` is refused.
- */
+// Test DB/Redis: TEST_* or dev URL with _test (Redis db 15); non-_test refused
 export const TEST_REDIS_DB = 15;
 
 export interface TestEnv {
@@ -39,7 +30,7 @@ export function resolveTestEnv(): TestEnv {
   return { databaseUrl, databaseName, redisUrl };
 }
 
-/** Points this process (and the app modules it loads later) at the test stores. */
+// Points this process (and the app modules it loads later) at the test stores.
 export function applyTestEnv(env: TestEnv): void {
   process.env.TEST_DATABASE_URL = env.databaseUrl;
   process.env.TEST_REDIS_URL = env.redisUrl;
@@ -67,7 +58,7 @@ export function databaseNameOf(url: string): string {
   return name;
 }
 
-/** The URL without its password, for error messages. */
+// The URL without its password, for error messages.
 export function redact(url: string): string {
   const parsed = new URL(url);
   if (parsed.password) parsed.password = '***';

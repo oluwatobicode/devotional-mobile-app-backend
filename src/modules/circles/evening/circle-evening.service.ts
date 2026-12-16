@@ -15,21 +15,18 @@ import {
   zonesAtHour,
 } from './evening-zones';
 
-/** The job's "now". A provider so tests can pin it; everywhere else the real clock. */
+// The job's "now". A provider so tests can pin it; everywhere else the real clock.
 export const EVENING_CLOCK = Symbol('EVENING_CLOCK');
 export type EveningClock = () => Date;
 export const systemEveningClock: EveningClock = () => new Date();
 
-/** Members read per page (each page is one member query and one board query). */
+// Members read per page (each page is one member query and one board query).
 export const EVENING_PAGE_SIZE = 500;
 
-/**
- * How long a member's "sent tonight" claim is kept in Redis. The key holds the local day, so
- * the TTL only has to outlive that day (at most ~26 hours away) plus any retry.
- */
+// claim ttl only has to outlive the local day plus retries
 export const EVENING_CLAIM_TTL_SECONDS = 48 * 3600;
 
-/** Redis key (under `lamba:`) claiming one member's evening push for one circle and local day. */
+// Redis key (under `lamba:`) claiming one member's evening push for one circle and local day.
 export const eveningClaimKey = (
   circleId: string,
   userId: string,
@@ -37,65 +34,38 @@ export const eveningClaimKey = (
 ): string => `circle-evening:${circleId}:${userId}:${day}`;
 
 export interface EveningResult {
-  /** Stored time zones in the 23:00 hour now. */
+  // Stored time zones in the 23:00 hour now.
   zones: number;
-  /** Members read (switch on, doer, has a device, in one of those zones). */
+  // Members read (switch on, doer, has a device, in one of those zones).
   candidates: number;
-  /** Already done or covered today: nothing sent. */
+  // Already done or covered today: nothing sent.
   done: number;
-  /** Not done, but nobody in that circle is done yet today (0 of N): nothing sent. */
+  // Not done, but nobody in that circle is done yet today (0 of N): nothing sent.
   nobodyDone: number;
-  /** Not done, but the circle's challenge ended before their today: nothing sent. */
+  // Not done, but the circle's challenge ended before their today: nothing sent.
   challengeOver: number;
-  /** Pushes queued (`PushOutbox` rows). */
+  // Pushes queued (`PushOutbox` rows).
   queued: number;
-  /** Already sent to them for that circle today (a second run or a retry). */
+  // Already sent to them for that circle today (a second run or a retry).
   alreadySent: number;
-  /** Circles whose push couldn't be queued (the job fails and BullMQ retries them). */
+  // Circles whose push couldn't be queued (the job fails and BullMQ retries them).
   failedCircles: number;
 }
 
-/** One member the job might write to. */
+// One member the job might write to.
 interface Candidate {
   circleId: string;
   circleName: string;
   userId: string;
-  /** The circle's challenge length (`Challenge.days`); null with no challenge. */
+  // The circle's challenge length (`Challenge.days`); null with no challenge.
   challengeDays: number | null;
 }
 
-/**
- * The circle evening summary (block 4.9, backend.md §14 `circle-evening`): once an hour, every
- * member whose own clock (`User.timezone`) is in the 23:00 hour ("end of day"), who turned the
- * circle's "evening" switch on, is a doer and isn't done or covered today gets "3 of 5 done, your
- * turn" (`circleEvening`, push only) for that circle. Nothing is sent for a circle where nobody
- * is done yet (0 of N), or once the circle's challenge is past its last day on the member's own
- * calendar (`challengeOver`). One push per circle: someone in three circles
- * can get three, each with that circle's count and link.
- *
- * **Scale.** It never reads every user: one query lists the distinct time zones of members who
- * could get it, the ones at 23:xx are picked in code (`zonesAtHour`), then only members in
- * those zones are paged through (keyset on circle and user). Each page's boards come from one
- * `computeBoards` call over all its circles. Members whose "Circle activity" switch is off, or
- * who have no device, are left out in SQL: the worker would only skip them.
- *
- * **Exactly once** per member, circle and local day, however often it runs (a retry, a second
- * worker, a run started by hand): before queuing, each member is claimed in Redis with
- * `SET NX` on `circle-evening:{circleId}:{userId}:{day}` (48 h TTL); only claimed members are
- * queued, in one transaction per circle through `notify` (4.3). If the transaction fails the
- * claims are released and the job fails, so BullMQ retries it. A worker that dies between the
- * claim and the commit loses that member's push for the night (never sends it twice). The outbox
- * row also carries `batchKey = evening:{circleId}:{day}`, so a duplicate while the first is still
- * waiting would merge into it (the partial unique index on PENDING rows).
- *
- * **Counting** is the board's (4.6): the circle's challenge track, or Prayer when the circle
- * has no challenge (the app's `trackForChallenge(null)`, what its board shows); done counts
- * covered members; supporters are neither counted nor written to.
- */
+// evening push at 23:00 local to doers not done; exactly once via redis SET NX claim
 @Injectable()
 export class CircleEveningService {
   private readonly logger = new Logger('CircleEvening');
-  /** Members per page; tests lower it to cover paging. */
+  // Members per page; tests lower it to cover paging.
   pageSize = EVENING_PAGE_SIZE;
 
   constructor(
@@ -194,10 +164,7 @@ export class CircleEveningService {
     return result;
   }
 
-  /**
-   * Claims each member in Redis, then queues the pushes for those claimed in one transaction.
-   * Returns how many were queued.
-   */
+  // claim members in redis, then queue their pushes in one transaction
   private async queueForCircle(
     board: Board,
     circleName: string,
@@ -254,7 +221,7 @@ export class CircleEveningService {
     return claimed.length;
   }
 
-  /** Gives back claims whose pushes weren't queued, so the retry can send them. */
+  // Gives back claims whose pushes weren't queued, so the retry can send them.
   private async release(
     circleId: string,
     members: readonly BoardMember[],
@@ -266,7 +233,7 @@ export class CircleEveningService {
     await this.redis.client.del(...keys).catch(() => undefined);
   }
 
-  /** The distinct stored time zones of members who could get the evening push at all. */
+  // The distinct stored time zones of members who could get the evening push at all.
   private async zonesInUse(): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<{ timezone: string }[]>`
       SELECT DISTINCT u.timezone
@@ -277,7 +244,7 @@ export class CircleEveningService {
     return rows.map((r) => r.timezone);
   }
 
-  /** One page of members in `zones` who could get it, after `after` (circle, then user). */
+  // One page of members in `zones` who could get it, after `after` (circle, then user).
   private candidates(
     zones: readonly string[],
     after: Candidate | null,

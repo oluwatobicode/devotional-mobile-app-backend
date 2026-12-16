@@ -52,24 +52,9 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { REDIS_KEY_PREFIX, RedisService } from '../src/redis/redis.service';
 import type { AuthResult, MeResult } from '../src/types/auth.types';
 
-/**
- * Phase 2 adversarial tests: races, outages, tampering and odd input
- * against auth and account (blocks 2.1–2.7).
- *
- * Races are made deterministic by pausing one request at a chosen point
- * (a one-shot spy on a service or Redis method) and running the other
- * request to completion inside the pause, rather than by timing.
- *
- * Tests marked `it.failing` (itBug) expose a real bug that the user decided
- * to accept for now: they assert the correct behaviour and currently fail.
- * Each says why above it. Tests whose comment starts with FIXED were bugs
- * found here and fixed since.
- */
+// Phase 2 adversarial: races (made deterministic by pausing), outages, tampering
 
-/**
- * Accepted-risk bugs: `it.failing` so the suite stays green while they stay
- * visible. Run with P2_SHOW_BUGS=1 to see them fail as plain tests.
- */
+// Accepted-risk bugs: it.failing keeps them visible (P2_SHOW_BUGS=1 to run plain)
 const itBug = process.env.P2_SHOW_BUGS ? it : it.failing;
 
 jest.setTimeout(60_000);
@@ -90,7 +75,7 @@ let ipCounter = 0;
 const nextIp = () =>
   `10.42.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`;
 
-/** `"<status> <code>"` → how many responses had it. */
+// `"<status> <code>"` → how many responses had it.
 function tally(responses: request.Response[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const res of responses) {
@@ -100,7 +85,7 @@ function tally(responses: request.Response[]): Record<string, number> {
   return out;
 }
 
-/** The body is exactly `{ error: { code, message } }`, nothing more. */
+// The body is exactly `{ error: { code, message } }`, nothing more.
 function expectEnvelope(res: request.Response, status: number, code: string) {
   expect({ status: res.status, code: errorOf(res)?.code }).toEqual({
     status,
@@ -114,7 +99,7 @@ function expectEnvelope(res: request.Response, status: number, code: string) {
   );
 }
 
-/** A fixed-message error: the message must be the one in messages.config. */
+// A fixed-message error: the message must be the one in messages.config.
 function expectError(res: request.Response, status: number, code: string) {
   expectEnvelope(res, status, code);
   const fixed = (ERROR as Record<string, { message: string }>)[code];
@@ -138,7 +123,7 @@ class FakeGoogle {
   }
 }
 
-/** The real Apple service (revoke request, client secret), fake identity tokens. */
+// The real Apple service (revoke request, client secret), fake identity tokens.
 class TestApple extends AppleAuthService {
   verifyIdentityToken(identityToken: string): Promise<AppleProfile> {
     try {
@@ -153,7 +138,7 @@ class TestApple extends AppleAuthService {
   }
 }
 
-/** The real method, bound, captured before a spy replaces it. */
+// The real method, bound, captured before a spy replaces it.
 function original<T extends object, K extends keyof T>(obj: T, key: K): T[K] {
   return (obj[key] as (...args: unknown[]) => unknown).bind(obj) as T[K];
 }
@@ -247,12 +232,12 @@ describe('Phase 2 adversarial (e2e)', () => {
     return { email, auth: dataOf<AuthResult>(res) };
   }
 
-  /** A second phone signed in to the same account. */
+  // A second phone signed in to the same account.
   async function secondSession(email: string, password = PASSWORD) {
     return dataOf<AuthResult>(await signIn(email, password).expect(200));
   }
 
-  /** The token of the newest `template` email queued to `to`. */
+  // The token of the newest `template` email queued to `to`.
   function tokenMailed(template: string, to: string): string {
     const calls = (mailSpy.mock.calls as unknown as MailCall[]).filter(
       ([t, addr]) => t === template && addr === to,
@@ -268,7 +253,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       ([t, addr]) => t === template && addr === to,
     ).length;
 
-  /** A Google / Apple-only account (no password) with a session. */
+  // A Google / Apple-only account (no password) with a session.
   async function socialUser(
     provider: AuthProvider,
     appleRefreshToken?: string,
@@ -577,8 +562,7 @@ describe('Phase 2 adversarial (e2e)', () => {
           return issue(sid);
         });
       const res = await refresh(phoneB.refreshToken);
-      // Documented: this refresh still answers 200 (it had already read a
-      // live session), but nothing it returned works.
+      // Documented: this refresh still answers 200, but nothing it returned works
       expect(res.status).toBe(200);
       const pair = dataOf<AuthResult>(res);
       expectError(await getMe(pair.accessToken), 401, 'SESSION_EXPIRED');
@@ -618,14 +602,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       }
     });
 
-    // BUG (ACCEPTED RISK, not fixing (user decision).): SessionService.revokeAll reads the user's session set
-    // (SMEMBERS) and deletes those ids in a second step. A session created in
-    // between is not in the list and survives. Here a sign-in with the OLD
-    // password lands in that gap (the password change has not committed yet,
-    // so the old password is still the one in the database) and keeps a
-    // working 30-day session after "every other session is signed out".
-    // Possible fix: revoke atomically (one Lua script doing SMEMBERS + DEL),
-    // and fence session creation with a per-user generation counter.
+    // BUG (accepted): revokeAll isn't atomic, so an old-password sign-in survives
     itBug(
       'a sign-in landing between SMEMBERS and DEL of a password change does not survive it',
       async () => {
@@ -647,14 +624,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       },
     );
 
-    // BUG (ACCEPTED RISK, not fixing (user decision).): same root cause, wider window. Sign-in checks the
-    // password (bcrypt, ~250 ms) and only then creates the session. If a
-    // password change (or reset) commits and revokes everything in between,
-    // the session is created afterwards and survives: someone who knew the
-    // old password and keeps retrying sign-in can outlive the change.
-    // Possible fix: a per-user session generation in Redis, read before the
-    // password check and compared atomically when the session is created
-    // (Lua); revokeAll bumps it.
+    // BUG (accepted): a sign-in mid password change creates a session that survives
     itBug(
       'a sign-in that checked the old password just before a password change does not keep a session',
       async () => {
@@ -673,8 +643,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       },
     );
 
-    // BUG (ACCEPTED RISK, not fixing (user decision).): as above, for a password reset (which should sign out
-    // every session).
+    // BUG (accepted): as above, for a password reset
     itBug(
       'a sign-in that checked the old password just before a reset does not keep a session',
       async () => {
@@ -840,14 +809,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       expect(await prisma.user.count({ where: { email: target } })).toBe(1);
     });
 
-    // BUG (ACCEPTED RISK, not fixing (user decision).): a verify token is tied to the user, not to the address
-    // it was mailed to. "Resend verify link" reads the user (old address),
-    // then a PATCH changes the email, then resend mints a token and mails it
-    // to the OLD address. That token then verifies the NEW address, which its
-    // holder never proved they own (and it also kills the link sent to the
-    // new address). Same race on sign-up's own verify email.
-    // Possible fix: store the address (or its hash) on EmailToken and require
-    // it to equal the user's current email when the token is used.
+    // BUG (accepted): a resent verify token mailed to the old address verifies the new
     itBug(
       'a verify link mailed to the old address (resend racing PATCH) cannot verify the new address',
       async () => {
@@ -878,12 +840,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       },
     );
 
-    // BUG (ACCEPTED RISK, not fixing (user decision).): forgot-password reads the user, then creates the reset
-    // token. If an email change commits in between (it retires reset links,
-    // but this one doesn't exist yet), the new token is mailed to the OLD
-    // address and still works: whoever reads the old mailbox can set the
-    // password of the account that just moved away from it.
-    // Possible fix: same as above (bind the token to the address).
+    // BUG (accepted): a reset racing an email change is mailed to the old address
     itBug(
       'a reset link mailed to the old address (forgot-password racing PATCH) does not work',
       async () => {
@@ -1017,10 +974,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       ).toBe(0);
     });
 
-    // An unverified provider email used to create a brand-new account
-    // holding that address, which its real owner could then never claim
-    // (sign-up EMAIL_IN_USE, no reset link, their own Google ACCOUNT_EXISTS).
-    // Now a new account needs the provider to have verified the email.
+    // An unverified provider email no longer creates an account its owner can't claim
     it('an unverified-email Google sign-in creates no account; the real owner can then sign up', async () => {
       const victim = newEmail('victim');
       const squatter = await google({
@@ -1046,8 +1000,7 @@ describe('Phase 2 adversarial (e2e)', () => {
           .post('/v1/auth/apple')
           .send({ identityToken: JSON.stringify(profile) });
       const missing = newEmail('apple-missing');
-      // The fake hands the profile through, so mimic what the real
-      // verifier makes of each email_verified value (see its unit tests).
+      // Mimic what the real verifier makes of each email_verified value
       const res = await apple({
         sub: `${RUN}-apple-missing-${++counter}`,
         email: missing,
@@ -1195,9 +1148,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       await getMe(auth.accessToken).expect(200);
     });
 
-    // DOCUMENTS: Apple is revoked before the database transaction. If the
-    // transaction then fails (Redis down at the revoke), the user keeps
-    // their account but Sign in with Apple has already been disconnected.
+    // DOCUMENTS: Apple is revoked before the tx, so a failed tx leaves it revoked
     it('Apple revoked, then Redis fails at the session revoke: account kept, Apple already revoked', async () => {
       const token = `apple-refresh-${RUN}-half-${++counter}`;
       const { sub, auth } = await socialUser(AuthProvider.APPLE, token);
@@ -1252,13 +1203,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       }
     });
 
-    // DOCUMENTS (ACCEPTED RISK, not fixing (user decision).): a sign-in that checked the password just before
-    // the deletion committed creates its session afterwards (after the
-    // sweep). It answers 200 with the deleted user, and an orphan session
-    // stays in Redis for 30 days. It can't reach any data (GET /me → 401,
-    // refresh → 401), but future routes that trust req.auth.userId without
-    // loading the user would see a ghost. Same root cause as the
-    // password-change race above.
+    // DOCUMENTS (accepted): a sign-in racing deletion leaves an orphan session
     it('sign-in landing just after a deletion: 200 with a session that can reach nothing', async () => {
       const { auth, email } = await signUp();
       const create = original(sessions, 'create');
@@ -1643,10 +1588,7 @@ describe('Phase 2 adversarial (e2e)', () => {
       expectEnvelope(scalar, 400, errorOf(scalar)?.code);
     });
 
-    // FIXED: a body over Express's 100 KB JSON limit was answered 500
-    // INTERNAL (logged as an error and sent to Sentry). body-parser's
-    // PayloadTooLargeError is not an HttpException; HttpExceptionFilter now
-    // maps errors carrying body-parser's `type` or a 4xx `status` first.
+    // FIXED: an over-100 KB body was a logged 500; now a 413
     it('an oversized body is 413 PAYLOAD_TOO_LARGE, not 500, and is not logged as an error', async () => {
       const error = jest
         .spyOn(Logger.prototype, 'error')
@@ -1928,12 +1870,7 @@ describe('Phase 2 with Redis down (e2e)', () => {
     expectError(res, 400, 'LINK_INVALID');
   });
 
-  // BUG (ACCEPTED RISK, not fixing (user decision).): sign-up creates the user row first and only then the
-  // Redis session. With Redis down it answers 503 ("try again"), but the
-  // account already exists: trying again says "Email already in use", no
-  // welcome or verify email was sent, and the user must work out that they
-  // should sign in. Possible fix: check Redis before inserting the user, or
-  // delete the new user if the session can't be started.
+  // BUG (accepted): sign-up with Redis down says 503 but the account exists
   itBug(
     'sign-up during an outage leaves no half-made account behind',
     async () => {

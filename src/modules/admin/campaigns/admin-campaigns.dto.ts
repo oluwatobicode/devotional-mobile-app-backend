@@ -7,14 +7,14 @@ import {
 import { limitField, timeIdCursor } from '../content/admin-page';
 import { CAMPAIGN_CHANNELS, isAllowedCampaignLink } from './campaign-rules';
 
-/** Push titles are cut by phones around here; the inbox shows one line. */
+// Push titles are cut by phones around here; the inbox shows one line.
 export const CAMPAIGN_TITLE_MAX = 65;
-/** Long enough for a few sentences; phones show about two lines of a push. */
+// Long enough for a few sentences; phones show about two lines of a push.
 export const CAMPAIGN_BODY_MAX = 240;
-/** Schedule at most this far ahead. */
+// Schedule at most this far ahead.
 export const CAMPAIGN_SCHEDULE_MAX_DAYS = 90;
 
-/** No control characters (a push shows them raw); new lines allowed in the body. */
+// No control characters (a push shows them raw); new lines allowed in the body.
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f]/;
 
@@ -56,7 +56,7 @@ const audienceSchema = z
       .transform((s) => [...new Set(s)])
       .default([]),
     includeStaff: z.boolean().default(false),
-    /** Staff accounts only: a test send (content editors may send it themselves). */
+    // Staff accounts only: a test send (content editors may send it themselves).
     staffOnly: z.boolean().default(false),
   })
   .strict();
@@ -65,7 +65,7 @@ const channel = z.enum(CAMPAIGN_CHANNELS, {
   error: 'Channel is PUSH, INBOX or PUSH_AND_INBOX.',
 });
 
-/** `POST /v1/admin/campaigns`: a new draft. */
+// `POST /v1/admin/campaigns`: a new draft.
 export const createCampaignSchema = z
   .object({
     title: text('title', CAMPAIGN_TITLE_MAX, false),
@@ -82,7 +82,7 @@ export const createCampaignSchema = z
   .strict();
 export type CreateCampaign = z.output<typeof createCampaignSchema>;
 
-/** `PATCH /v1/admin/campaigns/:id`: any field of a draft (or a scheduled one). */
+// `PATCH /v1/admin/campaigns/:id`: any field of a draft (or a scheduled one).
 export const updateCampaignSchema = z
   .object({
     title: text('title', CAMPAIGN_TITLE_MAX, false),
@@ -98,13 +98,13 @@ export const updateCampaignSchema = z
   });
 export type UpdateCampaign = z.output<typeof updateCampaignSchema>;
 
-/** `POST /v1/admin/campaigns/audience`: count an audience before saving. */
+// `POST /v1/admin/campaigns/audience`: count an audience before saving.
 export const previewAudienceSchema = z
   .object({ audience: audienceSchema, channel: channel.optional() })
   .strict();
 export type PreviewAudience = z.output<typeof previewAudienceSchema>;
 
-/** `POST /v1/admin/campaigns/:id/schedule { at }`: a time in the future (checked by the service). */
+// schedule at a future time (checked by the service)
 export const scheduleCampaignSchema = z
   .object({
     at: z.iso
@@ -114,7 +114,7 @@ export const scheduleCampaignSchema = z
   .strict();
 export type ScheduleCampaign = z.output<typeof scheduleCampaignSchema>;
 
-/** `GET /v1/admin/campaigns?status=&cursor=&limit=`. */
+// `GET /v1/admin/campaigns?status=&cursor=&limit=`.
 export const listCampaignsQuerySchema = z.object({
   status: z
     .enum(CampaignStatus, {

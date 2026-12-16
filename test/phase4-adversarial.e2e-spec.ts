@@ -50,26 +50,7 @@ import type {
 } from '../src/types/circle.types';
 import type { PullResult, PushResult } from '../src/types/sync.types';
 
-/**
- * Phase 4 test agent: tests that cross block boundaries (4.0–4.9), with edge cases and races.
- *
- * - a full journey: sign up → circle with a challenge → invite → accept → sync → board → gap
- *   cover with a real synced session → nudge → inbox and outbox → testimony / Amen → request /
- *   "I prayed" (batched) → push sender → delete account with handover and cascades;
- * - sync against circles (a cover racing the member's own push, a session finished while it is
- *   used for a cover, a session can't be deleted by sync);
- * - +14 / −12 members around midnight: nudges, gaps, board, circle streak, the evening job;
- * - limits under parallel requests (20 circles, weekly gaps across circles, daily nudges, the
- *   nudge rate limit);
- * - idempotency on every idempotent Phase 4 route;
- * - privacy: logs, pushes, inbox and outbox rows, every Redis value; outsiders and leavers on
- *   every circle route; `pointId` only to its author;
- * - the push pipeline: batching, switches, a dead token, a token moved between users, sign-out,
- *   a stale receipt.
- *
- * The three findings that were "BUG: …" tests are fixed and pass as plain tests
- * (docs/build-plan.md "Phase 4 test agent" and "Phase 4 fixes").
- */
+// Phase 4 cross-block tests: journey, sync, time zones, limits, privacy, push
 
 jest.setTimeout(120_000);
 
@@ -102,12 +83,12 @@ const PLANS_FILE = JSON.parse(
 ) as unknown;
 
 const LAGOS = 'Africa/Lagos';
-/** UTC+14, the first zone into a new day. */
+// UTC+14, the first zone into a new day.
 const KIRI = 'Pacific/Kiritimati';
-/** UTC−12, the last zone out of a day. */
+// UTC−12, the last zone out of a day.
 const MINUS12 = 'Etc/GMT+12';
 
-/** Every distinctive private text this file writes; none may show up where it shouldn't. */
+// Every distinctive private text this file writes; none may show up where it shouldn't.
 const SECRETS: string[] = [];
 const secret = (what: string) => {
   const text = `${what} zq${RUN}s${SECRETS.length}`;
@@ -125,13 +106,13 @@ type TestUser = {
 type ErrorBody = { error: { code: string } };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const codeOf = (res: request.Response) => (res.body as ErrorBody).error?.code;
-/** JSON of database rows (their `rev` is a BigInt). */
+// JSON of database rows (their `rev` is a BigInt).
 const rowsJson = (value: unknown) =>
   JSON.stringify(value, (_k, v: unknown) =>
     typeof v === 'bigint' ? v.toString() : v,
   );
 
-/** Stands in for Expo: records every message; tickets and receipts can be chosen. */
+// Stands in for Expo: records every message; tickets and receipts can be chosen.
 class FakePushProvider extends PushProvider {
   sent: PushMessage[] = [];
   ticketFor: (m: PushMessage, n: number) => PushTicket = (_m, n) => ({
@@ -173,7 +154,7 @@ describe('Phase 4 adversarial (e2e)', () => {
   let evening: CircleEveningService;
   let boards: BoardService;
   const fake = new FakePushProvider();
-  /** The board's (and the routes') "now"; null = the real clock. */
+  // The board's (and the routes') "now"; null = the real clock.
   let boardNow: Date | null = null;
   let eveningNow = new Date();
   let counter = 0;
@@ -190,7 +171,7 @@ describe('Phase 4 adversarial (e2e)', () => {
     `10.44.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`;
   const nextToken = () => `ExponentPushToken[${RUN}-${++counter}]`;
 
-  /** A user straight in the database, with a session (and Circle activity pushes on). */
+  // A user straight in the database, with a session (and Circle activity pushes on).
   async function newUser(
     name: string,
     timezone = LAGOS,
@@ -229,7 +210,7 @@ describe('Phase 4 adversarial (e2e)', () => {
     return u;
   }
 
-  /** A user through POST /v1/auth/sign-up, with a push token registered over HTTP. */
+  // A user through POST /v1/auth/sign-up, with a push token registered over HTTP.
   async function signUp(name: string, timezone = LAGOS): Promise<TestUser> {
     const email = `s-${++counter}-${RUN}${DOMAIN}`;
     const res = await http()
@@ -270,7 +251,7 @@ describe('Phase 4 adversarial (e2e)', () => {
       .send(body)
       .then(keep);
 
-  /** A circle made through the API; challenge start and gap limit set straight after. */
+  // A circle made through the API; challenge start and gap limit set straight after.
   async function newCircle(
     owner: TestUser,
     opts: {
@@ -333,7 +314,7 @@ describe('Phase 4 adversarial (e2e)', () => {
       },
     });
 
-  /** A prayer session in the database (finished unless told), with a private note. */
+  // A prayer session in the database (finished unless told), with a private note.
   async function session(
     u: TestUser,
     day: string,
@@ -421,10 +402,7 @@ describe('Phase 4 adversarial (e2e)', () => {
       orderBy: { createdAt: 'asc' },
     });
 
-  /**
-   * Every value in the test Redis db (raw, no key prefix). The mail queue's jobs are left out:
-   * a mail job carries its address by design (Phase 2), and nothing of Phase 4 goes there.
-   */
+  // Every raw value in the test Redis db, except mail jobs (they carry addresses)
   async function redisDump(): Promise<string> {
     const keys = (await rawRedis.keys('*')).filter(
       (k) => !k.includes('bull:mail:'),
@@ -494,8 +472,7 @@ describe('Phase 4 adversarial (e2e)', () => {
   });
 
   afterAll(async () => {
-    // Nothing private in any response body, ever: no notes, no other people's emails.
-    // (A testimony or request's text is shown to members, so it's checked elsewhere.)
+    // No notes or other people's emails in any response body
     const all = bodies.join('\n');
     expect(all).not.toContain('not readable');
     if (prisma) await cleanUsers();
@@ -821,8 +798,7 @@ describe('Phase 4 adversarial (e2e)', () => {
       const res = await gap(ada, id, bisi.userId, s);
       jest.restoreAllMocks();
 
-      // The transaction sees she is done (under her sync lock) and refuses, like a cover
-      // asked a moment later: Ada's weekly cover isn't spent and Bisi isn't told.
+      // She is done, so it's refused: Ada's cover isn't spent and Bisi isn't told
       expect([res.status, codeOf(res)]).toEqual([409, 'MEMBER_ALREADY_DONE']);
       expect(await prisma.gapCover.count({ where: { circleId: id } })).toBe(0);
     });
@@ -979,8 +955,7 @@ describe('Phase 4 adversarial (e2e)', () => {
       const board = await boards.computeBoard(id, AT);
       expect(board?.streak).toBe(3);
 
-      // Two hours later West is on the 15th: the cover was for his 14th, so he is not covered
-      // today; the streak keeps 12–14 (the 15th is still open).
+      // West is on the 15th: not covered today; the streak keeps 12-14
       boardNow = new Date('2026-12-15T12:30:00Z');
       view = await getCircle(kiri, id);
       expect(memberOf(view, west)).toMatchObject({
@@ -1018,13 +993,12 @@ describe('Phase 4 adversarial (e2e)', () => {
           orderBy: { createdAt: 'asc' },
         });
 
-      // Kiri's 23:10 on the 15th (09:10 UTC); West is at 21:10 on the 14th. Nobody done → nothing.
+      // Kiri's 23:10 on the 15th, West's 21:10 on the 14th: nobody done → nothing
       eveningNow = new Date('2026-12-15T09:10:00Z');
       await evening.run();
       expect(await eveningRows()).toHaveLength(0);
 
-      // West's 23:10 on the 14th (11:10 UTC): Kiri has done her 16th? No: she is on 01:10 of the
-      // 16th and done there; West is not → "1 of 2 done".
+      // West's 23:10 on the 14th: Kiri is done on her 16th, West isn't: 1 of 2
       await tick(kiri, '2026-12-16');
       eveningNow = new Date('2026-12-15T11:10:00Z');
       await evening.run();
@@ -1037,15 +1011,13 @@ describe('Phase 4 adversarial (e2e)', () => {
       await evening.run();
       expect(await eveningRows()).toHaveLength(1);
 
-      // Kiri's 23:10 on the 16th (09:10 UTC on the 16th): past the last day (15th) for her →
-      // nothing, though West (21:10 on the 15th, his last day) is done.
+      // Kiri's 23:10 on the 16th is past the last day for her: nothing sent
       await tick(west, '2026-12-15');
       eveningNow = new Date('2026-12-16T09:10:00Z');
       await evening.run();
       expect(await eveningRows()).toHaveLength(1);
 
-      // West's 23:10 on the 15th (11:10 UTC on the 16th): his last day still sends... but he is
-      // done. Kiri (17th) is done? No: she is past the end anyway. So nothing more.
+      // West's last day, but he is done and Kiri is past the end: nothing more
       eveningNow = new Date('2026-12-16T11:10:00Z');
       await evening.run();
       rows = await eveningRows();
@@ -1063,7 +1035,7 @@ describe('Phase 4 adversarial (e2e)', () => {
         where: { circleId: id },
         data: { notifyEvening: true },
       });
-      // 11:10 UTC on the 16th: West at 23:10 on the 15th (his last day), Kiri at 01:10 on the 17th.
+      // 11:10 UTC on the 16th: West's 23:10 on his last day, Kiri's 01:10 on the 17th
       await tick(kiri, '2026-12-17');
       eveningNow = new Date('2026-12-16T11:10:00Z');
       await evening.run();
@@ -1194,15 +1166,15 @@ describe('Phase 4 adversarial (e2e)', () => {
   describe('idempotency on every idempotent Phase 4 route', () => {
     type Route = {
       name: string;
-      /** Sends the request as `u` with `key` and `variant` 0 (the body) or 1 (another body). */
+      // Sends the request as `u` with `key` and `variant` 0 (the body) or 1 (another body).
       send: (
         u: TestUser,
         key: string,
         variant?: 0 | 1,
       ) => Promise<request.Response>;
-      /** Rows the first request made (counted after each step). */
+      // Rows the first request made (counted after each step).
       count: () => Promise<number>;
-      /** A second user who may use the same key on this route. */
+      // A second user who may use the same key on this route.
       other: TestUser;
     };
 
@@ -1449,8 +1421,7 @@ describe('Phase 4 adversarial (e2e)', () => {
       const b = await createCircle(ada, body, key, '/v1/circles/');
       const c = await createCircle(ada, body, key, '/v1/Circles');
       expect(a.status).toBe(201);
-      // Express routes all three to POST /circles; the key's scope is the matched route
-      // (pattern + params), not the raw path, so each retry is recognised.
+      // All three match POST /circles; the key scope is the route, so retries match
       for (const r of [b, c]) {
         expect(r.status).toBe(201);
         expect(r.headers['idempotent-replayed']).toBe('true');
@@ -1624,7 +1595,7 @@ describe('Phase 4 adversarial (e2e)', () => {
         expect(res.status).toBeLessThan(300);
         expect(JSON.stringify(res.body)).not.toContain('ada-secret-point');
       }
-      // Bisi's inbox (Ada's posts) and Ada's (Bisi's Amen / prayer) carry no point ids or text.
+      // Neither inbox (Bisi's nor Ada's) carries point ids or text
       const rows = rowsJson([
         ...(await inboxOf(bisi)),
         ...(await inboxOf(ada)),

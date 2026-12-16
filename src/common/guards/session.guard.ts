@@ -20,22 +20,7 @@ import { AppException } from '../errors/app.exception';
 import type { AppRequest, AuthContext } from '../types/request.types';
 import { isAdminRoute } from './admin-route';
 
-/**
- * Global guard: every route needs `Authorization: Bearer <access token>` and
- * a live Redis session, except routes marked `@Public()`.
- *
- * Staff panel routes (`/v1/admin/*`) are left to AdminGuard, which wants a
- * staff token instead; an app token is refused there, and a staff token is
- * refused here (its audience is `lamba-admin`).
- *
- * - no / malformed / forged token → 401 UNAUTHORIZED
- * - expired token, or its session ended → 401 SESSION_EXPIRED (refresh, or sign in)
- * - Redis unreachable → 503 AUTH_UNAVAILABLE. Fails closed (a revoked session
- *   must never get through), but with 503 rather than 401 so the app retries
- *   instead of signing the user out over an outage.
- *
- * Sets `req.auth = { userId, sessionId }` for @CurrentUser() and the rate limiter.
- */
+// global auth: 401 bad token, 401 SESSION_EXPIRED, 503 if redis down (fail closed)
 @Injectable()
 export class SessionGuard implements CanActivate {
   private readonly logger = new Logger(SessionGuard.name);
@@ -102,7 +87,7 @@ export class SessionGuard implements CanActivate {
   }
 }
 
-/** The token from `Authorization: Bearer <token>`, or null. */
+// The token from `Authorization: Bearer <token>`, or null.
 export function bearerToken(header: string | undefined): string | null {
   const match = /^Bearer\s+(\S+)\s*$/i.exec(header ?? '');
   return match ? match[1] : null;

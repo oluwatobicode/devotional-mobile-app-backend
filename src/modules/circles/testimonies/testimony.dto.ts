@@ -1,27 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 
-/**
- * Limits from the app: "What prayer was answered?" is 60 characters (`new-testimony.tsx`, and
- * `testimonyTitle` cuts a point's text to 60); "What happened" is `TEXT_LIMITS.testimony`
- * (5000, `lamb-app/src/lib/limits.ts`, the answered-prayer screen; the wall's own sheet stops
- * at 400). Messages never repeat the text.
- */
+// text limits from the app; messages never repeat the text
 export const TESTIMONY_ANSWERED_MAX = 60;
 export const TESTIMONY_TEXT_MAX = 5000;
 
 const ANSWERED_MESSAGE = 'Please say which prayer was answered.';
 const TEXT_MESSAGE = 'Please tell your circle what happened.';
 
-/** An id made on the phone (the app's prayer point id). */
+// An id made on the phone (the app's prayer point id).
 export const pointIdField = z
   .string('That prayer point id isn’t valid.')
   .regex(/^[A-Za-z0-9_-]{1,64}$/, 'That prayer point id isn’t valid.');
 
-/**
- * POST /v1/circles/:id/testimonies: the app's `addTestimony(id, answered, text, pointId?)`.
- * Unknown keys are dropped.
- */
+// add testimony; unknown keys dropped
 export const createTestimonySchema = z.object({
   answered: z
     .string(ANSWERED_MESSAGE)

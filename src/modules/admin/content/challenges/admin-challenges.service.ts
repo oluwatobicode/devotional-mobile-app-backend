@@ -37,11 +37,7 @@ type Row = Prisma.ChallengeGetPayload<{
   select: typeof ADMIN_CHALLENGE_SELECT;
 }>;
 
-/**
- * Challenges in the admin panel (block 5.3). Creating or editing one stamps `editedAt`, so
- * `prisma db seed` leaves it as staff left it (featuring doesn't: the seed never touches the
- * featured dates). Never deleted: circles point at challenges.
- */
+// staff edits stamp editedAt so the seed leaves them; never deleted
 @Injectable()
 export class AdminChallengesService {
   constructor(
@@ -131,7 +127,7 @@ export class AdminChallengesService {
     return this.get(id);
   }
 
-  /** "This week" in the app, once it shows featured challenges (not served yet). */
+  // "This week" in the app, once it shows featured challenges (not served yet).
   async feature(
     id: string,
     body: AdminChallengeFeature | null,

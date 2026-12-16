@@ -38,11 +38,7 @@ import {
 } from './admin-circles.dto';
 import { AdminCirclesService, CIRCLE_AUDIT } from './admin-circles.service';
 
-/**
- * Staff panel: circles (block 5.4). Roles (SUPER_ADMIN always passes): reading is
- * SUPPORT and MODERATOR; close, transfer and remove members are MODERATOR. Each write
- * writes its audit row in its own transaction (the interceptor then skips it).
- */
+// staff circles: read SUPPORT/MODERATOR, writes MODERATOR; audited in tx
 @ApiTags('admin: circles')
 @ApiNotFoundResponse({ description: 'CIRCLE_NOT_FOUND' })
 @Controller('admin/circles')

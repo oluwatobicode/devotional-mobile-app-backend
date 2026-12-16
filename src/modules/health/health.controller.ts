@@ -11,7 +11,7 @@ import { RedisService } from '../../redis/redis.service';
 
 type Check = 'ok' | 'down';
 
-/** Each check slower than this counts as down, so outages answer 503 quickly. */
+// Each check slower than this counts as down, so outages answer 503 quickly.
 export const HEALTH_CHECK_TIMEOUT_MS = 1_000;
 
 @ApiTags('health')

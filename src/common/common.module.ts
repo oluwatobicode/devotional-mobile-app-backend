@@ -4,7 +4,7 @@ import { HttpExceptionFilter } from './filters/http-exception.filter';
 import { ResponseInterceptor } from './interceptors/response.interceptor';
 import { ThrottleModule } from './throttle/throttle.module';
 
-/** Global HTTP plumbing: error envelope, success envelope, rate limits. */
+// Global HTTP plumbing: error envelope, success envelope, rate limits.
 @Module({
   imports: [ThrottleModule],
   providers: [

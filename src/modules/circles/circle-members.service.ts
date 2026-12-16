@@ -39,7 +39,7 @@ import {
   revokeInvite,
 } from './invite-code';
 
-/** In `/circles/:id/members/:memberId`, `me` means the caller (the app's own id). */
+// In `/circles/:id/members/:memberId`, `me` means the caller (the app's own id).
 export const ME = 'me';
 
 const UUID_PATTERN =
@@ -55,18 +55,14 @@ const forbidden = (error: (typeof ERROR)[keyof typeof ERROR]) =>
 const isManager = (badge: CircleBadge | null) =>
   badge === CircleBadge.OWNER || badge === CircleBadge.ADMIN;
 
-/** What accepting an invite did. */
+// What accepting an invite did.
 export interface AcceptResult {
   circle: Circle;
-  /** `false`: the caller was already in the circle; nothing changed. */
+  // `false`: the caller was already in the circle; nothing changed.
   joined: boolean;
 }
 
-/**
- * Invites and members (block 4.5, docs/backend.md §8): renew the code, look a code up,
- * join with it, change a member's role or badge, remove a member, leave. Locking rules
- * are in `circle-membership.ts`.
- */
+// invites and members; locking rules are in circle-membership.ts
 @Injectable()
 export class CircleMembersService {
   constructor(
@@ -75,10 +71,7 @@ export class CircleMembersService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /**
-   * A new code for 7 days; the old one stops working at once. Owner or admin
-   * (CircleOwnerGuard, checked again under the circle's lock).
-   */
+  // new 7-day code; old one stops at once; owner or admin
   async renewInvite(membership: CircleMembership): Promise<Circle> {
     const { circleId, userId } = membership;
     await this.prisma.$transaction(async (tx) => {
@@ -90,11 +83,7 @@ export class CircleMembersService {
     return this.circles.get(circleId, userId);
   }
 
-  /**
-   * What the join screens show for a code. Unknown, malformed, expired, revoked, or a
-   * closed circle: the same `404 INVITE_INVALID`, so nothing tells them apart. A full
-   * circle still answers (with `full: true`): the app shows its "circle is full" screen.
-   */
+  // invite preview: every bad code is the same 404; a full circle still answers
   async preview(userId: string, rawCode: string): Promise<InvitePreview> {
     const code = normalizeInviteCode(rawCode);
     if (!code) throw inviteInvalid();
@@ -163,19 +152,7 @@ export class CircleMembersService {
     };
   }
 
-  /**
-   * Joins the circle behind a live code, as a doer or a supporter.
-   *
-   * Under the caller's `lockUserCircles` lock, then the circle's row lock (that order,
-   * always): the code is checked again, then the seats (`409 CIRCLE_FULL`), then the
-   * caller's 20-circle cap (`409 CIRCLE_LIMIT_REACHED`). Two people racing for the last
-   * seat queue on the circle's lock; the second one counts the first and is refused.
-   *
-   * Already in the circle: nothing changes (their role stays) and the circle comes back
-   * with `joined: false` (200), like the app's `joinCircle`, which opens the circle.
-   * Someone who left or was removed comes back as a new member (their old row revived:
-   * new join time, no badge, default switches).
-   */
+  // join: user circles lock, then circle lock; re-check code, seats, 20-circle cap
   async accept(
     userId: string,
     rawCode: string,
@@ -260,17 +237,7 @@ export class CircleMembersService {
     return { circle: await this.circles.get(circleId, userId), joined };
   }
 
-  /**
-   * Changes a member's role and / or badge (docs/backend.md §8):
-   * - `role`: your own, always; anyone's, if you are the owner or an admin
-   *   (`403 CIRCLE_ADMIN_ONLY` otherwise);
-   * - `badge` (`admin` / `null`): the owner only (`403 CIRCLE_OWNER_ONLY`), so an
-   *   admin can't make or unmake admins; never on the owner
-   *   (`403 CIRCLE_OWNER_PROTECTED`): ownership only passes when the owner leaves.
-   *
-   * No notification: role and badge changes are small, and the app shows them on the
-   * members screen.
-   */
+  // role: own or owner/admin; badge: owner only, never on the owner
   async updateMember(
     membership: CircleMembership,
     memberId: string,
@@ -309,17 +276,7 @@ export class CircleMembersService {
     return this.circles.get(circleId, userId);
   }
 
-  /**
-   * `DELETE /circles/:id/members/:memberId`: yourself (`me` or your own id) → leave;
-   * anyone else → remove. Removing needs the owner or an admin
-   * (`403 CIRCLE_ADMIN_ONLY`); only the owner removes an admin (`403 CIRCLE_OWNER_ONLY`);
-   * nobody removes the owner (`403 CIRCLE_OWNER_PROTECTED`). The removed person gets an
-   * inbox item (no push) so they know why the circle is gone.
-   *
-   * A removal also renews the circle's invite code under the same lock (like
-   * `renewInvite`): the code the removed person knows stops working at once, so they can't
-   * simply join again with it. Leaving on your own keeps the code.
-   */
+  // leave or remove; a removal renews the invite code so they can't rejoin
   async removeMember(
     membership: CircleMembership,
     memberId: string,
@@ -351,10 +308,7 @@ export class CircleMembersService {
     });
   }
 
-  /**
-   * Leaves the circle. The owner's place passes to the oldest admin, then the oldest
-   * member (they get a `circleOwner` notification); the last one out deletes the circle.
-   */
+  // leave; ownership passes to oldest admin then member; last out deletes
   async leave(membership: CircleMembership): Promise<void> {
     const { circleId, userId } = membership;
     await this.prisma.$transaction(async (tx) => {
@@ -373,14 +327,14 @@ export class CircleMembersService {
     });
   }
 
-  /** The target's user id: `me` is the caller; anything that isn't a UUID is nobody. */
+  // The target's user id: `me` is the caller; anything that isn't a UUID is nobody.
   private resolveMember(memberId: string, userId: string): string {
     if (memberId === ME) return userId;
     if (!UUID_PATTERN.test(memberId)) throw memberNotFound();
     return memberId.toLowerCase();
   }
 
-  /** Locks the circle and reads the caller's row again under the lock (a guard's view may be stale). */
+  // lock the circle and re-read the caller's row (guard view may be stale)
   private async lockAsMember(
     tx: Prisma.TransactionClient,
     circleId: string,

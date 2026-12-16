@@ -27,26 +27,16 @@ import type {
   SyncRejection,
 } from '../../types/sync.types';
 
-/**
- * A push of 500 changes runs in one transaction; it may also wait for the user's lock
- * while another phone's push finishes. Prisma's default (5 s) is too short for that.
- */
+// one push (500 changes) may wait on the user's lock; 5 s default is too short
 export const PUSH_TRANSACTION = { maxWait: 10_000, timeout: 60_000 };
 
-/**
- * The first sign-in upload (block 3.5) stays open this long after its first push, so an upload
- * split into several pushes of 500 (or retried, or sent from two phones) all goes through.
- */
+// import stays open this long after its first push (split or retried uploads)
 export const IMPORT_WINDOW_MS = 60 * 60_000;
 
-/**
- * The first sign-in upload is only for a user's first days on the server: an import push more
- * than this long after `User.createdAt` is refused with 409 `IMPORT_WINDOW_CLOSED`, so nobody can
- * backfill a lost streak months later by sending the header.
- */
+// refuse import 30+ days after sign-up: no backfilling a lost streak
 export const IMPORT_MAX_ACCOUNT_AGE_MS = 30 * 24 * 3600_000;
 
-/** The user's data key doesn't unwrap during a push: private changes are refused one by one. */
+// The user's data key doesn't unwrap during a push: private changes are refused one by one.
 class KeyUnavailableError extends Error {
   constructor() {
     super('The user data key is unavailable');
@@ -54,32 +44,15 @@ class KeyUnavailableError extends Error {
   }
 }
 
-/** How a push was sent. `importing`: `X-Sync-Import: initial`, the first sign-in upload. */
+// How a push was sent. `importing`: `X-Sync-Import: initial`, the first sign-in upload.
 export interface PushOptions {
   importing: boolean;
 }
 
-/** The daily plan for a user with no Preferences row (the app's default). Also used by the engagement job. */
+// daily plan with no preferences row (app default); also used by engagement
 export const DEFAULT_PLAN: Track[] = [Track.BIBLE, Track.PRAYER];
 
-/**
- * Sync push and pull (backend.md section 3).
- *
- * **Push** is one transaction holding the user's sync lock. Each change is applied inside
- * its own savepoint, so a change that is refused (or hits a database error such as a
- * clashing id) is rolled back alone and the rest still apply. One transaction rather than
- * one per change: the lock is taken once, the whole push commits together (a crash
- * half-way leaves nothing; the phone's retry is harmless because every applier is
- * idempotent), and the `rev` and `streak` returned are read in the same transaction, so
- * they describe exactly what was committed.
- *
- * **Pull** reads in one REPEATABLE READ transaction (one snapshot for the page). It needs
- * no lock: every writer of a user's synced rows takes that user's lock before its `rev`s
- * are drawn and keeps it until commit, so any write that is still in flight will commit
- * with a `rev` higher than every committed row of that user. A pull that has passed rev N
- * can therefore never later find a committed row of this user below N. Writers that skip
- * `withUserSyncLock` would break this.
- */
+// push: one tx under the user lock, savepoint per change; pull: repeatable read, no lock
 @Injectable()
 export class SyncService {
   private readonly logger = new Logger('SyncPush');
@@ -166,9 +139,7 @@ export class SyncService {
   ): Promise<PullResult> {
     return this.prisma.$transaction(
       async (tx) => {
-        // Deletes this phone may not have pulled were purged: it starts again from 0. Not for
-        // the pages of a pull that started at 0 (`full`): those cursors are below the purge
-        // too, and the phone is already getting everything.
+        // deletes this phone missed were purged: restart from 0 (not for full pulls)
         const purge = await tx.syncPurge.findUnique({
           where: { userId },
           select: { purgedRev: true },
@@ -206,9 +177,7 @@ export class SyncService {
         const last = page.at(-1);
         const hasMore = heads.length > limit;
         let cursor = last ? BigInt(last.rev) : since;
-        // On the last page the phone has every row this user still has, so it can move past the
-        // purged revs (any write still in flight commits above them, see the class comment).
-        // Without this, a user whose latest row was a purged tombstone would resync forever.
+        // last page: move past purged revs, else a purged tombstone means endless resync
         if (!hasMore && cursor < purgedRev) cursor = purgedRev;
         return {
           changes: rows.map(({ rev, change }) => ({
@@ -225,16 +194,7 @@ export class SyncService {
     );
   }
 
-  /**
-   * The first sign-in upload (`X-Sync-Import: initial`) is allowed once per user, in the
-   * account's first 30 days: its first push with changes stamps `User.localImportAt` (in this
-   * push's transaction, under the user's lock, so two phones uploading at once can't both be
-   * "first"), and further import pushes are taken for `IMPORT_WINDOW_MS` after that, for an
-   * upload split into several pushes. An import push with no changes doesn't stamp, so an empty
-   * upload can't use up the window. Refused before anything is applied, whole, with 409:
-   * `IMPORT_ALREADY_DONE` after the hour, `IMPORT_WINDOW_CLOSED` (no import yet) more than 30
-   * days after sign-up. Either way the phone sends its changes as normal pushes instead.
-   */
+  // import once, in the first 30 days; first push stamps localImportAt under lock
   private async openImport(
     tx: Prisma.TransactionClient,
     userId: string,
@@ -259,10 +219,7 @@ export class SyncService {
     });
   }
 
-  /**
-   * The user's data key for one push or pull: loaded on first use (only private types need
-   * it), on that transaction's connection, then reused for every row.
-   */
+  // load the data key once per push or pull, on that tx's connection
   private keyLoader(
     userId: string,
     tx: Prisma.TransactionClient,
@@ -271,11 +228,7 @@ export class SyncService {
     return () => (key ??= this.crypto.forUser(userId, tx));
   }
 
-  /**
-   * As `keyLoader`, for a push: a key that doesn't unwrap becomes `KeyUnavailableError`, which
-   * refuses each private change on its own (`KEY_UNAVAILABLE`) while public ones still apply.
-   * Logged once per push, by user id and error class only.
-   */
+  // push key loader: unwrap failure refuses private changes only; log id + class
   private pushKeyLoader(
     userId: string,
     tx: Prisma.TransactionClient,
@@ -291,7 +244,7 @@ export class SyncService {
       }));
   }
 
-  /** Applies one raw change in a savepoint; refusals and failures roll back only this change. */
+  // Applies one raw change in a savepoint; refusals and failures roll back only this change.
   private async applyOne(
     ctx: ApplyContext,
     raw: unknown,
@@ -330,16 +283,7 @@ export class SyncService {
     };
   }
 
-  /**
-   * Runs one change in a savepoint. Database errors that belong to this change alone are rolled
-   * back alone:
-   * - P2002 (a unique key taken between the applier's check and its insert): `ID_TAKEN`;
-   * - P2025 (the row the applier read was gone when it wrote: the cleanup job purged an old
-   *   tombstone in between; cleanup takes no user lock): the change is applied once more from
-   *   the start, which now finds no row and creates it, as it would have a moment later;
-   * - the user's data key not unwrapping: `KEY_UNAVAILABLE` (private changes only).
-   * Anything else fails the push (500), and the phone retries it whole.
-   */
+  // savepoint per change: P2002 → ID_TAKEN, P2025 → retry once, else push fails
   private async inSavepoint(
     ctx: ApplyContext,
     change: PreparedChange,
@@ -372,7 +316,7 @@ export class SyncService {
     return outcome;
   }
 
-  /** The highest `rev` among this user's rows in every table sync reads ("0" if none). */
+  // The highest `rev` among this user's rows in every table sync reads ("0" if none).
   private async latestRev(
     tx: Prisma.TransactionClient,
     userId: string,
@@ -421,13 +365,7 @@ export class SyncService {
   }
 }
 
-/**
- * The order a push's changes are applied in (as indexes into `changes`). A normal push keeps the
- * phone's order. An import applies its grace days in date order (each takes the slot of a grace
- * day in the batch; everything else keeps its place): the monthly limit is checked against the
- * grace days already saved, and the app spent them in date order, so this gives the same answer
- * whatever order the phone listed its history in. Rejections still report the original index.
- */
+// import applies grace days in date order so the monthly limit matches the app
 export function applyOrder(changes: unknown[], importing: boolean): number[] {
   const order = changes.map((_, i) => i);
   if (!importing) return order;
@@ -441,7 +379,7 @@ export function applyOrder(changes: unknown[], importing: boolean): number[] {
   return order;
 }
 
-/** A pushed grace day's `localDate`, as sent (undefined for anything else). */
+// A pushed grace day's `localDate`, as sent (undefined for anything else).
 function graceDate(raw: unknown): string | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const { type, data } = raw as { type?: unknown; data?: unknown };
@@ -451,12 +389,7 @@ function graceDate(raw: unknown): string | undefined {
   return typeof localDate === 'string' ? localDate : undefined;
 }
 
-/**
- * The next `limit` (type, rev) pairs of this user's rows after `since`, across every synced
- * table sync reads, in `rev` order. Each branch uses the table's (userId, rev) index and stops
- * at `limit`, so the merge never reads more than it returns. `rev` is unique across the whole
- * database (one sequence), so paging by it never repeats or skips a row.
- */
+// next (type, rev) pairs after since across synced tables; rev is globally unique
 function pullHeadsSql(
   userId: string,
   since: bigint,

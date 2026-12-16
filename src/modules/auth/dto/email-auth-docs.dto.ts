@@ -1,10 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AppUserDto } from './auth-docs.dto';
 
-/**
- * Swagger shapes for the email link endpoints (documentation only).
- * Validation is the Zod schemas in email-auth.dto.ts.
- */
+// swagger shapes for email links (docs only); validation is in email-auth.dto.ts
 export class VerifyEmailBodyDto {
   @ApiProperty({ description: 'The token from the verify link' })
   token!: string;

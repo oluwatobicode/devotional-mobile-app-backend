@@ -22,8 +22,7 @@ describe('ReportedWorkerHost', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('listens to the worker’s failed event (inherited by processors)', () => {
-    // @nestjs/bullmq reads the metadata from instance[method], which walks
-    // up to the base class's method.
+    // bullmq reads the metadata through the prototype chain
     const handler: unknown = Reflect.get(new TestProcessor(), 'onFailed');
     expect(Reflect.getMetadata(ON_WORKER_EVENT, handler as object)).toEqual({
       eventName: 'failed',

@@ -9,10 +9,7 @@ const fixture = JSON.parse(
   ),
 ) as { sermons: Array<{ id: string; title: string; topic: string }> };
 
-/**
- * Sermons whose topic in the app's sermons.json was picked by hand rather than
- * by keyword. In production an admin sets these (`topicSource = ADMIN`).
- */
+// sermons whose topic was picked by hand
 const HAND_PICKED: Record<string, string> = {
   KhthvtxcS5M: 'The Unseen Colonization → purity',
   F9hFEd3N_hs: 'The Original (Imago Dei) → purpose',

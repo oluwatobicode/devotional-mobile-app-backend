@@ -6,12 +6,7 @@ import { MailModule } from './mail.module';
 import { MAIL_QUEUE, type MailJobData } from './mail.queue';
 import { MailService } from './mail.service';
 
-/**
- * Worker side of the `mail` queue: sends each queued email. Only imported
- * by WorkerModule. Failures retry (MAIL_JOB_OPTIONS) and reach Sentry
- * through ReportedWorkerHost, without the job's data. Job data is never
- * logged: it can hold a token.
- */
+// mail worker; never log job data (it can hold a token)
 @Processor(MAIL_QUEUE, { concurrency: 5 })
 export class MailProcessor extends ReportedWorkerHost {
   private readonly logger = new Logger(MailProcessor.name);

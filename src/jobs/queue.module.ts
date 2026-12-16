@@ -2,14 +2,10 @@ import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
 import { env } from '../config/env.validation';
 
-/** BullMQ keys live under `lamba:bull:*`. */
+// BullMQ keys live under `lamba:bull:*`.
 export const QUEUE_PREFIX = 'lamba:bull';
 
-/**
- * Shared BullMQ connection. Imported by the API (to add jobs, e.g. admin
- * "run now") and by the worker (to process them). Queues are registered in
- * their feature modules with BullModule.registerQueue().
- */
+// shared bullmq connection for api and worker
 @Global()
 @Module({
   imports: [

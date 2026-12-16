@@ -10,19 +10,12 @@ import type {
   CampaignChannel,
 } from '../../../types/admin-campaigns.types';
 
-/**
- * Rules for staff campaigns (block 5.6, docs/backend.md §19 "Messages"): the deep-link
- * allow-list, the audience and how it becomes SQL, and the channels. Shared by the admin
- * routes (preview) and the sender (expansion), so both count the same people.
- */
+// campaign rules shared by preview and sender so both count the same people
 
-/** Where a tap opens when the campaign has no deep link: Today. */
+// Where a tap opens when the campaign has no deep link: Today.
 export const DEFAULT_CAMPAIGN_HREF = '/';
 
-/**
- * App screens a campaign may open (`lamb-app/src/app`, expo-router paths). Only screens that
- * make sense from a tap, with no state they need first (no sign-in, modal or confirm screens).
- */
+// app screens a campaign may open
 export const CAMPAIGN_LINK_PATHS: readonly string[] = [
   '/',
   '/notifications',
@@ -48,7 +41,7 @@ export const CAMPAIGN_LINK_PATHS: readonly string[] = [
 ];
 
 const ID = '[A-Za-z0-9_-]{1,80}';
-/** Screens with an id: a reading plan, a sermon, a series, a Bible chapter (`/bible/JHN/3`). */
+// Screens with an id: a reading plan, a sermon, a series, a Bible chapter (`/bible/JHN/3`).
 export const CAMPAIGN_LINK_PATTERNS: readonly RegExp[] = [
   new RegExp(`^/bible/plans/${ID}$`),
   new RegExp(`^/sermons/${ID}$`),
@@ -56,7 +49,7 @@ export const CAMPAIGN_LINK_PATTERNS: readonly RegExp[] = [
   /^\/bible\/[1-4A-Z]{3}\/[1-9]\d{0,2}$/,
 ];
 
-/** Whether `path` is an app screen a campaign may open. Exact paths only: no query or hash. */
+// Whether `path` is an app screen a campaign may open. Exact paths only: no query or hash.
 export function isAllowedCampaignLink(path: string): boolean {
   return (
     CAMPAIGN_LINK_PATHS.includes(path) ||
@@ -64,14 +57,14 @@ export function isAllowedCampaignLink(path: string): boolean {
   );
 }
 
-/** The `MessageChannel` values a staff campaign may use (`EMAIL` is for churches, later). */
+// The `MessageChannel` values a staff campaign may use (`EMAIL` is for churches, later).
 export const CAMPAIGN_CHANNELS = [
   MessageChannel.PUSH,
   MessageChannel.INBOX,
   MessageChannel.PUSH_AND_INBOX,
 ] as const satisfies readonly CampaignChannel[];
 
-/** `notify`'s `only` for a channel (`undefined` = both). */
+// `notify`'s `only` for a channel (`undefined` = both).
 export function notifyOnly(
   channel: CampaignChannel,
 ): 'push' | 'inbox' | undefined {
@@ -90,7 +83,7 @@ export const EMPTY_AUDIENCE: CampaignAudience = {
 const SEGMENTS = new Set<string>(Object.values(EngagementSegment));
 const PLATFORMS = new Set<string>(Object.values(Platform));
 
-/** The stored `Campaign.audience` JSON, read defensively (unknown values dropped). */
+// The stored `Campaign.audience` JSON, read defensively (unknown values dropped).
 export function audienceFromJson(value: unknown): CampaignAudience {
   const v = (value ?? {}) as Record<string, unknown>;
   const list = (x: unknown, allowed: Set<string>) =>
@@ -105,12 +98,7 @@ export function audienceFromJson(value: unknown): CampaignAudience {
   };
 }
 
-/**
- * The WHERE conditions (on `"User" u` left-joined to `"UserEngagement" e`) for an audience.
- * People with no engagement row yet count as `NEW`, as in `EngagementService.segmentCounts`.
- * Suspended people match (the sender skips them, so the stats show them); deleted people are
- * gone. Staff only with `includeStaff`; with `staffOnly`, nobody but staff (a test send).
- */
+// audience sql; no engagement row counts as NEW; suspended match, sender skips
 export function audienceWhere(audience: CampaignAudience): Prisma.Sql {
   const parts: Prisma.Sql[] = [];
   if (audience.staffOnly) parts.push(Prisma.sql`u."staffRole" IS NOT NULL`);
@@ -130,26 +118,26 @@ export function audienceWhere(audience: CampaignAudience): Prisma.Sql {
   return parts.length ? Prisma.join(parts, ' AND ') : Prisma.sql`TRUE`;
 }
 
-/** Why a recipient was skipped (`CampaignRecipient.error`). */
+// Why a recipient was skipped (`CampaignRecipient.error`).
 export const RECIPIENT_SKIP = {
-  /** The account was deleted after the recipient row was written. */
+  // The account was deleted after the recipient row was written.
   DELETED: 'DELETED',
   SUSPENDED: 'SUSPENDED',
-  /** "News from Lamba" (`Preferences.notifyAnnouncements`) is off. */
+  // "News from Lamba" (`Preferences.notifyAnnouncements`) is off.
   OPTED_OUT: 'OPTED_OUT',
-  /** A push-only campaign and no registered device. */
+  // A push-only campaign and no registered device.
   NO_DEVICE: 'NO_DEVICE',
-  /** Became staff after the rows were written, and the campaign doesn't include staff. */
+  // Became staff after the rows were written, and the campaign doesn't include staff.
   STAFF: 'STAFF',
-  /** A staff-only campaign, and they stopped being staff after the rows were written. */
+  // A staff-only campaign, and they stopped being staff after the rows were written.
   NOT_STAFF: 'NOT_STAFF',
-  /** The campaign was cancelled before this person's turn. */
+  // The campaign was cancelled before this person's turn.
   CANCELLED: 'CANCELLED',
 } as const;
 export type RecipientSkip =
   (typeof RECIPIENT_SKIP)[keyof typeof RECIPIENT_SKIP];
 
-/** Facts about a recipient when their turn comes. */
+// Facts about a recipient when their turn comes.
 export interface RecipientFacts {
   exists: boolean;
   suspended: boolean;
@@ -158,10 +146,7 @@ export interface RecipientFacts {
   hasDevice: boolean;
 }
 
-/**
- * What to do for one recipient: skip (with why), or deliver through `notify` with `only`
- * (`PUSH_AND_INBOX` without a device gets the inbox item alone).
- */
+// per recipient: skip with a reason, or deliver through notify
 export function recipientPlan(
   channel: CampaignChannel,
   audience: CampaignAudience,
@@ -183,11 +168,7 @@ export function recipientPlan(
   return { only };
 }
 
-/**
- * Who may release a campaign to phones (schedule, send now, or edit one already scheduled):
- * super admins, for any audience; content editors only for a **staff-only** audience (a test
- * send reaches nobody but the team). The routes let content editors in; this decides.
- */
+// super admins release anything; content editors only staff-only audiences
 export function mayReleaseCampaign(
   role: StaffRole,
   audience: CampaignAudience,

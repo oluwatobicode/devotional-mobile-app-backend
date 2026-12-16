@@ -34,10 +34,7 @@ import {
 } from './help.dto';
 import { CircleHelpService } from './help.service';
 
-/**
- * Per user. A nudge is once a day per person and circle (at most 11 a circle a day), a cover
- * at most `standInGapPerWeek` a week; these only stop a script hammering the routes.
- */
+// per-user limits; only stop scripts hammering the routes
 export const HELP_RATE_LIMITS = {
   nudge: { default: { limit: 30, ttl: 60 * 60_000 } },
   gap: { default: { limit: 10, ttl: 60 * 60_000 } },
@@ -45,7 +42,7 @@ export const HELP_RATE_LIMITS = {
 
 const CIRCLE_ID = { name: 'id', format: 'uuid' } as const;
 
-/** Nudges and stand in the gap (block 4.7). Members only; anyone else gets 404 CIRCLE_NOT_FOUND. */
+// Nudges and stand in the gap (block 4.7). Members only; anyone else gets 404 CIRCLE_NOT_FOUND.
 @ApiTags('circles')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED / SESSION_EXPIRED' })

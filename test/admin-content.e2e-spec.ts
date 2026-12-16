@@ -49,11 +49,7 @@ import type { ChallengeTemplate } from '../src/types/challenge.types';
 import type { ReadingPlan } from '../src/types/plan.types';
 import type { Sermon, SermonList } from '../src/types/sermon.types';
 
-/**
- * Block 5.3: the admin panel's content area. Roles per area, audit rows, sermon edits that
- * survive the sync, today's sermon, plans (ETag, reorder, hide, never deleting one with
- * progress), the seed leaving admin edits alone, the verse library, app status, run-now jobs.
- */
+// Block 5.3: admin content area: roles, audit, sermons, plans, seed, verses, jobs
 
 jest.setTimeout(90_000);
 
@@ -72,7 +68,7 @@ type ErrorBody = { error: { code: string; message: string } };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const codeOf = (res: request.Response) => (res.body as ErrorBody).error?.code;
 
-/** Stands in for YouTube (as in sermons.e2e-spec.ts). */
+// Stands in for YouTube (as in sermons.e2e-spec.ts).
 class FakeYoutube {
   playlist: string[] = [];
   videos = new Map<string, YoutubeVideo>();
@@ -165,7 +161,7 @@ describe('Admin: content (e2e)', () => {
     return data.id;
   }
 
-  /** A live 12-hour staff session and token, as the TOTP step would give. */
+  // A live 12-hour staff session and token, as the TOTP step would give.
   async function staffToken(userId: string): Promise<string> {
     const { sessionId } = await app
       .get(SessionService)
@@ -814,8 +810,7 @@ describe('Admin: content (e2e)', () => {
 
   describe('the seed leaves admin edits alone', () => {
     it('keeps an edited plan and challenge; still applies the file to the rest', async () => {
-      // The reorder above moved every plan (so the panel owns them all now): start from
-      // seeded rows nobody has touched.
+      // The reorder above made every plan staff-owned: start from untouched rows
       await prisma.readingPlan.updateMany({
         where: { id: { in: PLANS_FILE.map((p) => p.id) } },
         data: { editedAt: null },

@@ -47,28 +47,7 @@ interface UserToDelete {
   identities: Identity[];
 }
 
-/**
- * DELETE /v1/me (block 2.7, docs/backend.md section 16). Real deletion, no
- * soft delete: the app says it's permanent and Apple expects it.
- *
- * Confirm first: the password, or for accounts without one a fresh Google /
- * Apple sign-in for an identity already linked to this user. Then, in order:
- *
- * 1. Revoke Sign in with Apple. Each stored token is decrypted while the
- *    user's key still exists; if Apple fails, a retry job with the sealed
- *    token is queued and deletion goes on.
- * 2–5. One transaction: the circles the user owns pass to the oldest admin,
- *    then the oldest member, and circles where they were alone are deleted
- *    (block 4.5, `handOverCirclesOf`); reports about the person (`targetType`
- *    USER) are deleted (reports they made cascade); audit rows lose the user
- *    id, the user row goes and everything else cascades (circle memberships,
- *    requests, testimonies, Amens, push tokens, synced data, …;
- *    CampaignRecipient keeps its row with userId = null). All sessions are revoked inside it, last, so if
- *    Redis is down the transaction rolls back and nothing is deleted (503).
- * 6. After commit (never fails the request, the account is gone): drop the
- *    cached data key, sweep sessions started meanwhile, clear the user's
- *    Redis counters, send the account-deleted email.
- */
+// delete account for real; on any failure in the tx nothing is deleted
 @Injectable()
 export class AccountDeletionService {
   private readonly logger = new Logger(AccountDeletionService.name);
@@ -96,30 +75,20 @@ export class AccountDeletionService {
     await this.deleteConfirmed(user, accountNotFound);
   }
 
-  /**
-   * Staff delete an account (block 5.4, `DELETE /v1/admin/users/:id`): exactly the
-   * steps above, without the user's own confirmation (staff have neither their password
-   * nor a fresh sign-in; the admin route's role and the audit row stand in for it).
-   * `check` (the staff-role lock and rules) runs first on its own, before Apple is
-   * revoked, then again with `inTx` (the audit row) inside the deletion's transaction,
-   * so the row commits with the deletion or not at all.
-   * Unknown, or deleted meanwhile → `notFound()`.
-   */
+  // staff delete: same steps, no user confirm; checks run before apple revoke and in tx
   async deleteByStaff(
     userId: string,
     args: {
-      /** The staff rules (locks, role checks); throws to refuse. Runs twice, see below. */
+      // The staff rules (locks, role checks); throws to refuse. Runs twice, see below.
       check: (tx: Prisma.TransactionClient) => Promise<void>;
-      /** After `check`, in the deletion's transaction (the audit row). */
+      // After `check`, in the deletion's transaction (the audit row).
       inTx: (tx: Prisma.TransactionClient) => Promise<void>;
       notFound: () => Error;
     },
   ): Promise<void> {
     const user = await this.findUser(userId);
     if (!user) throw args.notFound();
-    // The staff checks run once before anything happens (step 1 revokes Sign in
-    // with Apple, which can't be undone, so a refused deletion mustn't reach it),
-    // and again inside the deletion's transaction, where they hold.
+    // check before apple revoke (irreversible), and again inside the tx
     await this.prisma.$transaction(args.check);
     await this.deleteConfirmed(user, args.notFound, async (tx) => {
       await args.check(tx);
@@ -146,7 +115,7 @@ export class AccountDeletionService {
     });
   }
 
-  /** Steps 1–6 for a user whose deletion is confirmed. */
+  // Steps 1–6 for a user whose deletion is confirmed.
   private async deleteConfirmed(
     user: UserToDelete,
     notFound: () => Error,
@@ -157,16 +126,9 @@ export class AccountDeletionService {
     const appleTokens = await this.appleRefreshTokens(user);
     await this.revokeApple(user.id, appleTokens);
 
-    // 2–5. One transaction. First the circles (block 4.5): each one the user
-    // owns passes to its oldest admin, then oldest member (who is told), and
-    // a circle where they were alone is deleted. Then memberships, requests,
-    // testimonies, Amens, push tokens and all synced data cascade from the
-    // user row (see the e2e test that checks every table with a foreign key
-    // to User).
+    // hand over owned circles, then the user row cascades the rest
     await this.prisma.$transaction(async (tx) => {
-      // The person's report lock first (block 5.5's order: the item, then the
-      // staff-roles lock, then circles and sync locks), so no report about
-      // them is added between the delete below and the commit.
+      // lock order: report target → staff-roles → circle → sync locks
       await lockReportTarget(tx, ReportTarget.USER, userId);
       // then the report locks of their testimonies and requests, sorted
       for (const [type, id] of await this.postsOf(tx, userId)) {
@@ -232,11 +194,7 @@ export class AccountDeletionService {
     ].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
   }
 
-  /**
-   * Plain Apple refresh tokens of the user's Apple identities. One that
-   * can't be decrypted is logged and skipped: it could never be revoked,
-   * and it mustn't stop the deletion.
-   */
+  // apple tokens; one that can't be decrypted is logged and skipped
   private async appleRefreshTokens(user: UserToDelete): Promise<string[]> {
     const tokens: string[] = [];
     for (const identity of user.identities) {
@@ -259,11 +217,7 @@ export class AccountDeletionService {
     return tokens;
   }
 
-  /**
-   * Revokes each token with Apple. A failure queues a retry with the token
-   * sealed (never plain in Redis). Queuing comes before anything is deleted:
-   * if Redis is down too, this is a 503 and the user can simply try again.
-   */
+  // failed revoke queues a sealed retry before deleting; redis down → 503
   private async revokeApple(userId: string, tokens: string[]): Promise<void> {
     for (const token of tokens) {
       try {
@@ -291,13 +245,12 @@ export class AccountDeletionService {
     }
   }
 
-  /** Clean-up after the user row is gone. Logs problems, never throws. */
+  // Clean-up after the user row is gone. Logs problems, never throws.
   private async afterDelete(user: UserToDelete): Promise<void> {
     const { id: userId } = user;
     this.crypto.forget(userId);
 
-    // A sign-in that raced the deletion could have started a session after
-    // the revoke inside the transaction; sweep once more.
+    // sweep sessions a racing sign-in may have started
     await this.sessions.revokeAll(userId).catch((err: unknown) => {
       this.logger.warn(
         `Sessions of deleted user ${userId} not swept: ${String(err)}`,
@@ -325,7 +278,7 @@ export class AccountDeletionService {
 const accountNotFound = () =>
   new AppException(HttpStatus.UNAUTHORIZED, ERROR.ACCOUNT_NOT_FOUND);
 
-/** The error's class name only: a decrypt error must not echo any data. */
+// The error's class name only: a decrypt error must not echo any data.
 function errorName(err: unknown): string {
   return err instanceof Error ? err.name : 'unknown error';
 }

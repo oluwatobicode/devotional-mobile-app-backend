@@ -40,7 +40,7 @@ import { RedisService } from '../src/redis/redis.service';
 import type { InboxItemView, InboxPage } from '../src/types/inbox.types';
 import type { PullResult, PushResult } from '../src/types/sync.types';
 
-/** Block 4.3: notify in the caller's transaction, the push sender, batching, receipts, inbox. */
+// Block 4.3: notify in the caller's transaction, the push sender, batching, receipts, inbox.
 
 jest.setTimeout(60_000);
 
@@ -49,17 +49,17 @@ const PASSWORD = 'quiet morning bread 7';
 const RUN = Date.now().toString(36);
 const MIN = 60_000;
 
-/** Stands in for Expo: records every message, answers with tickets and receipts we choose. */
+// Stands in for Expo: records every message, answers with tickets and receipts we choose.
 class FakePushProvider extends PushProvider {
   sent: PushMessage[] = [];
   sendCalls = 0;
-  /** The ticket for each message (default: ok, id = `ticket-<n>`). */
+  // The ticket for each message (default: ok, id = `ticket-<n>`).
   ticketFor: (m: PushMessage, n: number) => PushTicket = (_m, n) => ({
     status: 'ok',
     id: `ticket-${n}`,
   });
   receipts = new Map<string, PushReceipt>();
-  /** Makes each send slow, so two workers overlap. */
+  // Makes each send slow, so two workers overlap.
   delayMs = 0;
 
   async send(messages: PushMessage[]): Promise<PushTicket[]> {
@@ -168,7 +168,7 @@ describe('Notifications, push sender and inbox (e2e)', () => {
     return circle;
   }
 
-  /** `notify` in its own transaction, as a feature's action would call it. */
+  // `notify` in its own transaction, as a feature's action would call it.
   const notifyNow = <K extends NotificationKind>(
     kind: K,
     to: string | string[],

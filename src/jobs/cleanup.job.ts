@@ -10,13 +10,7 @@ import {
 import { CleanupService, type CleanupResult } from './cleanup.service';
 import { ReportedWorkerHost } from './reported-worker-host';
 
-/**
- * Worker side of the daily cleanup (tombstones stored over 90 days ago, expired
- * email tokens, push outbox rows settled and invite codes expired over 30 days ago). One job scheduler with a fixed id, so however many workers
- * start, each day gets one job, taken by one worker; CleanupService's Redis
- * lock stops a second run overlapping a slow one. Only imported by
- * WorkerModule. Failures reach Sentry through ReportedWorkerHost.
- */
+// daily cleanup worker; redis lock stops overlapping runs
 @Processor(CLEANUP_QUEUE, { concurrency: 1 })
 export class CleanupProcessor
   extends ReportedWorkerHost

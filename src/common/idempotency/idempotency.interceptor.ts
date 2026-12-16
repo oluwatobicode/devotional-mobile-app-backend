@@ -31,11 +31,7 @@ import {
   type IdempotentOptions,
 } from './idempotency.rules';
 
-/**
- * Claims the key, or returns what is already there. One script, so two
- * requests with the same key can never both claim it.
- * KEYS[1] the key; ARGV[1] the pending record; ARGV[2] lock seconds.
- */
+// claim the key or return what's there, atomically
 const CLAIM_SCRIPT = `
 local current = redis.call('GET', KEYS[1])
 if current then return current end
@@ -43,12 +39,7 @@ redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
 return false
 `;
 
-/**
- * Replaces our own pending record (and nothing else: if the lock ran out
- * and another request claimed the key, that one is left alone).
- * KEYS[1]; ARGV[1] our pending record; ARGV[2] the new value ('' deletes);
- * ARGV[3] TTL seconds.
- */
+// replace only our own pending record
 const SETTLE_SCRIPT = `
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 if ARGV[2] == '' then
@@ -59,35 +50,7 @@ end
 return 1
 `;
 
-/**
- * `@Idempotent()` routes (docs/backend.md section 15). For a signed-in
- * request with an `Idempotency-Key` header (8–128 of `A–Z a–z 0–9 _ -`):
- *
- * - **First time:** the key is claimed (60 s lock), the handler runs, and a
- *   success (any 2xx, its status and body) is kept for 24 hours.
- * - **Same key, same request** (body and query, key order ignored): the
- *   kept response is replayed without running the handler, with
- *   `Idempotent-Replayed: true`. Still running: 409 REQUEST_IN_PROGRESS.
- * - **Same key, different request:** 422 IDEMPOTENCY_KEY_REUSED, never the
- *   old response.
- * - **Errors are not kept**, 4xx or 5xx: the claim is released, so a retry
- *   with the same key runs again. An error means nothing was created (the
- *   actions run in one transaction), and keeping a 4xx would pin a passing
- *   state (CIRCLE_FULL until someone leaves, a lockout) for a day.
- * - **Keys are per user and route:** two people can use the same key. The
- *   route is the matched pattern with its params (`canonicalRoutePath`), so a
- *   trailing slash or another letter case is the same route.
- * - **Missing header:** 400 IDEMPOTENCY_KEY_INVALID, unless the route says
- *   `@Idempotent({ required: false })`. Malformed is always 400.
- * - **Redis down:** 503 AUTH_UNAVAILABLE, fail closed like SessionGuard:
- *   running unprotected could create the thing twice.
- * - **The kept body is encrypted** with the caller's data key
- *   (`idempotency.response`): a response can carry testimonies and requests, and
- *   Redis only ever holds ciphertext of what people write.
- *
- * Runs inside the global ResponseInterceptor, so it keeps the handler's own
- * return value and the `{ data }` envelope is added on replay as usual.
- */
+// idempotent routes: replay 2xx for 24h, errors not kept, body encrypted, fail closed
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
   private readonly logger = new Logger(IdempotencyInterceptor.name);
@@ -190,7 +153,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     );
   }
 
-  /** Stores the response (its body encrypted). Never fails the request, like `settle`. */
+  // Stores the response (its body encrypted). Never fails the request, like `settle`.
   private async keep(
     userId: string,
     redisKey: string,
@@ -209,8 +172,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
         ),
       ).toString('base64');
     } catch (err) {
-      // Without the body nothing can be replayed: release, so a retry runs again
-      // (as after an error) rather than waiting out the lock.
+      // no body to replay: release so a retry runs again
       this.logger.warn(
         `Could not seal the Idempotency-Key result: ${(err as Error).name}`,
       );
@@ -225,7 +187,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     return this.settle(redisKey, pending, JSON.stringify(done), 'keep');
   }
 
-  /** A kept body, decrypted. A record that can't be opened is answered like Redis down. */
+  // A kept body, decrypted. A record that can't be opened is answered like Redis down.
   private async open(userId: string, sealed: string): Promise<unknown> {
     try {
       const json = await this.crypto.decryptFor(
@@ -245,11 +207,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
   }
 
-  /**
-   * Stores the response or releases the claim. Never fails the request: the
-   * action already happened (or failed) and its answer must reach the phone.
-   * If this write is lost, the lock runs out after 60 s.
-   */
+  // store or release; never fails the request (lock expires after 60 s)
   private async settle(
     redisKey: string,
     pending: string,

@@ -34,11 +34,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 import type { AppUser, AuthResult, MeResult } from '../src/types/auth.types';
 
-/**
- * Block 2.6: GET / PATCH /me and change password. The real `mail` queue
- * with the worker's processor in this process and the log transport in
- * place of Resend, so links are read out of the emails as a user would.
- */
+// Block 2.6: /me and change password; links read from real mail-queue emails
 
 // bcrypt (cost 12) on every sign-up / sign-in / change.
 jest.setTimeout(60_000);
@@ -51,7 +47,7 @@ const SUBJECT = {
   emailChanged: 'Your Lamba email was changed',
   passwordChanged: 'Your Lamba password was changed',
 };
-/** The app's User keys (lamb-app/src/stores/auth.ts). */
+// The app's User keys (lamb-app/src/stores/auth.ts).
 const USER_KEYS = ['email', 'emailVerified', 'id', 'joinedAt', 'name'];
 
 type ErrorBody = { error: { code: string; message: string } };
@@ -59,11 +55,11 @@ const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;
 const errorOf = (res: request.Response) => (res.body as ErrorBody).error;
 
 let ipCounter = 0;
-/** A fresh client IP per call, so per-IP limits on sign-in never interfere. */
+// A fresh client IP per call, so per-IP limits on sign-in never interfere.
 const nextIp = () =>
   `10.26.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`;
 
-/** Google sign-in with fake ID tokens: the token is the profile as JSON. */
+// Google sign-in with fake ID tokens: the token is the profile as JSON.
 class FakeGoogle {
   isConfigured(): boolean {
     return true;
@@ -138,7 +134,7 @@ describe('Account: /me (e2e)', () => {
     });
   }
 
-  /** Signs up a new user; returns the auth result and the sign-up verify token. */
+  // Signs up a new user; returns the auth result and the sign-up verify token.
   async function newUser(name = 'Treasure Odetokun') {
     const email = newEmail();
     const res = await authPost('sign-up', {
@@ -151,7 +147,7 @@ describe('Account: /me (e2e)', () => {
     return { email, auth: result, token: result.accessToken, verifyToken };
   }
 
-  /** A Google / Apple-only account (no password) with a session. */
+  // A Google / Apple-only account (no password) with a session.
   async function socialOnlyUser(): Promise<AuthResult & { googleSub: string }> {
     const googleSub = newEmail('g');
     const id = randomUUID();

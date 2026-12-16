@@ -5,19 +5,10 @@ import {
   normalizeTimeZone,
 } from '../../../common/utils/dates';
 
-/**
- * The local hour the circle evening summary goes out in (block 4.9, backend.md §14): any time
- * in the 23:00 hour of the member's own time zone (`User.timezone`), "end of day": the last
- * call before their day turns, and clear of the app's own 20:00 "streak ends tonight" alert.
- */
+// evening push goes out in the 23:00 hour of the member's own time zone
 export const EVENING_LOCAL_HOUR = 23;
 
-/**
- * True once `today` (the member's own local day, as the board counts it) is after the
- * challenge's last day: `startedOn` + `days` − 1 (day 1 is the start day, as the app's
- * `challengeDay`). The last day itself still gets the push. No challenge (`startedOn` null) or
- * no fixed length (`days` null or not positive) → never over.
- */
+// true once today is past the challenge's last day; last day still gets the push
 export function challengeOver(
   startedOn: LocalDate | null,
   days: number | null,
@@ -29,7 +20,7 @@ export function challengeOver(
 
 const hourFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** The hour (0–23) it is in an IANA time zone at `now`. */
+// The hour (0–23) it is in an IANA time zone at `now`.
 export function localHour(timeZone: string, now: Date): number {
   let format = hourFormats.get(timeZone);
   if (!format) {
@@ -44,16 +35,7 @@ export function localHour(timeZone: string, now: Date): number {
   return Number(hour?.value ?? NaN);
 }
 
-/**
- * Of the time zones stored on users (`User.timezone`, as written: the query matches them
- * exactly), the ones where it is `hour` o'clock at `now`. A value the runtime doesn't know is
- * read as Africa/Lagos, as the boards do (`normalizeTimeZone(…) ?? DEFAULT_TIMEZONE`), so the
- * member is asked at the same moment their board turns its day.
- *
- * Zones with half- and quarter-hour offsets (India +5:30, Nepal +5:45) are in the hour too:
- * a job that runs once an hour finds every zone in it exactly once a day (DST included,
- * since Intl knows the rules).
- */
+// stored time zones where it is `hour` now; unknown zones read as lagos like boards
 export function zonesAtHour(
   storedZones: readonly string[],
   now: Date,

@@ -17,10 +17,10 @@ import {
 import { PrismaService } from '../src/prisma/prisma.service';
 import { REDIS_KEY_PREFIX, RedisService } from '../src/redis/redis.service';
 
-/** Routes that only exist in these tests. */
+// Routes that only exist in these tests.
 @Controller('test-app-status')
 class TestRoutesController {
-  /** An ordinary route: blocked during maintenance. */
+  // An ordinary route: blocked during maintenance.
   @Get('ping')
   @Public()
   @SkipThrottle()
@@ -28,7 +28,7 @@ class TestRoutesController {
     return { pong: true };
   }
 
-  /** An ordinary route under the default 120 a minute limit. */
+  // An ordinary route under the default 120 a minute limit.
   @Get('throttled')
   @Public()
   throttled(): { pong: true } {
@@ -48,7 +48,7 @@ const STORED: AppStatusSetting = {
   },
 };
 
-/** The `data` of a `{ data }` response. */
+// The `data` of a `{ data }` response.
 const dataOf = (res: request.Response): unknown =>
   (res.body as { data: unknown }).data;
 
@@ -73,7 +73,7 @@ describe('App status (e2e)', () => {
   let redis: RedisService;
   let appStatus: AppStatusService;
 
-  /** Writes the setting the way the admin panel will, then drops the caches. */
+  // Writes the setting the way the admin panel will, then drops the caches.
   async function setStatus(value: AppStatusSetting): Promise<void> {
     await prisma.appSetting.upsert({
       where: { key: APP_STATUS_SETTING_KEY },
@@ -249,9 +249,7 @@ describe('App status with Postgres and Redis down (e2e)', () => {
   let deadRedis: Redis;
 
   beforeAll(async () => {
-    // Redis: a real client pointed at a port nothing listens on, so every
-    // command fails fast. Postgres: a stand-in whose queries all fail (a real
-    // client on a dead port leaves timers behind that keep Jest running).
+    // Redis on a dead port fails fast; Postgres is a stub (real one leaks timers)
     deadRedis = new Redis('redis://127.0.0.1:1', {
       keyPrefix: REDIS_KEY_PREFIX,
       lazyConnect: true,
