@@ -425,11 +425,13 @@ describe('Plans, challenges and leaving a plan (e2e)', () => {
         created: 0,
         updated: 0,
         unchanged: PLANS_FILE.length,
+        kept: 0,
       });
       expect(await seedChallenges(prisma, CHALLENGES_FILE)).toEqual({
         created: 0,
         updated: 0,
         unchanged: 7,
+        kept: 0,
       });
       expect(await stamps()).toEqual(before);
       expect(await etags()).toEqual(etagsBefore);

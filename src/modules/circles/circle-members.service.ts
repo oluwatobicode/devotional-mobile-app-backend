@@ -16,7 +16,12 @@ import {
   toCircleChallenge,
   TYPE_FROM_DB,
 } from './circle.mapper';
-import { departCircle, lockCircle, lockUserCircles } from './circle-membership';
+import {
+  departCircle,
+  lockCircle,
+  lockUserCircles,
+  removeMemberInTx,
+} from './circle-membership';
 import {
   activeMembershipWhere,
   CirclesService,
@@ -337,24 +342,11 @@ export class CircleMembersService {
         throw forbidden(ERROR.CIRCLE_OWNER_ONLY);
       }
 
-      const now = new Date();
-      await tx.circleMember.update({
-        where: { id: target.id },
-        data: { leftAt: now, badge: null },
-      });
-      // The code they joined with dies with their place (as if the code was renewed): they
-      // can only come back with a code someone sends them now. Same lock as the removal.
-      await revokeInvite(tx, circleId, now);
-      await issueInvite(tx, circleId, now);
-      const circle = await tx.circle.findUniqueOrThrow({
-        where: { id: circleId },
-        select: { name: true },
-      });
-      await this.notifications.notify(tx, {
-        kind: 'memberRemoved',
-        to: targetId,
-        params: { circleName: circle.name },
-        now,
+      await removeMemberInTx(tx, {
+        circleId,
+        memberRowId: target.id,
+        userId: targetId,
+        now: new Date(),
       });
     });
   }

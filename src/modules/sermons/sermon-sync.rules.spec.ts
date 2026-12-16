@@ -192,6 +192,8 @@ describe('changedFields', () => {
     orgId: null,
     hidden: false,
     topicSource: 'AUTO',
+    preacherSource: 'AUTO',
+    seriesSource: 'AUTO',
     removedAt: null,
     updatedAt: new Date(),
   };
@@ -213,6 +215,31 @@ describe('changedFields', () => {
       topicSource: 'ADMIN' as const,
     };
     expect(changedFields(admin, row)).toBeNull();
+  });
+
+  it('keeps a preacher, series and part an admin set (block 5.3)', () => {
+    const admin = {
+      ...current,
+      preacher: 'Pastor Ada',
+      preacherSource: 'ADMIN' as const,
+      series: 'Walking by Faith',
+      part: 4,
+      seriesSource: 'ADMIN' as const,
+    };
+    expect(changedFields(admin, row)).toBeNull();
+    // Only the fields staff set are kept; the rest still follow YouTube.
+    expect(changedFields(admin, { ...row, durationSec: 99 })).toEqual({
+      durationSec: 99,
+    });
+  });
+
+  it('updates an auto preacher and series', () => {
+    expect(
+      changedFields(
+        { ...current, preacher: 'Old', series: 'Old', part: 9 },
+        row,
+      ),
+    ).toEqual({ preacher: row.preacher, series: row.series, part: row.part });
   });
 
   it('updates an auto topic', () => {

@@ -672,6 +672,16 @@ describe('Account: DELETE /me (e2e)', () => {
     const before = await countsFor(userId);
     const missing = Object.entries(before).filter(([, n]) => n === 0);
     expect(missing).toEqual([]);
+    // Reports about this person (by someone else): deleted with the account
+    // (Phase 5 review). The other user's report about a circle stays.
+    await prisma.report.create({
+      data: {
+        reporterId: other.auth.user.id,
+        targetType: 'USER',
+        targetId: userId,
+        reason: 'abuse',
+      },
+    });
     const otherBefore = await countsFor(other.auth.user.id);
 
     // One wrong password first, so there is a counter to clear.
@@ -726,8 +736,19 @@ describe('Account: DELETE /me (e2e)', () => {
       await prisma.auditLog.findUnique({ where: { id: mine.auditId } }),
     ).toMatchObject({ actorId: null, targetId: null });
 
-    // The other user is untouched.
-    expect(await countsFor(other.auth.user.id)).toEqual(otherBefore);
+    // Reports about them went too; reports they made cascaded (counted above).
+    expect(
+      await prisma.report.count({
+        where: { targetType: 'USER', targetId: userId },
+      }),
+    ).toBe(0);
+
+    // The other user is untouched (but for their report about this user).
+    const otherAfter = await countsFor(other.auth.user.id);
+    expect(otherAfter).toEqual({
+      ...otherBefore,
+      'Report.reporterId': otherBefore['Report.reporterId'] - 1,
+    });
     await getMe(other.auth.accessToken).expect(200);
 
     // Sessions, tokens and the user's Redis keys are gone.

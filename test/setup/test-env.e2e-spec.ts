@@ -42,3 +42,11 @@ describe('e2e test environment (test/setup)', () => {
     expect(() => resolveTestEnv()).toThrow(/Refusing to run the e2e tests/);
   });
 });
+
+describe('e2e jest config', () => {
+  it('runs one file at a time: suites wipe tables and flush Redis (e.g. admin-overview-campaigns)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const config = require('../jest-e2e.json') as { maxWorkers?: number };
+    expect(config.maxWorkers).toBe(1);
+  });
+});

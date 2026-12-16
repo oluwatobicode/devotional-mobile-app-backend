@@ -314,6 +314,154 @@ export const ERROR = {
     message:
       'You’ve stood in the gap as often as this circle allows this week. Thank you for carrying them.',
   },
+  //  Staff panel (block 5.2)
+  ADMIN_SIGN_IN_EXPIRED: {
+    code: 'ADMIN_SIGN_IN_EXPIRED',
+    message:
+      'That sign-in has expired. Please enter your email and password again.',
+  },
+  TOTP_INVALID: {
+    code: 'TOTP_INVALID',
+    message:
+      'That code isn’t right. Check your authenticator app and try again.',
+  },
+  TOTP_REUSED: {
+    code: 'TOTP_REUSED',
+    message: 'That code has already been used. Wait for the next one.',
+  },
+  TOTP_SETUP_CODE_INVALID: {
+    code: 'TOTP_SETUP_CODE_INVALID',
+    message:
+      'That setup code isn’t right or has expired. Ask a super admin for a new one.',
+  },
+  NOT_STAFF: {
+    code: 'NOT_STAFF',
+    message: 'Your staff access has ended.',
+  },
+  STAFF_ROLE_REQUIRED: {
+    code: 'STAFF_ROLE_REQUIRED',
+    message: 'Your staff role can’t do that.',
+  },
+  //  Staff panel: content (block 5.3)
+  ADMIN_SERMON_NOT_FOUND: {
+    code: 'ADMIN_SERMON_NOT_FOUND',
+    message: 'We couldn’t find that sermon.',
+  },
+  SERMON_NOT_VISIBLE: {
+    code: 'SERMON_NOT_VISIBLE',
+    message:
+      'That sermon isn’t in the app’s list (hidden, removed from the playlist or not playable), so it can’t be today’s sermon.',
+  },
+  CHALLENGE_NOT_FOUND: {
+    code: 'CHALLENGE_NOT_FOUND',
+    message: 'We couldn’t find that challenge.',
+  },
+  CHALLENGE_EXISTS: {
+    code: 'CHALLENGE_EXISTS',
+    message: 'A challenge with that id already exists.',
+  },
+  CHALLENGE_IN_USE: {
+    code: 'CHALLENGE_IN_USE',
+    message:
+      'Circles are doing this challenge, so its kind can’t change. Create a new challenge instead.',
+  },
+  PLAN_NOT_FOUND: {
+    code: 'PLAN_NOT_FOUND',
+    message: 'We couldn’t find that reading plan.',
+  },
+  PLAN_EXISTS: {
+    code: 'PLAN_EXISTS',
+    message: 'A reading plan with that id already exists.',
+  },
+  PLAN_HAS_PROGRESS: {
+    code: 'PLAN_HAS_PROGRESS',
+    message:
+      'People have started this plan, so it can’t be deleted. Hide it instead.',
+  },
+  PLAN_DAYS_IN_USE: {
+    code: 'PLAN_DAYS_IN_USE',
+    message:
+      'People are on this plan, so it can’t get shorter. Add days, or make a new plan.',
+  },
+  PLAN_ORDER_INVALID: {
+    code: 'PLAN_ORDER_INVALID',
+    message:
+      'The new order must list every reading plan exactly once. Refresh and try again.',
+  },
+  VERSE_NOT_FOUND: {
+    code: 'VERSE_NOT_FOUND',
+    message: 'We couldn’t find that verse.',
+  },
+  VERSE_EXISTS: {
+    code: 'VERSE_EXISTS',
+    message: 'That verse is already in the library.',
+  },
+  VERSE_INCOMPLETE: {
+    code: 'VERSE_INCOMPLETE',
+    message:
+      'A verse needs its text, a thought and at least one theme before it can be approved.',
+  },
+  //  Users and circles (block 5.4)
+  ACCOUNT_SUSPENDED: {
+    code: 'ACCOUNT_SUSPENDED',
+    message:
+      'Your account has been suspended. Contact support if you think this is a mistake.',
+  },
+  USER_NOT_FOUND: {
+    code: 'USER_NOT_FOUND',
+    message: 'We couldn’t find that user.',
+  },
+  STAFF_SELF_ACTION: {
+    code: 'STAFF_SELF_ACTION',
+    message: 'You can’t do that to your own account.',
+  },
+  LAST_SUPER_ADMIN: {
+    code: 'LAST_SUPER_ADMIN',
+    message: 'There must always be at least one active super admin.',
+  },
+  CIRCLE_CLOSED: {
+    code: 'CIRCLE_CLOSED',
+    message: 'That circle has already been closed.',
+  },
+  //  Reports and moderation (block 5.5)
+  CANNOT_REPORT_OWN: {
+    code: 'CANNOT_REPORT_OWN',
+    message: 'You can’t report yourself or something you shared.',
+  },
+  REPORT_NOT_FOUND: {
+    code: 'REPORT_NOT_FOUND',
+    message: 'We couldn’t find that report.',
+  },
+  REPORT_ACTION_INVALID: {
+    code: 'REPORT_ACTION_INVALID',
+    message: 'That action doesn’t fit what was reported.',
+  },
+  REPORT_TARGET_GONE: {
+    code: 'REPORT_TARGET_GONE',
+    message: 'What was reported no longer exists.',
+  },
+  REPORT_ALREADY_RESOLVED: {
+    code: 'REPORT_ALREADY_RESOLVED',
+    message: 'Every report on this has already been handled.',
+  },
+  //  Staff campaigns (block 5.6)
+  CAMPAIGN_NOT_FOUND: {
+    code: 'CAMPAIGN_NOT_FOUND',
+    message: 'We couldn’t find that message.',
+  },
+  CAMPAIGN_NOT_EDITABLE: {
+    code: 'CAMPAIGN_NOT_EDITABLE',
+    message:
+      'This message has started sending, finished or been cancelled, so it can’t be changed.',
+  },
+  CAMPAIGN_FINISHED: {
+    code: 'CAMPAIGN_FINISHED',
+    message: 'This message has already finished sending or been cancelled.',
+  },
+  CAMPAIGN_TIME_INVALID: {
+    code: 'CAMPAIGN_TIME_INVALID',
+    message: 'Pick a time in the future, at most 90 days from now.',
+  },
   INTERNAL: {
     code: 'INTERNAL',
     message: 'Something went wrong on our side. Please try again.',

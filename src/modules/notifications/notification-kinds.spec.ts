@@ -119,6 +119,39 @@ describe('notification kinds', () => {
     ).toMatchObject({ title: 'You now look after Cell', href: '/circles/c1' });
   });
 
+  it('staff circle actions (5.4): closed by the Lamba team, ownership handed over', () => {
+    const closed = NOTIFICATION_KINDS.circleClosed;
+    expect(closed.content({ circleName: 'Cell' }, [])).toEqual({
+      title: 'Cell was closed',
+      body: 'The Lamba team closed this circle. Your own streak and history are safe.',
+      href: '/circles',
+    });
+    expect(closed.circleId({ circleName: 'Cell' })).toBeNull();
+    expect(closed.push).toBe(true);
+    expect(closed.globalSwitch).toBe('notifyCircles');
+    expect(
+      NOTIFICATION_KINDS.circleOwner.content(
+        { circleId: 'c1', circleName: 'Cell', byStaff: true },
+        [],
+      ).body,
+    ).toBe(
+      'The Lamba team made you the owner. You can invite people and change the challenge.',
+    );
+  });
+
+  it('staff transfer (Phase 5 review): the old owner is told who owns it now, never why', () => {
+    const def = NOTIFICATION_KINDS.circleOwnerChanged;
+    const params = { circleId: 'c1', circleName: 'Cell', newOwnerName: 'Bisi' };
+    expect(def.content(params, [])).toEqual({
+      title: 'Cell has a new owner',
+      body: "The Lamba team made Bisi the owner. You're still in the circle.",
+      href: '/circles/c1',
+    });
+    expect(def.circleId(params)).toBe('c1');
+    expect(def.inbox && def.push).toBe(true);
+    expect(def.globalSwitch).toBe('notifyCircles');
+  });
+
   it('batches "prayed for your request" per request for 15 minutes', () => {
     const def = NOTIFICATION_KINDS.requestPrayed;
     const params = {

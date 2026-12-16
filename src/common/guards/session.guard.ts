@@ -18,10 +18,15 @@ import { ERROR } from '../constants/messages.config';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { AppException } from '../errors/app.exception';
 import type { AppRequest, AuthContext } from '../types/request.types';
+import { isAdminRoute } from './admin-route';
 
 /**
  * Global guard: every route needs `Authorization: Bearer <access token>` and
  * a live Redis session, except routes marked `@Public()`.
+ *
+ * Staff panel routes (`/v1/admin/*`) are left to AdminGuard, which wants a
+ * staff token instead; an app token is refused there, and a staff token is
+ * refused here (its audience is `lamba-admin`).
  *
  * - no / malformed / forged token → 401 UNAUTHORIZED
  * - expired token, or its session ended → 401 SESSION_EXPIRED (refresh, or sign in)
@@ -49,6 +54,7 @@ export class SessionGuard implements CanActivate {
     if (isPublic) return true;
 
     const req = context.switchToHttp().getRequest<AppRequest>();
+    if (isAdminRoute(req)) return true;
     const token = bearerToken(req.headers.authorization);
     if (!token) {
       throw new AppException(HttpStatus.UNAUTHORIZED, ERROR.UNAUTHORIZED);
@@ -76,7 +82,11 @@ export class SessionGuard implements CanActivate {
         ERROR.AUTH_UNAVAILABLE,
       );
     }
-    if (!session || session.userId !== auth.userId) {
+    if (
+      !session ||
+      session.userId !== auth.userId ||
+      session.kind === 'admin'
+    ) {
       throw new AppException(HttpStatus.UNAUTHORIZED, ERROR.SESSION_EXPIRED);
     }
 

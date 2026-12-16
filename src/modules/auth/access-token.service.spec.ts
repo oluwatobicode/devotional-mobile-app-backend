@@ -111,4 +111,28 @@ describe('AccessTokenService', () => {
     expect(await reason(tokens.verify('not-a-jwt'))).toBe('invalid');
     expect(await reason(tokens.verify(''))).toBe('invalid');
   });
+
+  it('staff tokens (block 5.2): 12 hours, audience lamba-admin; neither kind verifies as the other', async () => {
+    const now = new Date('2026-12-15T09:00:00Z');
+    const admin = await tokens.sign(auth, now, 'admin');
+    expect(admin.expiresIn).toBe(12 * 60 * 60);
+    const payload = JSON.parse(
+      Buffer.from(admin.accessToken.split('.')[1], 'base64url').toString(),
+    ) as Record<string, unknown>;
+    expect(payload.aud).toBe('lamba-admin');
+
+    await expect(
+      tokens.verify(admin.accessToken, now, 'admin'),
+    ).resolves.toEqual(auth);
+    expect(await reason(tokens.verify(admin.accessToken, now))).toBe('invalid');
+    const app = await tokens.sign(auth, now);
+    expect(await reason(tokens.verify(app.accessToken, now, 'admin'))).toBe(
+      'invalid',
+    );
+
+    const later = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+    expect(await reason(tokens.verify(admin.accessToken, later, 'admin'))).toBe(
+      'expired',
+    );
+  });
 });

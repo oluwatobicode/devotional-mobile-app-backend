@@ -22,6 +22,11 @@ export interface NotifyInput<K extends NotificationKind> {
   inboxItemId?: string;
   /** The server's time (and the inbox item's `createdAt`). Default: now. */
   now?: Date;
+  /**
+   * Only one of the kind's channels: `inbox` (no push) or `push` (no inbox item). Default:
+   * everything the kind makes. Used by staff campaigns (5.6), whose channel staff choose.
+   */
+  only?: 'inbox' | 'push';
 }
 
 /** What happened for one recipient. */
@@ -79,6 +84,8 @@ export async function notify<K extends NotificationKind>(
   input: NotifyInput<K>,
 ): Promise<NotifyOutcome[]> {
   const def = NOTIFICATION_KINDS[input.kind];
+  const useInbox = def.inbox && input.only !== 'push';
+  const usePush = def.push && input.only !== 'inbox';
   const now = input.now ?? new Date();
   const recipients = [
     ...new Set(typeof input.to === 'string' ? [input.to] : input.to),
@@ -93,7 +100,7 @@ export async function notify<K extends NotificationKind>(
 
   const actor = actorOf(input.params);
   const batchKey =
-    def.push && def.batch ? def.batch.key(input.params) : undefined;
+    usePush && def.batch ? def.batch.key(input.params) : undefined;
   const circleId = def.circleId(input.params);
   const outcomes: NotifyOutcome[] = [];
 
@@ -115,7 +122,7 @@ export async function notify<K extends NotificationKind>(
     let inboxItemId: string | null = null;
     const actors = actor ? [actor] : [];
     const content = def.content(input.params, actors);
-    if (def.inbox) {
+    if (useInbox) {
       inboxItemId = input.inboxItemId ?? `srv-${randomUUID()}`;
       if (input.inboxItemId) {
         const existing = await tx.inboxItem.findUnique({
@@ -148,7 +155,7 @@ export async function notify<K extends NotificationKind>(
     }
 
     let outboxId: string | null = null;
-    if (def.push) {
+    if (usePush) {
       const row = await tx.pushOutbox.create({
         data: {
           userId,

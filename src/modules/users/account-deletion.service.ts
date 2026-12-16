@@ -5,10 +5,16 @@ import { ERROR } from '../../common/constants/messages.config';
 import { CryptoService } from '../../common/crypto/crypto.service';
 import { AppException } from '../../common/errors/app.exception';
 import { withTimeout } from '../../common/utils/timeout';
-import { AuthProvider } from '../../generated/prisma/client';
+import {
+  AuthProvider,
+  ReportTarget,
+  type Prisma,
+} from '../../generated/prisma/client';
 import { MailService } from '../../mail/mail.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { handOverCirclesOf } from '../circles/circle-membership';
+import { lockReportTarget } from '../reports/report-rules';
+import { stripUserFromAuditMeta } from '../admin/audit/audit-meta';
 import {
   APPLE_REFRESH_TOKEN_CONTEXT,
   AppleAuthService,
@@ -53,10 +59,11 @@ interface UserToDelete {
  *    token is queued and deletion goes on.
  * 2–5. One transaction: the circles the user owns pass to the oldest admin,
  *    then the oldest member, and circles where they were alone are deleted
- *    (block 4.5, `handOverCirclesOf`); audit rows lose the user id, the user row goes and
- *    everything else cascades (circle memberships, requests, testimonies,
- *    Amens, push tokens, synced data, …; CampaignRecipient keeps its row
- *    with userId = null). All sessions are revoked inside it, last, so if
+ *    (block 4.5, `handOverCirclesOf`); reports about the person (`targetType`
+ *    USER) are deleted (reports they made cascade); audit rows lose the user
+ *    id, the user row goes and everything else cascades (circle memberships,
+ *    requests, testimonies, Amens, push tokens, synced data, …;
+ *    CampaignRecipient keeps its row with userId = null). All sessions are revoked inside it, last, so if
  *    Redis is down the transaction rolls back and nothing is deleted (503).
  * 6. After commit (never fails the request, the account is gone): drop the
  *    cached data key, sweep sessions started meanwhile, clear the user's
@@ -82,7 +89,46 @@ export class AccountDeletionService {
     userId: string,
     input: DeleteAccountInput | undefined,
   ): Promise<void> {
-    const user = await this.prisma.user.findUnique({
+    const user = await this.findUser(userId);
+    if (!user) throw accountNotFound();
+
+    await this.confirmation.confirm(user, input, ERROR.CONFIRM_WITH_PASSWORD);
+    await this.deleteConfirmed(user, accountNotFound);
+  }
+
+  /**
+   * Staff delete an account (block 5.4, `DELETE /v1/admin/users/:id`): exactly the
+   * steps above, without the user's own confirmation (staff have neither their password
+   * nor a fresh sign-in; the admin route's role and the audit row stand in for it).
+   * `check` (the staff-role lock and rules) runs first on its own, before Apple is
+   * revoked, then again with `inTx` (the audit row) inside the deletion's transaction,
+   * so the row commits with the deletion or not at all.
+   * Unknown, or deleted meanwhile → `notFound()`.
+   */
+  async deleteByStaff(
+    userId: string,
+    args: {
+      /** The staff rules (locks, role checks); throws to refuse. Runs twice, see below. */
+      check: (tx: Prisma.TransactionClient) => Promise<void>;
+      /** After `check`, in the deletion's transaction (the audit row). */
+      inTx: (tx: Prisma.TransactionClient) => Promise<void>;
+      notFound: () => Error;
+    },
+  ): Promise<void> {
+    const user = await this.findUser(userId);
+    if (!user) throw args.notFound();
+    // The staff checks run once before anything happens (step 1 revokes Sign in
+    // with Apple, which can't be undone, so a refused deletion mustn't reach it),
+    // and again inside the deletion's transaction, where they hold.
+    await this.prisma.$transaction(args.check);
+    await this.deleteConfirmed(user, args.notFound, async (tx) => {
+      await args.check(tx);
+      await args.inTx(tx);
+    });
+  }
+
+  private findUser(userId: string): Promise<UserToDelete | null> {
+    return this.prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
@@ -98,10 +144,15 @@ export class AccountDeletionService {
         },
       },
     });
-    if (!user) throw accountNotFound();
+  }
 
-    await this.confirmation.confirm(user, input, ERROR.CONFIRM_WITH_PASSWORD);
-
+  /** Steps 1–6 for a user whose deletion is confirmed. */
+  private async deleteConfirmed(
+    user: UserToDelete,
+    notFound: () => Error,
+    inTx?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    const userId = user.id;
     // 1. Sign in with Apple. Decrypt now: the data key goes with the user.
     const appleTokens = await this.appleRefreshTokens(user);
     await this.revokeApple(user.id, appleTokens);
@@ -113,7 +164,29 @@ export class AccountDeletionService {
     // user row (see the e2e test that checks every table with a foreign key
     // to User).
     await this.prisma.$transaction(async (tx) => {
+      // The person's report lock first (block 5.5's order: the item, then the
+      // staff-roles lock, then circles and sync locks), so no report about
+      // them is added between the delete below and the commit.
+      await lockReportTarget(tx, ReportTarget.USER, userId);
+      // then the report locks of their testimonies and requests, sorted
+      for (const [type, id] of await this.postsOf(tx, userId)) {
+        await lockReportTarget(tx, type, id);
+      }
+      await inTx?.(tx);
       await handOverCirclesOf(tx, userId);
+      // Reports about the person go with them (reports they made cascade).
+      await tx.report.deleteMany({
+        where: { targetType: ReportTarget.USER, targetId: userId },
+      });
+      // and reports about their testimonies and requests (those cascade below)
+      await tx.$executeRaw`
+        DELETE FROM "Report"
+        WHERE ("targetType" = 'TESTIMONY'
+               AND "targetId" IN (SELECT id FROM "Testimony" WHERE "userId" = ${userId}))
+           OR ("targetType" = 'CIRCLE_REQUEST'
+               AND "targetId" IN (SELECT id FROM "CircleRequest" WHERE "userId" = ${userId}))`;
+      // their id out of other audit rows' meta (backend.md §16)
+      await stripUserFromAuditMeta(tx, userId);
       // AuditLog keeps its rows; actorId / targetId are plain strings.
       await tx.auditLog.updateMany({
         where: { actorId: userId },
@@ -125,13 +198,38 @@ export class AccountDeletionService {
       });
       const { count } = await tx.user.deleteMany({ where: { id: userId } });
       // Two deletes at once: the second finds nothing.
-      if (count !== 1) throw accountNotFound();
+      if (count !== 1) throw notFound();
       // Last before commit: if Redis is down this throws and nothing is deleted.
       await redisOr503(this.sessions.revokeAll(userId));
     });
     this.logger.log(`Account ${userId} deleted`);
 
     await this.afterDelete(user);
+  }
+
+  // the user's testimonies and requests, sorted by id
+  private async postsOf(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<[ReportTarget, string][]> {
+    const testimonies = await tx.testimony.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    const requests = await tx.circleRequest.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    return [
+      ...testimonies.map((t): [ReportTarget, string] => [
+        ReportTarget.TESTIMONY,
+        t.id,
+      ]),
+      ...requests.map((r): [ReportTarget, string] => [
+        ReportTarget.CIRCLE_REQUEST,
+        r.id,
+      ]),
+    ].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
   }
 
   /**

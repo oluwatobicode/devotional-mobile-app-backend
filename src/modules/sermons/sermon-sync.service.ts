@@ -34,7 +34,8 @@ const MAX_ERROR_LENGTH = 500;
  * 3.   Skip private, deleted, live and Shorts (under 60 s, or #shorts and
  *      3 minutes or shorter).
  * 4.   Clean the title, work out series / part, guess the topic, except
- *      when an admin set it (`topicSource = ADMIN`).
+ *      for what an admin set (`topicSource` / `preacherSource` /
+ *      `seriesSource = ADMIN`; series and part go together).
  * 5.   Upsert by video id, writing only rows that changed.
  * 6.   Sermons no longer in the playlist get `removedAt`; one that comes
  *      back has it cleared.
@@ -221,9 +222,14 @@ export function changedFields(
   const data: Prisma.SermonUpdateInput = {};
   if (current.rawTitle !== row.rawTitle) data.rawTitle = row.rawTitle;
   if (current.title !== row.title) data.title = row.title;
-  if (current.preacher !== row.preacher) data.preacher = row.preacher;
-  if (current.series !== row.series) data.series = row.series;
-  if (current.part !== row.part) data.part = row.part;
+  // Staff edits win (block 5.3): a field set in the admin panel is never overwritten.
+  if (current.preacherSource !== 'ADMIN' && current.preacher !== row.preacher) {
+    data.preacher = row.preacher;
+  }
+  if (current.seriesSource !== 'ADMIN') {
+    if (current.series !== row.series) data.series = row.series;
+    if (current.part !== row.part) data.part = row.part;
+  }
   if (current.durationSec !== row.durationSec) {
     data.durationSec = row.durationSec;
   }

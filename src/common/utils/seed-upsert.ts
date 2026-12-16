@@ -5,6 +5,8 @@ export interface SeedCounts {
   created: number;
   updated: number;
   unchanged: number;
+  /** Changed in the admin panel (`editedAt` set): left as staff left them (block 5.3). */
+  kept: number;
 }
 
 /**

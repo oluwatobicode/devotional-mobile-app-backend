@@ -20,9 +20,24 @@ export interface SessionDevice {
 /** `session:{sid}` in Redis. No tokens or other secrets. */
 export interface SessionRecord extends SessionDevice {
   userId: string;
+  /**
+   * `admin` for a staff panel session (block 5.2); absent for the app's.
+   * Staff sessions share the store and the `user-sessions` set with app
+   * sessions, so sign out everywhere, a password reset or change, and
+   * account deletion end them too.
+   */
+  kind?: 'admin';
   /** ISO times. */
   createdAt: string;
   lastSeenAt: string;
+  /** Staff sessions only: the fixed end (12 hours after sign-in). */
+  expiresAt?: string;
+}
+
+/** A staff panel session: fixed lifetime, never slid. */
+export interface AdminSessionOptions {
+  kind: 'admin';
+  ttlSec: number;
 }
 
 /** What spending a refresh token found. */
@@ -78,6 +93,7 @@ export class SessionService {
     userId: string,
     device: SessionDevice = {},
     now: Date = new Date(),
+    admin?: AdminSessionOptions,
   ): Promise<{ sessionId: string; session: SessionRecord }> {
     const sessionId = randomUUID();
     const session: SessionRecord = {
@@ -86,15 +102,23 @@ export class SessionService {
       lastSeenAt: now.toISOString(),
       ...pickDevice(device),
     };
+    if (admin) {
+      session.kind = 'admin';
+      session.expiresAt = new Date(
+        now.getTime() + admin.ttlSec * 1000,
+      ).toISOString();
+    }
     await this.client
       .multi()
       .set(
         REDIS_KEYS.session(sessionId),
         JSON.stringify(session),
         'EX',
-        SESSION_TTL_SEC,
+        admin?.ttlSec ?? SESSION_TTL_SEC,
       )
       .sadd(REDIS_KEYS.userSessions(userId), sessionId)
+      // Always the app's 30 days (the longest), so a staff sign-in never
+      // shortens the set that still lists the user's app sessions.
       .expire(REDIS_KEYS.userSessions(userId), SESSION_TTL_SEC)
       .exec();
     return { sessionId, session };
@@ -115,12 +139,14 @@ export class SessionService {
    * Slides the 30-day TTL, at most once an hour per session (so a busy
    * session costs one read per request, not a write). Never brings back a
    * session revoked in the meantime (`SET … XX`). Returns whether it wrote.
+   * Staff sessions are never extended: they end 12 hours after sign-in.
    */
   async touch(
     sessionId: string,
     session: SessionRecord,
     now: Date = new Date(),
   ): Promise<boolean> {
+    if (session.kind === 'admin') return false;
     if (!isTouchDue(session.lastSeenAt, now)) return false;
     const updated: SessionRecord = {
       ...session,
@@ -164,6 +190,54 @@ export class SessionService {
       .srem(key, ...ids)
       .exec();
     return ids.length;
+  }
+
+  /**
+   * Suspension (block 5.4): ends every session of the user, app and staff,
+   * like `revokeAll`, and remembers each ended session as suspended (→ the
+   * user id, for as long as its refresh token could live), so a refresh on
+   * one answers `403 ACCOUNT_SUSPENDED` rather than `401 SESSION_EXPIRED`.
+   * Returns how many sessions were ended.
+   */
+  async revokeAllForSuspension(userId: string): Promise<number> {
+    const key = REDIS_KEYS.userSessions(userId);
+    const ids = await this.client.smembers(key);
+    if (!ids.length) return 0;
+    const tx = this.client
+      .multi()
+      .del(...ids.map((id) => REDIS_KEYS.session(id)))
+      .srem(key, ...ids);
+    for (const id of ids) {
+      tx.set(REDIS_KEYS.sessionSuspended(id), userId, 'EX', SESSION_TTL_SEC);
+    }
+    await tx.exec();
+    return ids.length;
+  }
+
+  /** The user whose suspension ended this session, or null (block 5.4). */
+  async suspendedSessionUser(sessionId: string): Promise<string | null> {
+    return this.client.get(REDIS_KEYS.sessionSuspended(sessionId));
+  }
+
+  /** Live sessions of the user by kind (staff panel counts; block 5.4). */
+  async countByKind(userId: string): Promise<{ app: number; admin: number }> {
+    const ids = await this.client.smembers(REDIS_KEYS.userSessions(userId));
+    const counts = { app: 0, admin: 0 };
+    if (!ids.length) return counts;
+    const raws = await this.client.mget(
+      ...ids.map((id) => REDIS_KEYS.session(id)),
+    );
+    for (const raw of raws) {
+      if (!raw) continue;
+      try {
+        const record = JSON.parse(raw) as SessionRecord;
+        if (record.kind === 'admin') counts.admin += 1;
+        else counts.app += 1;
+      } catch {
+        // A record that can't be read counts as no session.
+      }
+    }
+    return counts;
   }
 
   /** A new refresh token for the session. Only its SHA-256 is stored. */

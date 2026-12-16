@@ -151,6 +151,8 @@ enum OrgAdminRole {
 enum MessageChannel {
   EMAIL
   PUSH
+  INBOX // staff campaigns (block 5.6): an inbox item only
+  PUSH_AND_INBOX // staff campaigns (block 5.6): an inbox item and a push
 }
 
 enum CampaignStatus {
@@ -190,18 +192,23 @@ enum ActorType {
 //  Users and auth 
 
 model User {
-  id              String     @id @default(uuid())
-  email           String     @unique
-  emailVerifiedAt DateTime?
-  passwordHash    String?
-  name            String
-  campus          String?
-  timezone        String     @default("Africa/Lagos")
-  dekWrapped      Bytes // this user's data key, encrypted with the master key
-  staffRole       StaffRole? // set only for Lamba staff (admin panel)
-  localImportAt   DateTime? // first sign-in upload of the phone's history (block 3.5): set by the first import push
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  id                     String     @id @default(uuid())
+  email                  String     @unique
+  emailVerifiedAt        DateTime?
+  passwordHash           String?
+  name                   String
+  campus                 String?
+  timezone               String     @default("Africa/Lagos")
+  dekWrapped             Bytes // this user's data key, encrypted with the master key
+  staffRole              StaffRole? // set only for Lamba staff (admin panel)
+  localImportAt          DateTime? // first sign-in upload of the phone's history (block 3.5): set by the first import push
+  totpSecretEnc          Bytes? // staff two-factor secret (block 5.2), encrypted with this user's data key, context "user.totpSecret"; set at setup, before it is confirmed
+  totpEnabledAt          DateTime? // when the staff member confirmed two-factor; null = setup not finished (the secret above is only pending)
+  totpSetupCodeHash      String? // Phase 5 review: SHA-256 of the one-time staff setup code (admin:create / staff-role), needed to turn two-factor on; cleared when it is
+  totpSetupCodeExpiresAt DateTime? // when that code stops working (24 hours after it was made)
+  suspendedAt            DateTime? // moderation (block 5.4): a suspended user can't sign in
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
 
   identities     AuthIdentity[]
   emailTokens    EmailToken[]
@@ -294,6 +301,7 @@ model Preferences {
   notifyStreakAlerts  Boolean   @default(true)
   notifyCircles       Boolean   @default(true)
   notifyChurch        Boolean   @default(true) // messages from churches the user joined
+  notifyAnnouncements Boolean   @default(true) // news from the Lamba team (staff campaigns, block 5.6)
   askedNotifications  Boolean   @default(false)
   offeredWidget       Boolean   @default(false)
   personalWordOptIn   Boolean   @default(true)
@@ -471,24 +479,26 @@ model PrayerSessionPoint {
 // ─── Sermons ────────────────────────────────────────────
 
 model Sermon {
-  id          String           @id // YouTube video id; never changes
-  orgId       String? // the church whose playlist it came from
-  hidden      Boolean          @default(false) // hidden by an admin
-  rawTitle    String
-  title       String
-  preacher    String?
-  series      String?
-  part        Int?
-  topic       SermonTopic?
-  topicSource TopicSource      @default(AUTO)
-  durationSec Int
-  publishedAt DateTime
-  embeddable  Boolean          @default(true)
-  removedAt   DateTime? // left the playlist; kept so old notes still have a title
-  updatedAt   DateTime         @updatedAt
-  org         Organization?    @relation(fields: [orgId], references: [id])
-  progress    SermonProgress[]
-  notes       SermonNote[]
+  id             String           @id // YouTube video id; never changes
+  orgId          String? // the church whose playlist it came from
+  hidden         Boolean          @default(false) // hidden by an admin
+  rawTitle       String
+  title          String
+  preacher       String?
+  series         String?
+  part           Int?
+  topic          SermonTopic?
+  topicSource    TopicSource      @default(AUTO)
+  preacherSource TopicSource      @default(AUTO) // ADMIN: staff set the preacher; the sync keeps it (block 5.3)
+  seriesSource   TopicSource      @default(AUTO) // ADMIN: staff set series and part; the sync keeps both (block 5.3)
+  durationSec    Int
+  publishedAt    DateTime
+  embeddable     Boolean          @default(true)
+  removedAt      DateTime? // left the playlist; kept so old notes still have a title
+  updatedAt      DateTime         @updatedAt
+  org            Organization?    @relation(fields: [orgId], references: [id])
+  progress       SermonProgress[]
+  notes          SermonNote[]
 
   @@index([orgId, publishedAt])
 }
@@ -566,6 +576,7 @@ model ReadingPlan {
   days        Json // the app's plan days: [{ book, from, to?, title }]
   sortOrder   Int            @default(0) // the app's order (position in the data file)
   hidden      Boolean        @default(false)
+  editedAt    DateTime? // last change in the admin panel (block 5.3); the seed never overwrites a plan with this set
   updatedAt   DateTime       @updatedAt
   progress    PlanProgress[]
 }
@@ -657,6 +668,7 @@ model Challenge {
   color         String // "prayer", "bible", "teal", …
   track         Track // the track a done day is counted from (boards, 4.6): READING → BIBLE, PRAYER → PRAYER
   sortOrder     Int            @default(0) // the app's order (position in the data file)
+  editedAt      DateTime? // last change in the admin panel (block 5.3); the seed never overwrites a challenge with this set
   updatedAt     DateTime       @updatedAt
   featuredFrom  DateTime?      @db.Date // "This week" (not used by the app yet; not served)
   featuredTo    DateTime?      @db.Date
@@ -997,35 +1009,48 @@ model OrgChallengeMember {
 // ─── Messages (staff broadcasts and church campaigns) ───
 
 model Campaign {
-  id          String              @id @default(uuid())
-  orgId       String? // null = sent by Lamba staff
-  createdById String
-  channel     MessageChannel
-  subject     String?
-  body        String
-  audience    Json // { segments: ["INACTIVE"], campusIds: [], tracks: [] }
-  status      CampaignStatus      @default(DRAFT)
-  scheduledAt DateTime?
-  sentAt      DateTime?
-  createdAt   DateTime            @default(now())
-  org         Organization?       @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  recipients  CampaignRecipient[]
+  id             String              @id @default(uuid())
+  orgId          String? // null = sent by Lamba staff
+  createdById    String
+  channel        MessageChannel
+  subject        String? // the title (push and inbox item); required for staff campaigns
+  body           String
+  deepLink       String? // in-app path opened on tap (staff campaigns: an allow-listed app path; null = Today)
+  audience       Json // staff (5.6): { segments: ["INACTIVE"], platforms: ["IOS"], includeStaff: false }
+  status         CampaignStatus      @default(DRAFT)
+  scheduledAt    DateTime?
+  startedAt      DateTime? // the worker moved it to SENDING (exactly once)
+  expandedAt     DateTime? // every recipient row is written
+  expandCursor   String? // last user id expanded (keyset), while expanding
+  recipientCount Int? // recipient rows written, set when expanded
+  sentAt         DateTime? // every recipient handled (SENT)
+  cancelledAt    DateTime?
+  cancelledById  String?
+  updatedById    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @default(now()) @updatedAt
+  org            Organization?       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  recipients     CampaignRecipient[]
 
   @@index([orgId, createdAt])
+  @@index([status, scheduledAt])
 }
 
 model CampaignRecipient {
-  id         String          @id @default(uuid())
-  campaignId String
-  userId     String? // set to null when the user deletes their account, so campaign counts stay right
-  status     RecipientStatus @default(PENDING)
-  sentAt     DateTime?
-  openedAt   DateTime?
-  error      String?
-  campaign   Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id           String          @id @default(uuid())
+  campaignId   String
+  userId       String? // set to null when the user deletes their account, so campaign counts stay right
+  status       RecipientStatus @default(PENDING)
+  sentAt       DateTime?
+  openedAt     DateTime?
+  error        String? // why it was SKIPPED or FAILED (a code: OPTED_OUT, SUSPENDED, DELETED, NO_DEVICE, CANCELLED, STAFF)
+  inboxItemId  String? // the inbox item made for it (no foreign key: the inbox is the user's)
+  pushOutboxId String? // the push queued for it (no foreign key: settled pushes are cleaned up after 30 days)
+  campaign     Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([campaignId, userId])
+  @@index([campaignId, status])
   @@index([userId, sentAt]) // weekly frequency cap across all churches
 }
 
@@ -1063,6 +1088,9 @@ model AuditLog {
 
   @@index([orgId, createdAt])
   @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId, createdAt])
+  @@index([meta(ops: JsonbPathOps)], type: Gin) // strip a deleted user's id from meta
 }
 
 model AppSetting {

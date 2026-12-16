@@ -35,6 +35,8 @@ How we build it (data model, sync, streaks, auth, privacy, circles, push, the wo
 - **Session** — `lamba:session:{sid}` in Redis is the source of truth (email verified, device). Checked on every request, so sign-out applies immediately. **30-day sliding TTL**, extended at most once an hour.
 - **Refresh token** — opaque random string (not a JWT). Only its SHA-256 is stored, under `lamba:refresh:{hash}`. Spent once with `GETDEL` and rotated on every refresh. Replaying a used token kills the session.
 - **Sign out everywhere** — `lamba:user-sessions:{userId}` set of session ids.
+- **Suspended accounts** (block 5.4) — staff can suspend a user: every session ends at once, and sign-in (email, Google, Apple), refresh and staff sign-in answer `403 ACCOUNT_SUSPENDED` until staff lift it.
+- **Staff (admin panel)** — same password, then a TOTP code (two-factor is required; set up on first sign-in). 12-hour staff sessions with their own token audience: app tokens don't work on `/v1/admin/*` and staff tokens don't work anywhere else. Staff role checked against the database on every admin request. See backend.md §19.
 - **Email verification does not block** using the app.
 - **Forgot password** always returns success, so it never reveals which emails exist.
 - Error messages are shown to users as they are: return plain, friendly text in `message` (`Wrong email or password`, `Email already in use`).
@@ -47,7 +49,7 @@ How we build it (data model, sync, streaks, auth, privacy, circles, push, the wo
 lamba-api
 ├── prisma/
 │   ├── schema.prisma
-│   ├── seed.ts                       challenges, reading plans (upserted from data/), app status
+│   ├── seed.ts                       challenges, reading plans (upserted from data/; rows staff edited are kept), app status
 │   ├── data/                         reading-plans.json, challenges.json (copies of the app's files)
 │   └── migrations/
 ├── docs/
@@ -91,8 +93,8 @@ lamba-api
     │   ├── word-of-the-day.job.ts    hourly, users at local 02:00
     │   ├── theme-scores.ts           recomputes UserThemeScore, inside word-of-the-day
     │   ├── circle-evening.queue.ts / .job.ts  hourly (minute 1 UTC); the work is in modules/circles/evening
-    │   ├── engagement.job.ts         daily 03:00 WAT, last active + segment + streak
-    │   ├── campaign-sender.job.ts    sends campaigns, opt-outs, weekly cap
+    │   ├── engagement.queue.ts / .job.ts / .cli.ts  daily 03:00 WAT; the work is in modules/engagement
+    │   ├── campaign-sender.queue.ts / .job.ts  every 10 s (+ "send now"); the work is in modules/campaigns (5.6)
     │   └── cleanup.job.ts            old tombstones, email tokens, push outbox rows and dead invite codes (30 days)
     └── modules/
         ├── auth/
@@ -161,21 +163,29 @@ lamba-api
         │   ├── reasons.ts            the "why this verse" line
         │   └── theme-classifier.ts   prayer point → themes, at save time
         ├── app-status/               GET /app-status (no auth)
-        ├── reports/                  POST /reports from the app (moderation)
-        ├── engagement/               daily last-active + segment per user
-        ├── campaigns/                email/push campaigns, opt-outs, weekly cap
+        ├── reports/                  POST /reports from the app; admin/: /v1/admin/reports list, detail, act, dismiss (5.5)
+        │   ├── reports.service.ts        who may report what, one open report per person and item, auto-hide at 3
+        │   ├── report-rules.ts           target types, the per-item advisory lock, limits
+        │   └── admin/                    AdminReportsController / AdminReportsService (moderators)
+        ├── engagement/               UserEngagement per user: last active, segment, streak (rules in engagement-rules.ts)
+        ├── campaigns/                CampaignSenderService: starts due staff campaigns, writes recipients, sends with opt-outs (5.6)
         ├── admin/                    Lamba staff panel, /v1/admin/*
-        │   ├── overview.controller.ts
-        │   ├── users.controller.ts
-        │   ├── circles.controller.ts     close, transfer, remove members
-        │   ├── challenges.controller.ts  create, feature
-        │   ├── sermons.controller.ts     topics, hide, sync runs, today's sermon
-        │   ├── verses.controller.ts      verse library + approval
-        │   ├── reports.controller.ts
-        │   ├── campaigns.controller.ts
-        │   ├── settings.controller.ts    app status
-        │   ├── audit.controller.ts
-        │   └── guards/                   staff-role guard, 2FA
+        │   ├── overview/                 GET /admin/overview (any staff; cached 10 min; staff not counted) (5.6)
+        │   ├── users/                    search, detail, sign out everywhere, suspend / unsuspend, delete, staff roles (5.4)
+        │   ├── circles/                  search, detail, close, transfer, remove members (5.4; writes in circles/staff-actions.ts)
+        │   ├── content/                  block 5.3 (AdminContentModule; content editors, app status super admins)
+        │   │   ├── sermons/                  list, edit topic / preacher / series / hidden (kept by the sync), sync runs, run now, today's sermon
+        │   │   ├── challenges/               create, edit, feature
+        │   │   ├── plans/                    create, edit, reorder, hide / unhide, delete (never one with progress)
+        │   │   ├── verses/                   verse library: list, create, edit, approve, stats
+        │   │   ├── settings/                 app status (GET any staff, PUT super admin)
+        │   │   ├── engagement/               POST /admin/engagement/run (super admin)
+        │   │   └── admin-page.ts, run-now.ts cursor pages; fixed-id "run now" jobs
+        │   ├── campaigns/                staff campaigns: drafts, audience preview, schedule, send, cancel, stats (5.6; campaign-rules.ts)
+        │   ├── auth/                     staff sign-in + TOTP (totp.ts: RFC 6238), sign-out, GET /admin/me (5.2)
+        │   ├── audit/                    AuditInterceptor, AuditService, @Audit / @AuditView / @NoAudit (5.2); GET /admin/audit, audit-meta.ts (Phase 5 fixes)
+        │   ├── guards/                   AdminGuard (global), @Staff(...) / @AnyStaff(), @CurrentStaff() (5.2)
+        │   └── staff/                    npm run admin:create (5.2)
         └── orgs/                     church portal, /v1/org/:orgId/* (planned)
             ├── org.controller.ts         sign-up, settings, campuses, admins
             ├── members.controller.ts     list, filters, CSV export
@@ -360,32 +370,41 @@ Goal: Lamba staff can run the app day to day.
 
 **5.1 Engagement** — needs: 3.4
 
-- [ ] Daily `engagement` job (last active, segment, streak)
+- [x] Daily `engagement` job at 03:00 WAT (last active, segment, streak, active days in 30, tracks used; batches of 1,000; `npm run engagement:run`)
 
 **5.2 Staff access** — needs: 2.3
 
-- [ ] Staff roles on users, staff sign-in with 2FA, 12-hour admin sessions, audit log
+- [x] Staff sign-in with 2FA (password, then TOTP; setup on first sign-in; replay-safe), 12-hour staff sessions apart from the app's, `@Staff(...)` role guard (default deny, role read every request), audit log (`AuditInterceptor`, `@AuditView`), `npm run admin:create`; adds `User.totpSecretEnc`, `totpEnabledAt` and `suspendedAt` (for 5.4)
 
 **5.3 Content** — needs: 5.2
 
-- [ ] Sermons: set or override topic (`topicSource = ADMIN`), series, preacher, hide, sync runs, run now, today's sermon (needs 1.3)
-- [ ] Challenges: create, edit, feature (needs 4.1)
-- [ ] Verse library with approval
-- [ ] App status settings (needs 1.2)
+- [x] Sermons: list (search, filters, cursor pages), set topic / preacher / series (`…Source = ADMIN`, the sync keeps them; `auto` hands back), hide, sync runs, run now, today's sermon (one day or until cleared) (needs 1.3)
+- [x] Challenges: create, edit (kind locked while circles use it), feature (needs 4.1)
+- [x] Reading plans: create, edit, reorder, hide / unhide, delete only without progress (`409 PLAN_HAS_PROGRESS`); the seed never overwrites a plan or challenge staff edited (`editedAt`)
+- [x] Verse library: list, create (draft), edit (new text sends an approved verse back to draft), approve, stats (by status, picks, feedback)
+- [x] App status settings (super admins; shows on `/app-status` at once) (needs 1.2); engagement run now (super admins)
 
 **5.4 Users and circles** — needs: 5.2
 
-- [ ] Users: search, detail (no private content), sign out everywhere, delete
-- [ ] Circles: search, detail, close, transfer ownership, remove members
+- [x] Users: search, detail (no private content, audited view), sign out everywhere, suspend / unsuspend (`403 ACCOUNT_SUSPENDED` at every sign-in, refresh and staff sign-in; sessions ended at once), delete (the 2.7 path), staff roles (super admins; never yourself or the last super admin)
+- [x] Circles: search, detail, close (soft, members told), transfer ownership, remove members (invite code renewed)
 
 **5.5 Reports and moderation** — needs: 4.8, 5.2
 
-- [ ] Reports from the app, moderation actions, auto-hide at 3 reports
+- [x] Reports from the app (`POST /v1/reports`: only what you can see, never your own, one open report per person and item, encrypted note), auto-hide at 3 distinct reporters (testimonies, requests; circles and people flagged), staff list / detail (content decrypted, audited) / act (hide, unhide, remove member, close circle, suspend user) / dismiss, every open report on the item resolved
 
 **5.6 Overview and campaigns** — needs: 4.3, 5.1, 5.2
 
-- [ ] Overview numbers
-- [ ] Staff campaigns (email / push to segments)
+- [x] Overview numbers (`GET /v1/admin/overview`: users, sign-ups, DAU / WAU / MAU, segments, circles, prayer, open reports, a 30-day series; staff accounts not counted; cached 10 minutes)
+- [x] Staff campaigns (push, inbox or both, to everyone or engagement segments, optional platform filter and allow-listed deep link): drafts, audience preview, schedule, send now, cancel mid-run, stats; `campaign-sender` job applies opt-outs ("News from Lamba", `Preferences.notifyAnnouncements`) and skips suspended, deleted and staff accounts; exactly once per person
+
+**Phase 5 review** — done
+
+- [x] One-time staff setup code (`admin:create` / staff-role change → 24 h code, needed to turn two-factor on; `TOTP_SETUP_CODE_INVALID`); reports about a person deleted with their account; old owner told on a staff transfer (`circleOwnerChanged`); no shortening a plan people are on (`409 PLAN_DAYS_IN_USE`); staff-only campaign audience (content editors may test-send it); fixes: a refused staff deletion no longer revokes Sign in with Apple, campaign pages lock recipients in one order, content editors can't edit a campaign a super admin scheduled (docs/build-plan.md "Phase 5 review fixes")
+
+**Phase 5 fixes** — done
+
+- [x] Audit log browser (`GET /v1/admin/audit`, super admins, not itself audited); deleted users' ids stripped from audit meta; reports deleted with their testimony, request or hard-deleted circle; fixes: a hide / dismiss racing the author's delete answers `404 REPORT_TARGET_GONE`, a sync restart can't slip past a plan shorten, campaign pages read opt-outs after taking sync locks (docs/build-plan.md "Phase 5 fixes")
 
 ### Phase 6 — Personal word of the day, Bible and launch
 
@@ -473,12 +492,41 @@ The Google and Apple settings are optional in development and tests: without the
 | `npm run start:dev`        | Start in watch mode                                                  |
 | `npm run build`            | Production build                                                     |
 | `npm run start:prod`       | Run the built API                                                    |
-| `npm run start:worker`     | Run the BullMQ worker (sermon sync, push, word of the day)           |
+| `npm run start:worker`     | Run the BullMQ worker (sermon sync, push, cleanup, circle evening, engagement) |
 | `npm run start:worker:dev` | Run the worker in watch mode                                         |
 | `npm run sermons:sync`     | Build, then sync sermons from YouTube once (needs `YOUTUBE_API_KEY`) |
+| `npm run engagement:run`   | Build, then recompute `UserEngagement` for every user once           |
+| `npm run admin:create`     | Build, then make an account staff (first `SUPER_ADMIN`): see below   |
 | `npm run typecheck`        | Type check without building                                          |
 | `npm run lint:check`       | ESLint without fixing (what CI runs)                                 |
 | `npm run lint`             | ESLint                                                               |
 | `npm test`                 | Unit tests                                                           |
 | `npm run test:e2e`         | End-to-end tests                                                     |
 | `npx prisma studio`        | Browse the database                                                  |
+
+### Staff accounts (`npm run admin:create`)
+
+The admin panel has no staff until someone is made staff from the command line:
+
+```bash
+# An existing account (signed up in the app) becomes a super admin:
+npm run admin:create -- --email ada@lamba.app
+
+# No account yet: give a name; the password is asked for (hidden) or read from a pipe:
+npm run admin:create -- --email ada@lamba.app --name "Ada Lovelace"
+
+# Another role, or a lost authenticator (clears two-factor and signs them out everywhere):
+npm run admin:create -- --email sam@lamba.app --role MODERATOR
+npm run admin:create -- --email ada@lamba.app --reset-totp
+```
+
+Roles: `SUPER_ADMIN` (default), `MODERATOR`, `CONTENT_EDITOR`, `SUPPORT`. Each run writes a `SYSTEM` row to the audit log.
+
+**One-time setup code.** Whenever the person doesn't have two-factor on yet (a new staff member, someone promoted, or after `--reset-totp`), the script prints a setup code such as `K7QD-M2XA-PZ4N`, valid for **24 hours** and stored only hashed:
+
+```text
+Updated ada@lamba.app (…): not staff → SUPER_ADMIN.
+One-time setup code: K7QD-M2XA-PZ4N (works until 2026-12-16T14:03:11.000Z).
+```
+
+Give it to them privately (not in the same message as their password). They sign in at the panel (`POST /v1/admin/auth/sign-in`), add the authenticator from the setup step, and send their first 6-digit code **with the setup code** (`POST /v1/admin/auth/totp { ticket, code, setupCode }`); that turns two-factor on and spends the code. Without it (or once it has expired) setup is refused (`401 TOTP_SETUP_CODE_INVALID`): run the script again for a new code. Someone who only knows their password can't enrol an authenticator. A super admin making someone staff in the panel (`PATCH /v1/admin/users/:id/staff-role`) gets the same kind of code in the answer, once. Staff with two-factor already on need no code.

@@ -5,7 +5,10 @@ import { AppException } from '../../../common/errors/app.exception';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { Testimony, TestimonyPage } from '../../../types/circle.types';
+import { ReportTarget } from '../../../generated/prisma/enums';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { deleteReportsAbout } from '../../reports/report-cleanup';
+import { lockReportTarget } from '../../reports/report-rules';
 import type { CircleMembership } from '../guards/circle-member.guard';
 import { assertCanRemove, memberInTx, otherMembers } from '../shared-access';
 import {
@@ -154,6 +157,8 @@ export class TestimoniesService {
     const { circleId, userId } = m;
     if (!UUID_PATTERN.test(testimonyId)) throw notFound();
     await this.prisma.$transaction(async (tx) => {
+      // the item's report lock before the circle's (report-rules.ts order)
+      await lockReportTarget(tx, ReportTarget.TESTIMONY, testimonyId);
       const me = await memberInTx(tx, circleId, userId);
       const row = await tx.testimony.findFirst({
         where: { id: testimonyId, circleId },
@@ -162,6 +167,8 @@ export class TestimoniesService {
       if (!row) throw notFound();
       assertCanRemove(me, row.userId, userId);
       await tx.testimony.delete({ where: { id: testimonyId } });
+      // reports about it go with it
+      await deleteReportsAbout(tx, ReportTarget.TESTIMONY, [testimonyId]);
     });
   }
 

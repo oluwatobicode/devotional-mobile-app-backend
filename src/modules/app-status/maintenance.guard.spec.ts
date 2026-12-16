@@ -4,7 +4,11 @@ import { AppException } from '../../common/errors/app.exception';
 import type { AppStatusService } from './app-status.service';
 import { MaintenanceGuard } from './maintenance.guard';
 
-function guardWith(getSetting: () => Promise<unknown>, allowed = false) {
+function guardWith(
+  getSetting: () => Promise<unknown>,
+  allowed = false,
+  routePath = '/v1/sermons',
+) {
   const reflector = {
     getAllAndOverride: () => allowed,
   } as unknown as Reflector;
@@ -16,6 +20,9 @@ function guardWith(getSetting: () => Promise<unknown>, allowed = false) {
   const context = {
     getHandler: () => undefined,
     getClass: () => undefined,
+    switchToHttp: () => ({
+      getRequest: () => ({ route: { path: routePath }, path: routePath }),
+    }),
   } as unknown as ExecutionContext;
   return { guard, context, appStatus };
 }
@@ -31,6 +38,16 @@ describe('MaintenanceGuard', () => {
       Promise.resolve({ maintenance: false, message: null }),
     );
     await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it('lets the staff panel through, so staff can turn maintenance off', async () => {
+    const { guard, context, appStatus } = guardWith(
+      () => Promise.resolve({ maintenance: true, message: null }),
+      false,
+      '/v1/admin/settings/app_status',
+    );
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(appStatus.getSetting).not.toHaveBeenCalled();
   });
 
   it('blocks with 503 MAINTENANCE and the stored message', async () => {

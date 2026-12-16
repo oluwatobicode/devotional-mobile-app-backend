@@ -208,6 +208,7 @@ export class PushSenderService {
           userId: true,
           notifyCircles: true,
           notifyDailyReminder: true,
+          notifyAnnouncements: true,
         },
       }),
       this.loadMembers(rows),

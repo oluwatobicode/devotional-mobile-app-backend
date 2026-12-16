@@ -10,13 +10,22 @@ import { planColumns } from './plan.mapper';
  *
  * Never deletes, never touches `hidden`: a plan dropped from the file stays (people may have
  * progress on it); staff hide it instead.
+ *
+ * Staff edits win (block 5.3): a plan changed in the admin panel (`editedAt` set) is left as it
+ * is and counted as `kept`; the file only fills in plans that are missing. A new plan in the
+ * file is still created. To hand a plan back to the file, clear its `editedAt`.
  */
 export async function seedReadingPlans(
   prisma: Pick<PrismaClient, 'readingPlan'>,
   file: unknown,
 ): Promise<SeedCounts> {
   const plans = readingPlanFileSchema.parse(file);
-  const counts: SeedCounts = { created: 0, updated: 0, unchanged: 0 };
+  const counts: SeedCounts = {
+    created: 0,
+    updated: 0,
+    unchanged: 0,
+    kept: 0,
+  };
   for (const [index, plan] of plans.entries()) {
     const data = planColumns(plan, index);
     const existing = await prisma.readingPlan.findUnique({
@@ -25,6 +34,8 @@ export async function seedReadingPlans(
     if (!existing) {
       await prisma.readingPlan.create({ data: { id: plan.id, ...data } });
       counts.created++;
+    } else if (existing.editedAt) {
+      counts.kept++;
     } else if (!sameColumns(existing, data)) {
       await prisma.readingPlan.update({ where: { id: plan.id }, data });
       counts.updated++;

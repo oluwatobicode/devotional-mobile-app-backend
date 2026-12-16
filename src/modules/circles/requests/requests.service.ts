@@ -13,7 +13,10 @@ import type {
   CircleRequest,
   CircleRequestPage,
 } from '../../../types/circle.types';
+import { ReportTarget } from '../../../generated/prisma/enums';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { deleteReportsAbout } from '../../reports/report-cleanup';
+import { lockReportTarget } from '../../reports/report-rules';
 import type { CircleMembership } from '../guards/circle-member.guard';
 import { assertCanRemove, memberInTx, otherMembers } from '../shared-access';
 import {
@@ -153,6 +156,8 @@ export class RequestsService {
     const { circleId, userId } = m;
     if (!UUID_PATTERN.test(requestId)) throw notFound();
     await this.prisma.$transaction(async (tx) => {
+      // the item's report lock before the circle's (report-rules.ts order)
+      await lockReportTarget(tx, ReportTarget.CIRCLE_REQUEST, requestId);
       const me = await memberInTx(tx, circleId, userId);
       const row = await tx.circleRequest.findFirst({
         where: { id: requestId, circleId },
@@ -161,6 +166,8 @@ export class RequestsService {
       if (!row) throw notFound();
       assertCanRemove(me, row.userId, userId);
       await tx.circleRequest.delete({ where: { id: requestId } });
+      // reports about it go with it
+      await deleteReportsAbout(tx, ReportTarget.CIRCLE_REQUEST, [requestId]);
     });
   }
 

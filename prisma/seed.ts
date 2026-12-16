@@ -2,7 +2,9 @@
  * Seeds the rows the API needs to run. Safe to run again:
  * - app status: an existing row is left as it is (staff may have changed it);
  * - reading plans and challenges: upserted from prisma/data/*.json, so an edited
- *   file applies; a row that already matches isn't written; nothing is deleted.
+ *   file applies; a row that already matches isn't written; nothing is deleted;
+ *   a row staff changed in the admin panel (`editedAt` set, block 5.3) is kept as
+ *   it is (counted as `kept`); only missing rows are added for those.
  *
  *   npx prisma db seed
  *

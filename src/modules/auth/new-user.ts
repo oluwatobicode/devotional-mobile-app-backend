@@ -29,6 +29,7 @@ export function defaultPreferences(
     notifyDailyReminder: true,
     notifyStreakAlerts: true,
     notifyCircles: false,
+    notifyAnnouncements: true,
     updatedAt: now,
   };
 }

@@ -24,6 +24,7 @@ import { SignInLockoutService } from './sign-in-lockout.service';
     AuthService,
     AccessTokenService,
     SessionService,
+    SignInLockoutService,
     EmailVerificationService,
   ],
 })

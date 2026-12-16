@@ -63,7 +63,7 @@ export class SermonsService {
    * today in Lagos.
    */
   async today(date: LocalDate = localToday()): Promise<Sermon> {
-    const pickedId = await this.pickedTodayId();
+    const pickedId = await this.pickedTodayId(date);
     if (pickedId) {
       const picked = await this.prisma.sermon.findFirst({
         where: { ...VISIBLE_SERMON, id: pickedId },
@@ -92,17 +92,30 @@ export class SermonsService {
     return toSermon(sermon);
   }
 
-  /** The setting's value is the sermon id, or `{ "id": "…" }`. */
-  private async pickedTodayId(): Promise<string | undefined> {
+  /**
+   * The setting's value is the sermon id, or `{ "id": "…", "date"?: "YYYY-MM-DD" }` (what the
+   * admin panel writes, block 5.3). With a `date`, the pick holds only on that local day;
+   * without one, until staff clear it.
+   */
+  private async pickedTodayId(date: LocalDate): Promise<string | undefined> {
     const setting = await this.prisma.appSetting.findUnique({
       where: { key: TODAY_SERMON_SETTING },
     });
-    const value = setting?.value;
-    if (typeof value === 'string' && value) return value;
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      const id = (value as Record<string, unknown>).id;
-      if (typeof id === 'string' && id) return id;
-    }
-    return undefined;
+    return pickedSermonId(setting?.value, date);
   }
+}
+
+/** See `pickedTodayId`. Anything unexpected in the setting counts as no pick. */
+export function pickedSermonId(
+  value: unknown,
+  date: LocalDate,
+): string | undefined {
+  if (typeof value === 'string' && value) return value;
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const { id, date: onDay } = value as Record<string, unknown>;
+    if (typeof id !== 'string' || !id) return undefined;
+    if (onDay != null && onDay !== date) return undefined;
+    return id;
+  }
+  return undefined;
 }

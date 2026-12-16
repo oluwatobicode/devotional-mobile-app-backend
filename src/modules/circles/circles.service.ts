@@ -10,6 +10,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Circle, CircleNotify } from '../../types/circle.types';
 import { NotificationsService } from '../notifications/notifications.service';
+import { deleteCircleWithReports } from '../reports/report-cleanup';
 import { BoardService } from './board/board.service';
 import {
   boardExpectation,
@@ -258,7 +259,7 @@ export class CirclesService {
         });
       }
 
-      await tx.circle.delete({ where: { id: circleId } });
+      await deleteCircleWithReports(tx, circleId);
     });
   }
 

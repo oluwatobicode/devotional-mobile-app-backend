@@ -9,12 +9,13 @@ import { Reflector } from '@nestjs/core';
 import { ERROR } from '../../common/constants/messages.config';
 import { ALLOW_DURING_MAINTENANCE_KEY } from '../../common/decorators/allow-during-maintenance.decorator';
 import { AppException } from '../../common/errors/app.exception';
+import { isAdminRoute } from '../../common/guards/admin-route';
 import { AppStatusService } from './app-status.service';
 
 /**
  * Global guard: while `maintenance` is on, every route returns
  * `503 { error: { code: "MAINTENANCE", message } }`, except routes marked
- * `@AllowDuringMaintenance()`.
+ * `@AllowDuringMaintenance()` and the staff panel (`/v1/admin/*`).
  *
  * Reads the same cached value as GET /app-status (no database hit per
  * request) and fails open: if the status can't be read, nothing is blocked.
@@ -34,6 +35,8 @@ export class MaintenanceGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
     if (allowed) return true;
+    // Staff must be able to sign in and turn maintenance off (block 5.2).
+    if (isAdminRoute(context.switchToHttp().getRequest())) return true;
 
     let maintenance: boolean;
     let message: string | null;

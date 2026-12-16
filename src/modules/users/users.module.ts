@@ -29,5 +29,7 @@ import { MeController } from './me.controller';
     AccountDeletionService,
     ChangePasswordLockoutService,
   ],
+  // Staff delete accounts through the same path (block 5.4).
+  exports: [AccountDeletionService],
 })
 export class UsersModule {}

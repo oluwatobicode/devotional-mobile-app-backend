@@ -77,6 +77,8 @@ export const preferencesChangeSchema = z.object({
         circleActivity: z.boolean().optional(),
         /** Messages from churches the user joined (not in the app yet). */
         church: z.boolean().optional(),
+        /** News from the Lamba team: staff campaigns (5.6). Not in the app yet; default on. */
+        announcements: z.boolean().optional(),
       })
       .optional(),
     askedNotifications: z.boolean().optional(),
@@ -103,6 +105,7 @@ function columns(
     notifyStreakAlerts: n?.streakAlerts,
     notifyCircles: n?.circleActivity,
     notifyChurch: n?.church,
+    notifyAnnouncements: n?.announcements,
     askedNotifications: data.askedNotifications,
     offeredWidget: data.offeredWidget,
     personalWordOptIn: data.personalWordOptIn,
@@ -173,6 +176,7 @@ function toWire(row: Preferences): Record<string, unknown> {
       streakAlerts: row.notifyStreakAlerts,
       circleActivity: row.notifyCircles,
       church: row.notifyChurch,
+      announcements: row.notifyAnnouncements,
     },
     askedNotifications: row.askedNotifications,
     offeredWidget: row.offeredWidget,

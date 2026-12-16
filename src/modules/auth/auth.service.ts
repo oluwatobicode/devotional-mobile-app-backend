@@ -105,13 +105,8 @@ export class AuthService implements OnModuleInit {
       where: { email },
       select: { ...APP_USER_SELECT, passwordHash: true },
     });
-    // Unknown emails (and accounts without a password) still run bcrypt, so
-    // the answer takes the same time and says the same thing.
-    const ok = await verifyPassword(
-      password,
-      user?.passwordHash ?? (await this.getDummyHash()),
-    );
-    if (!user || !user.passwordHash || !ok) {
+    const ok = await this.checkPassword(password, user?.passwordHash);
+    if (!user || !ok) {
       throw new AppException(HttpStatus.UNAUTHORIZED, ERROR.WRONG_CREDENTIALS);
     }
 
@@ -133,19 +128,32 @@ export class AuthService implements OnModuleInit {
       );
       await redisOr503(this.sessions.revoke(spent.sessionId));
     }
-    if (spent.status !== 'ok') throw sessionExpired();
+    if (spent.status !== 'ok') {
+      if (spent.status === 'replay') {
+        await this.throwIfSuspendedSession(spent.sessionId);
+      }
+      throw sessionExpired();
+    }
 
     const { sessionId } = spent;
     const session = await redisOr503(this.sessions.get(sessionId));
-    if (!session) throw sessionExpired();
+    if (!session) {
+      // Ended by a suspension (block 5.4): say so, while it still holds.
+      await this.throwIfSuspendedSession(sessionId);
+      throw sessionExpired();
+    }
 
     const user = await this.prisma.user.findUnique({
       where: { id: session.userId },
-      select: APP_USER_SELECT,
+      select: { ...APP_USER_SELECT, suspendedAt: true },
     });
     if (!user) {
       await redisOr503(this.sessions.revoke(sessionId));
       throw sessionExpired();
+    }
+    if (user.suspendedAt) {
+      await redisOr503(this.sessions.revoke(sessionId));
+      throw accountSuspended();
     }
 
     // A refresh is activity: slide the session (still at most once an hour).
@@ -153,11 +161,39 @@ export class AuthService implements OnModuleInit {
     return this.issue(user, sessionId);
   }
 
+  /**
+   * Whether `password` matches `hash`. Without a hash (unknown email, or an
+   * account without a password) it still runs bcrypt against a dummy hash and
+   * answers false, so every answer takes the same time. Shared with staff
+   * sign-in (block 5.2).
+   */
+  async checkPassword(
+    password: string,
+    hash: string | null | undefined,
+  ): Promise<boolean> {
+    const ok = await verifyPassword(
+      password,
+      hash ?? (await this.getDummyHash()),
+    );
+    return ok && !!hash;
+  }
+
   async signOut(auth: AuthContext): Promise<void> {
     await redisOr503(this.sessions.revoke(auth.sessionId));
   }
 
-  /** Creates a session and its tokens for a user who just proved who they are. */
+  /**
+   * Creates a session and its tokens for a user who just proved who they are.
+   * Every way in (email, Google, Apple) ends here, so this is where a
+   * suspended account is refused (`403 ACCOUNT_SUSPENDED`, block 5.4).
+   *
+   * Checked **after** the session is stored, on a fresh read: suspending
+   * writes `suspendedAt` first and then ends every listed session, so either
+   * this read sees the suspension (and drops the new session), or the
+   * session was already listed when the suspension swept them. Checking
+   * before would leave a window where a sign-in that read the user just
+   * before the suspension keeps a session for up to 30 days.
+   */
   async startSession(
     user: AppUserFields,
     device: SessionDevice,
@@ -169,7 +205,39 @@ export class AuthService implements OnModuleInit {
         appVersion: device.appVersion,
       }),
     );
+    await this.refuseIfSuspended(user.id, sessionId);
     return this.issue(user, sessionId);
+  }
+
+  /** Ends `sessionId` and answers `403 ACCOUNT_SUSPENDED` if the user is suspended. */
+  private async refuseIfSuspended(
+    userId: string,
+    sessionId: string,
+  ): Promise<void> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { suspendedAt: true },
+    });
+    if (!row?.suspendedAt) return;
+    await redisOr503(this.sessions.revoke(sessionId));
+    throw accountSuspended();
+  }
+
+  /**
+   * A refresh on a session that a suspension ended: `403 ACCOUNT_SUSPENDED`
+   * while the user is still suspended (after an unsuspend it is just an
+   * ended session, `401 SESSION_EXPIRED`).
+   */
+  private async throwIfSuspendedSession(sessionId: string): Promise<void> {
+    const userId = await redisOr503(
+      this.sessions.suspendedSessionUser(sessionId),
+    );
+    if (!userId) return;
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { suspendedAt: true },
+    });
+    if (row?.suspendedAt) throw accountSuspended();
   }
 
   private async issue(
@@ -210,6 +278,10 @@ export async function redisOr503<T>(work: Promise<T>): Promise<T> {
 
 const sessionExpired = () =>
   new AppException(HttpStatus.UNAUTHORIZED, ERROR.SESSION_EXPIRED);
+
+/** Block 5.4: the account is suspended (sign-in, refresh, staff sign-in). */
+export const accountSuspended = () =>
+  new AppException(HttpStatus.FORBIDDEN, ERROR.ACCOUNT_SUSPENDED);
 
 export function isUniqueViolation(err: unknown): boolean {
   return (

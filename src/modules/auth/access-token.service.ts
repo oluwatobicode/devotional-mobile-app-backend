@@ -7,7 +7,22 @@ import {
   ACCESS_TOKEN_AUDIENCE,
   ACCESS_TOKEN_ISSUER,
   ACCESS_TOKEN_TTL_SEC,
+  ADMIN_SESSION_TTL_SEC,
+  ADMIN_TOKEN_AUDIENCE,
 } from './auth.constants';
+
+/**
+ * Which client a token is for. `app`: the phone (15 minutes, refreshed).
+ * `admin`: the staff panel (lives as long as its 12-hour session; no refresh).
+ * The kind is the token's audience, and `verify` only accepts the kind it is
+ * asked for, so the two can never stand in for each other.
+ */
+export type TokenKind = 'app' | 'admin';
+
+const TOKEN_KINDS: Record<TokenKind, { audience: string; ttlSec: number }> = {
+  app: { audience: ACCESS_TOKEN_AUDIENCE, ttlSec: ACCESS_TOKEN_TTL_SEC },
+  admin: { audience: ADMIN_TOKEN_AUDIENCE, ttlSec: ADMIN_SESSION_TTL_SEC },
+};
 
 export const ACCESS_TOKEN_SECRET = Symbol('ACCESS_TOKEN_SECRET');
 
@@ -28,26 +43,33 @@ export class AccessTokenService {
   async sign(
     auth: AuthContext,
     now: Date = new Date(),
+    kind: TokenKind = 'app',
   ): Promise<{ accessToken: string; expiresIn: number }> {
+    const { audience, ttlSec } = TOKEN_KINDS[kind];
     const iat = Math.floor(now.getTime() / 1000);
     const accessToken = await new SignJWT({ sid: auth.sessionId })
       .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
       .setSubject(auth.userId)
       .setJti(randomUUID())
       .setIssuer(ACCESS_TOKEN_ISSUER)
-      .setAudience(ACCESS_TOKEN_AUDIENCE)
+      .setAudience(audience)
       .setIssuedAt(iat)
-      .setExpirationTime(iat + ACCESS_TOKEN_TTL_SEC)
+      .setExpirationTime(iat + ttlSec)
       .sign(this.key);
-    return { accessToken, expiresIn: ACCESS_TOKEN_TTL_SEC };
+    return { accessToken, expiresIn: ttlSec };
   }
 
-  async verify(token: string, now: Date = new Date()): Promise<AuthContext> {
+  /** Checks a token of the given kind (default the app's); any other kind is `invalid`. */
+  async verify(
+    token: string,
+    now: Date = new Date(),
+    kind: TokenKind = 'app',
+  ): Promise<AuthContext> {
     try {
       const { payload } = await jwtVerify(token, this.key, {
         algorithms: ['HS256'],
         issuer: ACCESS_TOKEN_ISSUER,
-        audience: ACCESS_TOKEN_AUDIENCE,
+        audience: TOKEN_KINDS[kind].audience,
         requiredClaims: ['sub', 'sid', 'jti', 'exp'],
         currentDate: now,
       });

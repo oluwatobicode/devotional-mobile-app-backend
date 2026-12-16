@@ -22,7 +22,8 @@ import type { InboxAvatar, InboxIcon } from '../../types/inbox.types';
 export type PushChannel = 'circles' | 'reminders';
 
 /** `Preferences` switches a push can respect. */
-export type GlobalSwitch = 'notifyCircles' | 'notifyDailyReminder';
+export type GlobalSwitch =
+  'notifyCircles' | 'notifyDailyReminder' | 'notifyAnnouncements';
 /** `CircleMember` switches (the app's circle `notify: { finishes, nudges, evening }`). */
 export type CircleSwitch = 'notifyFinishes' | 'notifyNudges' | 'notifyEvening';
 
@@ -81,8 +82,25 @@ export interface NotificationParams {
   memberJoined: { circleId: string; circleName: string; from: Actor };
   /** An owner or admin removed you (4.5). Inbox only: it explains why the circle is gone. */
   memberRemoved: { circleName: string };
-  /** The owner left or deleted their account and you are the circle's owner now (4.5). */
-  circleOwner: { circleId: string; circleName: string };
+  /**
+   * You are the circle's owner now: the owner left or deleted their account (4.5), or the
+   * Lamba team handed it to you (`byStaff`, 5.4).
+   */
+  circleOwner: { circleId: string; circleName: string; byStaff?: boolean };
+  /**
+   * The Lamba team handed your circle to another member (5.4, Phase 5 review): to the old
+   * owner, who stays in it as a plain member. Never the reason staff gave.
+   */
+  circleOwnerChanged: {
+    circleId: string;
+    circleName: string;
+    newOwnerName: string;
+  };
+  /**
+   * The Lamba team closed a circle (5.4): to every member still in it. The reason staff
+   * gave is never included. No `circleId`: a closed circle is gone for everyone.
+   */
+  circleClosed: { circleName: string };
   /** "3 of 5 done, your turn" at 11 pm local (4.9). Push only. */
   circleEvening: {
     circleId: string;
@@ -93,6 +111,17 @@ export interface NotificationParams {
     total: number;
     /** The recipient's local day (`YYYY-MM-DD`): one evening push per member, circle and day. */
     day: string;
+  };
+  /**
+   * A message from the Lamba team (staff campaign, 5.6): the staff-written title and body,
+   * and an allow-listed app path. The campaign sender passes `only` to `notify` for a
+   * push-only or inbox-only campaign.
+   */
+  campaign: {
+    campaignId: string;
+    title: string;
+    body: string;
+    href: string;
   };
 }
 
@@ -185,6 +214,10 @@ export const MILESTONE_BADGES: Record<
 export const PRAYED_BATCH_WINDOW_MS = 15 * 60_000;
 
 const circleHref = (circleId: string) => `/circles/${circleId}`;
+
+/** `PushOutbox.batchKey` of a campaign's push to one person: one waiting push per campaign. */
+export const campaignBatchKey = (campaignId: string) =>
+  `campaign:${campaignId}`;
 
 /** `PushOutbox.batchKey` of a member's evening summary for one circle on their local day (4.9). */
 export const eveningBatchKey = (circleId: string, day: string) =>
@@ -367,8 +400,37 @@ export const NOTIFICATION_KINDS: {
     circleId: (p) => p.circleId,
     content: (p) => ({
       title: `You now look after ${p.circleName}`,
-      body: 'The owner left, so the circle is yours now. You can invite people and change the challenge.',
+      body: p.byStaff
+        ? 'The Lamba team made you the owner. You can invite people and change the challenge.'
+        : 'The owner left, so the circle is yours now. You can invite people and change the challenge.',
       href: circleHref(p.circleId),
+    }),
+  },
+  circleOwnerChanged: {
+    inbox: true,
+    push: true,
+    channel: 'circles',
+    globalSwitch: 'notifyCircles',
+    circleSwitch: null,
+    circleId: (p) => p.circleId,
+    content: (p) => ({
+      title: `${p.circleName} has a new owner`,
+      body: `The Lamba team made ${p.newOwnerName} the owner. You're still in the circle.`,
+      href: circleHref(p.circleId),
+    }),
+  },
+  circleClosed: {
+    inbox: true,
+    push: true,
+    channel: 'circles',
+    globalSwitch: 'notifyCircles',
+    // The circle is closed when it is sent, so no circle switch can apply.
+    circleSwitch: null,
+    circleId: () => null,
+    content: (p) => ({
+      title: `${p.circleName} was closed`,
+      body: 'The Lamba team closed this circle. Your own streak and history are safe.',
+      href: '/circles',
     }),
   },
   circleEvening: {
@@ -390,6 +452,20 @@ export const NOTIFICATION_KINDS: {
       body: `${p.circleName} · There’s still time before midnight.`,
       href: circleHref(p.circleId),
     }),
+  },
+  campaign: {
+    inbox: true,
+    push: true,
+    // The app has no "news" Android channel yet; `reminders` exists on every phone.
+    channel: 'reminders',
+    globalSwitch: 'notifyAnnouncements',
+    circleSwitch: null,
+    circleId: () => null,
+    // No waiting (window 0): the key makes a second notify for the same campaign and person,
+    // while the first push is still PENDING, merge into it instead of adding a push (the
+    // recipient row's unique (campaign, user) is the main guard).
+    batch: { key: (p) => campaignBatchKey(p.campaignId), windowMs: 0 },
+    content: (p) => ({ title: p.title, body: p.body, href: p.href }),
   },
 };
 

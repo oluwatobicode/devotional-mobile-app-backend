@@ -59,8 +59,8 @@ export interface PushOptions {
   importing: boolean;
 }
 
-/** The daily plan for a user with no Preferences row (the app's default). */
-const DEFAULT_PLAN: Track[] = [Track.BIBLE, Track.PRAYER];
+/** The daily plan for a user with no Preferences row (the app's default). Also used by the engagement job. */
+export const DEFAULT_PLAN: Track[] = [Track.BIBLE, Track.PRAYER];
 
 /**
  * Sync push and pull (backend.md section 3).

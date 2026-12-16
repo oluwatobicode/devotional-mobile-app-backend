@@ -1,5 +1,7 @@
 import { CircleBadge, type Prisma } from '../../generated/prisma/client';
 import { notify } from '../notifications/notifications.service';
+import { deleteCircleWithReports } from '../reports/report-cleanup';
+import { issueInvite, revokeInvite } from './invite-code';
 
 /**
  * Membership changes shared by leaving, removing, joining and account deletion
@@ -94,7 +96,7 @@ export async function departCircle(
 
   const rest = await activeMembers(tx, circleId);
   if (rest.length === 0) {
-    await tx.circle.delete({ where: { id: circleId } });
+    await deleteCircleWithReports(tx, circleId);
     return { left: true, circleDeleted: true, newOwnerId: null };
   }
   if (rest.some((m) => m.badge === CircleBadge.OWNER)) {
@@ -113,6 +115,38 @@ export async function departCircle(
     now,
   });
   return { left: true, circleDeleted: false, newOwnerId: heir.userId };
+}
+
+/**
+ * Takes someone else out of the circle (block 4.5, Phase 4 fix C): their row gets `leftAt`
+ * and loses its badge, the circle's invite code is renewed (the code the removed person
+ * knows stops working at once), and they get a `memberRemoved` inbox item. The caller holds
+ * the circle's row lock and has already decided the removal is allowed (a circle manager in
+ * 4.5, staff in 5.5); never the owner (the circle would have none).
+ */
+export async function removeMemberInTx(
+  tx: Prisma.TransactionClient,
+  args: { circleId: string; memberRowId: string; userId: string; now: Date },
+): Promise<void> {
+  const { circleId, now } = args;
+  await tx.circleMember.update({
+    where: { id: args.memberRowId },
+    data: { leftAt: now, badge: null },
+  });
+  // The code they joined with dies with their place (as if the code was renewed): they
+  // can only come back with a code someone sends them now. Same lock as the removal.
+  await revokeInvite(tx, circleId, now);
+  await issueInvite(tx, circleId, now);
+  const circle = await tx.circle.findUniqueOrThrow({
+    where: { id: circleId },
+    select: { name: true },
+  });
+  await notify(tx, {
+    kind: 'memberRemoved',
+    to: args.userId,
+    params: { circleName: circle.name },
+    now,
+  });
 }
 
 /**
