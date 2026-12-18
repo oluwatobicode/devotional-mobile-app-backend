@@ -1,4 +1,5 @@
 import {
+  adminVerseApproveSchema,
   adminVerseCreateSchema,
   adminVersePatchSchema,
   parseVerseRef,
@@ -69,5 +70,47 @@ describe('verse DTOs', () => {
       adminVersePatchSchema.safeParse({ status: 'APPROVED' }).success,
     ).toBe(false);
     expect(adminVersePatchSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('adminVerseApproveSchema', () => {
+  it('needs the updatedAt the reviewer saw', () => {
+    expect(adminVerseApproveSchema.safeParse(undefined).success).toBe(false);
+    expect(adminVerseApproveSchema.safeParse({}).success).toBe(false);
+    expect(
+      adminVerseApproveSchema.safeParse({ expectedUpdatedAt: 'yesterday' })
+        .success,
+    ).toBe(false);
+    expect(
+      adminVerseApproveSchema.parse({
+        expectedUpdatedAt: '2026-12-16T09:30:00.123+01:00',
+        reviewedBy: ' Pastor Tunde ',
+      }),
+    ).toEqual({
+      expectedUpdatedAt: new Date('2026-12-16T08:30:00.123Z'),
+      reviewedBy: 'Pastor Tunde',
+    });
+  });
+});
+
+describe('NUL in admin verse fields', () => {
+  it('create, patch and approve refuse a NUL in every string field', () => {
+    const base = { ref: 'PHP.4.13', text: 'I can do all things' };
+    for (const body of [
+      { ...base, text: 'I can\u0000do' },
+      { ...base, thought: 'a\u0000b' },
+      { ...base, ref: 'PHP.4.13\u0000' },
+    ]) {
+      expect(adminVerseCreateSchema.safeParse(body).success).toBe(false);
+    }
+    expect(adminVersePatchSchema.safeParse({ text: 'a\u0000' }).success).toBe(
+      false,
+    );
+    expect(
+      adminVerseApproveSchema.safeParse({
+        expectedUpdatedAt: '2026-12-16T08:30:00Z',
+        reviewedBy: 'Pastor\u0000',
+      }).success,
+    ).toBe(false);
   });
 });

@@ -81,6 +81,15 @@ export interface NotificationParams {
     // The recipient's local day (`YYYY-MM-DD`): one evening push per member, circle and day.
     day: string;
   };
+  // personal word of the day, morning of the user's local day (6.3). Push only; no private text
+  wordOfTheDay: {
+    // the user's local day, YYYY-MM-DD: one morning push per day
+    day: string;
+    // display reference, e.g. "Philippians 4:13"
+    ref: string;
+    // the verse's KJV text (scripture, never the user's words)
+    text: string;
+  };
   // staff campaign message; allow-listed app path
   campaign: {
     campaignId: string;
@@ -184,6 +193,23 @@ export const campaignBatchKey = (campaignId: string) =>
 // `PushOutbox.batchKey` of a member's evening summary for one circle on their local day (4.9).
 export const eveningBatchKey = (circleId: string, day: string) =>
   `evening:${circleId}:${day}`;
+
+// `PushOutbox.batchKey` of the morning word push for one local day (6.3).
+export const wordBatchKey = (day: string) => `word:${day}`;
+
+// longest verse text in a push body before it is cut
+export const WORD_PUSH_TEXT_MAX = 110;
+
+// verse text cut on a word boundary for a push body
+export function shortVerseText(text: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= WORD_PUSH_TEXT_MAX) return clean;
+  let cut = clean.slice(0, WORD_PUSH_TEXT_MAX);
+  // never split a surrogate pair (emoji)
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 40 ? cut.slice(0, space) : cut).replace(/[,;:.]$/, '')}…`;
+}
 
 export const NOTIFICATION_KINDS: {
   [K in NotificationKind]: KindDefinition<NotificationParams[K]>;
@@ -411,6 +437,22 @@ export const NOTIFICATION_KINDS: {
       title: `${p.done} of ${p.total} done, your turn`,
       body: `${p.circleName} · There’s still time before midnight.`,
       href: circleHref(p.circleId),
+    }),
+  },
+  wordOfTheDay: {
+    inbox: false,
+    push: true,
+    channel: 'reminders',
+    globalSwitch: 'notifyDailyReminder',
+    circleSwitch: null,
+    circleId: () => null,
+    // window 0: key merges a duplicate pending push for the same day
+    batch: { key: (p) => wordBatchKey(p.day), windowMs: 0 },
+    // never the reason line: it names prayer themes and would show on a lock screen
+    content: (p) => ({
+      title: 'Your word for today',
+      body: `${p.ref} · “${shortVerseText(p.text)}”`,
+      href: '/verse-of-the-day',
     }),
   },
   campaign: {

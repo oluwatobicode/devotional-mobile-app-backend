@@ -1020,15 +1020,17 @@ describe('Admin: content (e2e)', () => {
           themes: ['purity'],
         })
         .expect(201);
-      await editor()
-        .post('/verses', {
-          ref: 'OBA.1.15',
-          text: 'For the day of the LORD is near upon all the heathen.',
-          thought: 'What we do comes back.',
-          themes: ['faith'],
-          seasons: ['advent'],
-        })
-        .expect(201);
+      const day = dataOf<AdminVerse>(
+        await editor()
+          .post('/verses', {
+            ref: 'OBA.1.15',
+            text: 'For the day of the LORD is near upon all the heathen.',
+            thought: 'What we do comes back.',
+            themes: ['faith'],
+            seasons: ['advent'],
+          })
+          .expect(201),
+      );
       const dup = await editor().post('/verses', { ref: 'OBA.1.3', text: 'x' });
       expect([dup.status, codeOf(dup)]).toEqual([409, 'VERSE_EXISTS']);
       const badRef = await editor().post('/verses', {
@@ -1041,20 +1043,50 @@ describe('Admin: content (e2e)', () => {
       ]);
 
       // No thought or theme yet: can't be approved.
-      const incomplete = await editor().post('/verses/OBA.1.3/approve');
+      const incomplete = await editor().post('/verses/OBA.1.3/approve', {
+        expectedUpdatedAt: draft.updatedAt,
+      });
       expect([incomplete.status, codeOf(incomplete)]).toEqual([
         400,
         'VERSE_INCOMPLETE',
       ]);
+      // the updatedAt the reviewer saw is required
+      const noStamp = await editor().post('/verses/OBA.1.3/approve', {});
+      expect([noStamp.status, codeOf(noStamp)]).toEqual([
+        400,
+        'VALIDATION_FAILED',
+      ]);
 
-      await editor()
-        .patch('/verses/OBA.1.3', {
-          thought: 'Pride lies to us first.',
-          themes: ['purity', 'guidance'],
-        })
-        .expect(200);
+      const completed = dataOf<AdminVerse>(
+        await editor()
+          .patch('/verses/OBA.1.3', {
+            thought: 'Pride lies to us first.',
+            themes: ['purity', 'guidance'],
+          })
+          .expect(200),
+      );
+      // the reviewer opened it before that edit: refused, still a draft
+      const stale = await editor().post('/verses/OBA.1.3/approve', {
+        expectedUpdatedAt: draft.updatedAt,
+      });
+      expect([stale.status, codeOf(stale)]).toEqual([409, 'VERSE_CHANGED']);
+      expect(
+        (await prisma.verse.findUniqueOrThrow({ where: { id: 'OBA.1.3' } }))
+          .status,
+      ).toBe('DRAFT');
+      const unknown = await editor().post('/verses/OBA.9.9/approve', {
+        expectedUpdatedAt: draft.updatedAt,
+      });
+      expect([unknown.status, codeOf(unknown)]).toEqual([
+        404,
+        'VERSE_NOT_FOUND',
+      ]);
       const approved = dataOf<AdminVerse>(
-        await editor().post('/verses/OBA.1.3/approve').expect(200),
+        await editor()
+          .post('/verses/OBA.1.3/approve', {
+            expectedUpdatedAt: completed.updatedAt,
+          })
+          .expect(200),
       );
       expect(approved).toMatchObject({
         status: 'APPROVED',
@@ -1063,7 +1095,10 @@ describe('Admin: content (e2e)', () => {
       });
       const byPastor = dataOf<AdminVerse>(
         await editor()
-          .post('/verses/OBA.1.15/approve', { reviewedBy: 'Pastor Tunde' })
+          .post('/verses/OBA.1.15/approve', {
+            expectedUpdatedAt: day.updatedAt,
+            reviewedBy: 'Pastor Tunde',
+          })
           .expect(200),
       );
       expect(byPastor.reviewedBy).toBe('Pastor Tunde');

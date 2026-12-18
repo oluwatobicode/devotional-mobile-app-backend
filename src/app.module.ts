@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { LoggerModule } from 'nestjs-pino';
 import { CommonModule } from './common/common.module';
+import { NoNulPipe } from './common/pipes/no-nul.pipe';
 import { AdminModule } from './modules/admin/admin.module';
 import { AdminCampaignsModule } from './modules/admin/campaigns/admin-campaigns.module';
 import { AdminContentModule } from './modules/admin/content/admin-content.module';
@@ -17,6 +18,7 @@ import { MailModule } from './mail/mail.module';
 import { AppStatusModule } from './modules/app-status/app-status.module';
 import { MaintenanceGuard } from './modules/app-status/maintenance.guard';
 import { AuthModule } from './modules/auth/auth.module';
+import { BibleModule } from './modules/bible/bible.module';
 import { ChallengesModule } from './modules/challenges/challenges.module';
 import { CirclesModule } from './modules/circles/circles.module';
 import { SocialAuthModule } from './modules/auth/social-auth.module';
@@ -29,6 +31,7 @@ import { SermonsModule } from './modules/sermons/sermons.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { RedisModule } from './redis/redis.module';
 import { UsersModule } from './modules/users/users.module';
+import { WordOfTheDayModule } from './modules/word-of-the-day/word-of-the-day.module';
 
 @Module({
   imports: [
@@ -46,6 +49,7 @@ import { UsersModule } from './modules/users/users.module';
     SocialAuthModule,
     UsersModule,
     SermonsModule,
+    BibleModule,
     SyncModule,
     PlansModule,
     ChallengesModule,
@@ -56,9 +60,11 @@ import { UsersModule } from './modules/users/users.module';
     AdminUsersModule,
     ReportsModule,
     AdminCampaignsModule,
+    WordOfTheDayModule,
   ],
   // global guards, in run order: maintenance → session → admin → rate limit
   providers: [
+    { provide: APP_PIPE, useClass: NoNulPipe },
     { provide: APP_GUARD, useClass: MaintenanceGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: AdminGuard },

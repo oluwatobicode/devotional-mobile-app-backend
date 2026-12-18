@@ -145,6 +145,10 @@ export class AdminVersesService {
     req: AppRequest,
   ): Promise<AdminVerse> {
     const current = await this.find(id);
+    // refuse if the reviewer saw an older version (an import or another editor)
+    if (current.updatedAt.getTime() !== body.expectedUpdatedAt.getTime()) {
+      throw new AppException(HttpStatus.CONFLICT, ERROR.VERSE_CHANGED);
+    }
     if (
       !current.text.trim() ||
       !current.thought.trim() ||
@@ -160,14 +164,19 @@ export class AdminVersesService {
       });
       reviewedBy = staff?.name ?? 'Staff';
     }
-    await this.prisma.verse.update({
-      where: { id },
+    // only the row as checked: a change since then is refused, not approved
+    const { count } = await this.prisma.verse.updateMany({
+      where: { id, updatedAt: current.updatedAt },
       data: {
         status: VerseStatus.APPROVED,
         reviewedBy,
         reviewedAt: this.clock(),
       },
     });
+    if (count !== 1) {
+      await this.find(id);
+      throw new AppException(HttpStatus.CONFLICT, ERROR.VERSE_CHANGED);
+    }
     this.audit.summarize(req, {
       status: { from: current.status, to: VerseStatus.APPROVED },
     });

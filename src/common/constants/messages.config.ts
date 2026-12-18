@@ -401,6 +401,10 @@ export const ERROR = {
     message:
       'A verse needs its text, a thought and at least one theme before it can be approved.',
   },
+  VERSE_CHANGED: {
+    code: 'VERSE_CHANGED',
+    message: 'This verse changed since you opened it. Reload and review again.',
+  },
   //  Users and circles (block 5.4)
   ACCOUNT_SUSPENDED: {
     code: 'ACCOUNT_SUSPENDED',
@@ -461,6 +465,29 @@ export const ERROR = {
   CAMPAIGN_TIME_INVALID: {
     code: 'CAMPAIGN_TIME_INVALID',
     message: 'Pick a time in the future, at most 90 days from now.',
+  },
+  //  Bible (block 6.1)
+  BIBLE_UNAVAILABLE: {
+    code: 'BIBLE_UNAVAILABLE',
+    message:
+      'This translation can’t be loaded right now. Please try again, or read the KJV.',
+  },
+  TRANSLATION_NOT_FOUND: {
+    code: 'TRANSLATION_NOT_FOUND',
+    message: 'That Bible translation isn’t available.',
+  },
+  CHAPTER_NOT_FOUND: {
+    code: 'CHAPTER_NOT_FOUND',
+    message: 'That chapter isn’t in this translation.',
+  },
+  //  Word of the day (block 6.3)
+  WORD_NOT_AVAILABLE: {
+    code: 'WORD_NOT_AVAILABLE',
+    message: 'Today’s verse isn’t ready yet. Please check back soon.',
+  },
+  WORD_DATE_OUT_OF_RANGE: {
+    code: 'WORD_DATE_OUT_OF_RANGE',
+    message: 'Ask for yesterday’s, today’s or tomorrow’s verse.',
   },
   INTERNAL: {
     code: 'INTERNAL',

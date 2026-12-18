@@ -23,6 +23,19 @@ const BY_STATUS: Partial<Record<number, ErrorBody>> = {
   [HttpStatus.SERVICE_UNAVAILABLE]: ERROR.UNHEALTHY,
 };
 
+// 5xx codes for expected upstream outages: no sentry, a throttled warning instead
+export const UNREPORTED_CODES: ReadonlySet<string> = new Set([
+  ERROR.BIBLE_UNAVAILABLE.code,
+]);
+// at most one warning per unreported code per minute per process
+export const UNREPORTED_WARN_INTERVAL_MS = 60_000;
+const lastWarnedAt = new Map<string, number>();
+
+// for tests: forget when each code last warned
+export function resetUnreportedWarnings(): void {
+  lastWarnedAt.clear();
+}
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -32,11 +45,26 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const { status, body } = this.toResponse(exception);
 
     if (status >= 500) {
-      this.logger.error(exception);
-      Sentry.captureException(exception);
+      if (UNREPORTED_CODES.has(body.code)) this.warnThrottled(body, exception);
+      else {
+        this.logger.error(exception);
+        Sentry.captureException(exception);
+      }
     }
 
     res.status(status).json({ error: body });
+  }
+
+  private warnThrottled(body: ErrorBody, exception: unknown): void {
+    const now = Date.now();
+    const last = lastWarnedAt.get(body.code);
+    if (last !== undefined && now - last < UNREPORTED_WARN_INTERVAL_MS) return;
+    lastWarnedAt.set(body.code, now);
+    const reason =
+      exception instanceof AppException && exception.reason
+        ? exception.reason
+        : 'no reason given';
+    this.logger.warn(`${body.code}: ${reason}`);
   }
 
   private toResponse(exception: unknown): { status: number; body: ErrorBody } {

@@ -1,6 +1,13 @@
-import { Logger, type ArgumentsHost } from '@nestjs/common';
+import { HttpStatus, Logger, type ArgumentsHost } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import { HttpExceptionFilter } from './http-exception.filter';
+import { ERROR } from '../constants/messages.config';
+import { AppException } from '../errors/app.exception';
+import {
+  HttpExceptionFilter,
+  resetUnreportedWarnings,
+  UNREPORTED_CODES,
+  UNREPORTED_WARN_INTERVAL_MS,
+} from './http-exception.filter';
 
 jest.mock('@sentry/nestjs', () => ({ captureException: jest.fn() }));
 
@@ -83,5 +90,76 @@ describe('HttpExceptionFilter: errors that aren’t HttpExceptions', () => {
       expect(respond(exception).status).toBe(500);
     }
     expect(Sentry.captureException).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('HttpExceptionFilter: unreported codes', () => {
+  let error: jest.SpyInstance;
+  let warn: jest.SpyInstance;
+  let now: jest.SpyInstance;
+  const unavailable = (reason?: string) =>
+    new AppException(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      ERROR.BIBLE_UNAVAILABLE,
+      reason,
+    );
+
+  beforeEach(() => {
+    resetUnreportedWarnings();
+    (Sentry.captureException as jest.Mock).mockClear();
+    error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('BIBLE_UNAVAILABLE is in the set', () => {
+    expect(UNREPORTED_CODES.has('BIBLE_UNAVAILABLE')).toBe(true);
+  });
+
+  it('BIBLE_UNAVAILABLE keeps its 503 but isn’t sent to sentry or logged as an error', () => {
+    const { status, body } = respond(
+      unavailable('YouVersion bibles failed (HTTP 502)'),
+    );
+    expect(status).toBe(503);
+    expect(body).toEqual({ error: ERROR.BIBLE_UNAVAILABLE });
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      'BIBLE_UNAVAILABLE: YouVersion bibles failed (HTTP 502)',
+    );
+  });
+
+  it('warns at most once a minute, with the latest reason after that', () => {
+    respond(unavailable('YouVersion a failed (timeout)'));
+    now.mockReturnValue(1_000_000 + UNREPORTED_WARN_INTERVAL_MS - 1);
+    respond(unavailable('YouVersion b failed (HTTP 503)'));
+    respond(unavailable());
+    expect(warn).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1_000_000 + UNREPORTED_WARN_INTERVAL_MS);
+    respond(unavailable('YouVersion c sent an unexpected shape'));
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenLastCalledWith(
+      'BIBLE_UNAVAILABLE: YouVersion c sent an unexpected shape',
+    );
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it('no reason → a generic line', () => {
+    respond(unavailable());
+    expect(warn).toHaveBeenCalledWith('BIBLE_UNAVAILABLE: no reason given');
+  });
+
+  it('other 5xx are still logged and sent to sentry', () => {
+    respond(new AppException(HttpStatus.SERVICE_UNAVAILABLE, ERROR.UNHEALTHY));
+    respond(new AppException(HttpStatus.INTERNAL_SERVER_ERROR, ERROR.INTERNAL));
+    respond(new Error('boom'));
+    expect(Sentry.captureException).toHaveBeenCalledTimes(3);
+    expect(error).toHaveBeenCalledTimes(3);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

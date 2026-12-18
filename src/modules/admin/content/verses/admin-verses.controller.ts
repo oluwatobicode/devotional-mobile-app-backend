@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBody,
   ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOperation,
@@ -103,11 +104,30 @@ export class AdminVersesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Approve a verse for the word of the day (`reviewedBy`: the reviewing pastor; default the staff member)',
+      'Approve a verse for the word of the day. `expectedUpdatedAt` (required): the verse’s `updatedAt` as the reviewer saw it. `reviewedBy`: the reviewing pastor; default the staff member.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['expectedUpdatedAt'],
+      properties: {
+        expectedUpdatedAt: {
+          type: 'string',
+          format: 'date-time',
+          example: '2026-12-16T09:30:00.000Z',
+        },
+        reviewedBy: { type: 'string', example: 'Pastor Tunde' },
+      },
+    },
   })
   @ApiNotFoundResponse({ description: 'VERSE_NOT_FOUND' })
   @ApiBadRequestResponse({
-    description: 'VERSE_INCOMPLETE: needs text, a thought and a theme',
+    description:
+      'VERSE_INCOMPLETE: needs text, a thought and a theme; VALIDATION_FAILED: no expectedUpdatedAt',
+  })
+  @ApiConflictResponse({
+    description:
+      'VERSE_CHANGED: the verse changed since the reviewer opened it',
   })
   approve(
     @Param('id') id: string,

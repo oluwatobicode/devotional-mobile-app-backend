@@ -855,15 +855,16 @@ model UserThemeScore {
 }
 
 model WordOfTheDay {
-  userId    String
-  localDate DateTime   @db.Date
-  verseId   String
-  reason    String? // null for the shared list
-  source    WordSource
-  signals   Json // what made it win, for debugging and tuning
-  createdAt DateTime   @default(now())
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  verse     Verse      @relation(fields: [verseId], references: [id])
+  userId       String
+  localDate    DateTime   @db.Date
+  verseId      String
+  reason       String? // null for the shared list
+  source       WordSource
+  signals      Json // what made it win, for debugging and tuning
+  createdAt    DateTime   @default(now())
+  pushQueuedAt DateTime? // morning push queued (block 6.3); set once, so the push goes at most once a day
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verse        Verse      @relation(fields: [verseId], references: [id])
 
   @@id([userId, localDate])
   @@index([userId, verseId])
@@ -878,6 +879,7 @@ model VerseFeedback {
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   verse     Verse             @relation(fields: [verseId], references: [id])
 
+  @@unique([userId, verseId, kind]) // a repeat refreshes createdAt instead of adding weight (block 6.3)
   @@index([userId, createdAt])
 }
 

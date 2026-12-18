@@ -90,8 +90,7 @@ lamba-api
     ├── jobs/                         BullMQ queues and schedules
     │   ├── sermon-sync.job.ts        weekly (admin can run it now)
     │   ├── push.queue.ts / push.job.ts  sends PushOutbox rows every 5 s, reads Expo receipts every 5 min
-    │   ├── word-of-the-day.job.ts    hourly, users at local 02:00
-    │   ├── theme-scores.ts           recomputes UserThemeScore, inside word-of-the-day
+    │   ├── word-of-the-day.queue.ts / .job.ts  hourly (minute 1 UTC), users at local 02:00; the work is in modules/word-of-the-day
     │   ├── circle-evening.queue.ts / .job.ts  hourly (minute 1 UTC); the work is in modules/circles/evening
     │   ├── engagement.queue.ts / .job.ts / .cli.ts  daily 03:00 WAT; the work is in modules/engagement
     │   ├── campaign-sender.queue.ts / .job.ts  every 10 s (+ "send now"); the work is in modules/campaigns (5.6)
@@ -156,11 +155,14 @@ lamba-api
         │   ├── push-sender.service.ts    the worker's sender: claim, switches, retries, receipts
         │   └── expo-push.provider.ts     the only file that talks to Expo push
         ├── word-of-the-day/
-        │   ├── word.controller.ts    GET /me/word-of-the-day, POST …/feedback
-        │   ├── word.service.ts
+        │   ├── word-of-the-day.controller.ts  GET /me/word-of-the-day, POST …/feedback
+        │   ├── word-of-the-day.service.ts     loads signals, saves the day's word (UserThemeScore too)
+        │   ├── word-morning.service.ts        the hourly job: words at 02:00 local, morning push
         │   ├── theme-profile.ts      signals → theme scores (7-day half-life)
-        │   ├── scorer.ts             scores verses, picks from the top 5
+        │   ├── scorer.ts             scores verses (themes, reading, season, moment, repeat)
+        │   ├── picker.ts             seeded pick from the top 5; the shared daily list
         │   ├── reasons.ts            the "why this verse" line
+        │   ├── theme-sources.ts      book / sermon topic / challenge → themes, sections, seasons
         │   └── theme-classifier.ts   prayer point → themes, at save time
         ├── app-status/               GET /app-status (no auth)
         ├── reports/                  POST /reports from the app; admin/: /v1/admin/reports list, detail, act, dismiss (5.5)
@@ -178,6 +180,7 @@ lamba-api
         │   │   ├── challenges/               create, edit, feature
         │   │   ├── plans/                    create, edit, reorder, hide / unhide, delete (never one with progress)
         │   │   ├── verses/                   verse library: list, create, edit, approve, stats
+        │   │   │   └── import/                   npm run verses:import: CSV → DRAFT verses (6.2)
         │   │   ├── settings/                 app status (GET any staff, PUT super admin)
         │   │   ├── engagement/               POST /admin/engagement/run (super admin)
         │   │   └── admin-page.ts, run-now.ts cursor pages; fixed-id "run now" jobs
@@ -416,11 +419,12 @@ Goal: everyone gets a verse picked for them, and the API is ready for launch.
 
 **6.2 Verse library content** — needs: 5.3
 
+- [x] CSV import as `DRAFT` (`npm run verses:import`; never overwrites a reviewed verse)
 - [ ] 2,000–5,000 verses with themes and thoughts, reviewed by a pastor
 
 **6.3 Personal word of the day** — needs: 3.4, 4.3, 6.2
 
-- [ ] Theme profile, scoring, reasons, nightly per time zone, feedback; shared list as fallback
+- [x] Theme profile, scoring, reasons, hourly job at 02:00 local with a morning push, feedback; shared list as fallback (`GET /v1/me/word-of-the-day`)
 
 **6.4 Hardening** — needs: everything above
 
@@ -497,12 +501,29 @@ The Google and Apple settings are optional in development and tests: without the
 | `npm run sermons:sync`     | Build, then sync sermons from YouTube once (needs `YOUTUBE_API_KEY`) |
 | `npm run engagement:run`   | Build, then recompute `UserEngagement` for every user once           |
 | `npm run admin:create`     | Build, then make an account staff (first `SUPER_ADMIN`): see below   |
+| `npm run verses:import`    | Build, then import verses from a CSV as `DRAFT`: see below           |
 | `npm run typecheck`        | Type check without building                                          |
 | `npm run lint:check`       | ESLint without fixing (what CI runs)                                 |
 | `npm run lint`             | ESLint                                                               |
 | `npm test`                 | Unit tests                                                           |
 | `npm run test:e2e`         | End-to-end tests                                                     |
 | `npx prisma studio`        | Browse the database                                                  |
+
+### Verse library import (`npm run verses:import`)
+
+Loads verses from a CSV into the library as `DRAFT`; pastors review and approve them in the admin panel.
+
+```bash
+npm run verses:import -- --file prisma/data/verses.example.csv --dry-run   # check, write nothing
+npm run verses:import -- --file prisma/data/verses.example.csv
+npm run verses:import -- --file verses.csv --allow-partial                 # write the valid rows anyway
+```
+
+- Header row `ref,text,thought,themes,seasons` (any order and case; `ref` and `text` required). Standard CSV: put a field in double quotes when it has commas, quotes (`""`) or line breaks. UTF-8, a BOM is fine.
+- `ref`: `John 3:16`, `Psalm 23:1-3`, `1 Cor 13:4-7`, `Phil 4:6–7` or USFM `JHN.3.16`. One chapter per verse; ambiguous short forms (`Jo`) are refused.
+- `themes`, `seasons`: separated by `|` (or `;`). Themes from `src/types/themes.ts`; seasons `advent`, `easter`, `new-year`. Same limits as the admin API (text 2,000, thought 600, up to 6 themes).
+- Re-running is safe: a new reference is created, a `DRAFT` with the same reference is updated, an `APPROVED` or `RETIRED` verse is **skipped and never overwritten**. A reference in the file twice is an invalid row.
+- If any row is invalid nothing is written (exit code 1) unless `--allow-partial`. The report lists created, updated, unchanged, skipped and invalid rows with their line numbers, then one summary line.
 
 ### Staff accounts (`npm run admin:create`)
 

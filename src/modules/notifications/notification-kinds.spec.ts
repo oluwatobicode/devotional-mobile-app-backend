@@ -3,6 +3,8 @@ import {
   avatarOf,
   namesWithOthers,
   NOTIFICATION_KINDS,
+  shortVerseText,
+  WORD_PUSH_TEXT_MAX,
 } from './notification-kinds';
 import { skipReason } from './push-switches';
 
@@ -180,6 +182,38 @@ describe('notification kinds', () => {
   it('gives a person the same avatar colour every time, from the app’s colours', () => {
     expect(avatarOf(bisi)).toEqual(avatarOf({ ...bisi, name: 'bisi' }));
     expect(AVATAR_COLORS).toContain(avatarOf(bisi).color);
+  });
+
+  it('word of the day (6.3): verse ref and text, reminders switch, push only, batched per day', () => {
+    const def = NOTIFICATION_KINDS.wordOfTheDay;
+    expect(def).toMatchObject({
+      inbox: false,
+      push: true,
+      channel: 'reminders',
+      globalSwitch: 'notifyDailyReminder',
+      circleSwitch: null,
+    });
+    const params = {
+      day: '2026-12-16',
+      ref: 'Philippians 4:13',
+      text: 'I can do all things through Christ which strengtheneth me.',
+    };
+    expect(def.content(params, [])).toEqual({
+      title: 'Your word for today',
+      body: 'Philippians 4:13 · “I can do all things through Christ which strengtheneth me.”',
+      href: '/verse-of-the-day',
+    });
+    expect(def.batch?.key(params)).toBe('word:2026-12-16');
+  });
+
+  it('long verse text is cut on a word boundary', () => {
+    const long =
+      'Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.';
+    const short = shortVerseText(long);
+    expect(short.length).toBeLessThanOrEqual(WORD_PUSH_TEXT_MAX + 1);
+    expect(short.endsWith('…')).toBe(true);
+    expect(long.startsWith(short.slice(0, -1))).toBe(true);
+    expect(shortVerseText('  Jesus   wept. ')).toBe('Jesus wept.');
   });
 
   it('every kind with a push names a channel the app creates', () => {

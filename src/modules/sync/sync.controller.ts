@@ -84,7 +84,9 @@ export class SyncController {
   })
   push(
     @CurrentUser() auth: AuthContext,
-    @Body(new ZodValidationPipe(pushBodySchema)) body: PushBody,
+    // NUL allowed here: one bad change must not block the phone's whole outbox
+    @Body(new ZodValidationPipe(pushBodySchema, { allowNul: true }))
+    body: PushBody,
     @Headers(SYNC_IMPORT_HEADER) importHeader: string | undefined,
   ): Promise<PushResult> {
     // Nest doesn't run pipes on @Headers, so the header is checked here.

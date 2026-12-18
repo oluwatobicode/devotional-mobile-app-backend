@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { containsNul } from '../../../common/utils/no-nul';
 
 // Items per page of the content lists (block 5.3).
 export const ADMIN_PAGE_DEFAULT = 50;
@@ -24,7 +25,8 @@ export function cursorField<T extends z.ZodType>(shape: T) {
         decoded = undefined;
       }
       const parsed = shape.safeParse(decoded);
-      if (!parsed.success) {
+      // a NUL decoded from the cursor would reach postgres
+      if (!parsed.success || containsNul(decoded)) {
         ctx.addIssue({ code: 'custom', message: CURSOR_MESSAGE });
         return z.NEVER;
       }

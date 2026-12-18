@@ -24,6 +24,8 @@ export interface NotifyInput<K extends NotificationKind> {
   now?: Date;
   // only one channel: inbox or push; default both
   only?: 'inbox' | 'push';
+  // when the push may go (a morning push queued at night); default now + the batch window
+  sendAfter?: Date;
 }
 
 // What happened for one recipient.
@@ -153,9 +155,9 @@ export async function notify<K extends NotificationKind>(
             actors,
           } satisfies StoredParams),
           batchKey: batchKey ?? null,
-          sendAfter: new Date(
-            now.getTime() + (batchKey ? def.batch!.windowMs : 0),
-          ),
+          sendAfter:
+            input.sendAfter ??
+            new Date(now.getTime() + (batchKey ? def.batch!.windowMs : 0)),
           createdAt: now,
         },
         select: { id: true },

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { safeString } from '../../../../common/utils/no-nul';
 import { THEME_IDS, type Theme } from '../../../../types/themes';
 import { cursorField, limitField, searchField } from '../admin-page';
 
@@ -37,13 +38,11 @@ export function parseVerseRef(raw: string): VerseRef | null {
   };
 }
 
-const text = z
-  .string()
+const text = safeString()
   .trim()
   .min(1, 'Please add the verse text.')
   .max(2000, 'Verse text can be up to 2,000 characters.');
-const thought = z
-  .string()
+const thought = safeString()
   .trim()
   .max(600, 'A thought can be up to 600 characters.');
 const themes = z
@@ -66,7 +65,7 @@ const seasons = z
 // `POST /v1/admin/verses`: a new verse, as `DRAFT`.
 export const adminVerseCreateSchema = z
   .object({
-    ref: z.string().transform((raw, ctx) => {
+    ref: safeString().transform((raw, ctx) => {
       const ref = parseVerseRef(raw);
       if (!ref) {
         ctx.addIssue({
@@ -104,13 +103,18 @@ export const adminVersePatchSchema = z
   });
 export type AdminVersePatch = z.output<typeof adminVersePatchSchema>;
 
-// approve verse; reviewedBy defaults to the staff member's name
+// approve verse: the updatedAt the reviewer saw; reviewedBy defaults to staff name
 export const adminVerseApproveSchema = z.preprocess(
-  (body) => body ?? {}, // no body at all is fine
+  (body) => body ?? {},
   z
     .object({
-      reviewedBy: z
-        .string()
+      expectedUpdatedAt: z.iso
+        .datetime({
+          offset: true,
+          error: 'Send the verse’s updatedAt as you saw it (an ISO time).',
+        })
+        .transform((s) => new Date(s)),
+      reviewedBy: safeString()
         .trim()
         .min(1)
         .max(120, 'A name can be up to 120 characters.')
@@ -124,8 +128,7 @@ export type AdminVerseApprove = z.output<typeof adminVerseApproveSchema>;
 export const adminVerseListSchema = z.object({
   status: z.enum(['DRAFT', 'APPROVED', 'RETIRED']).optional(),
   theme: z.enum(THEME_IDS as [Theme, ...Theme[]]).optional(),
-  book: z
-    .string()
+  book: safeString()
     .regex(/^[1-3A-Za-z][A-Za-z0-9]{2}$/, 'Books are USFM codes, like JHN.')
     .transform((b) => b.toUpperCase())
     .optional(),
