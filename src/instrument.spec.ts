@@ -25,3 +25,30 @@ describe('Sentry data collection (instrument.ts)', () => {
     });
   });
 });
+
+describe('Sentry Prisma redaction (instrument.ts)', () => {
+  it('drops the text of Prisma errors and keeps other errors', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { redactPrismaEvent } = require('./instrument') as {
+      redactPrismaEvent: (e: Sentry.ErrorEvent) => Sentry.ErrorEvent;
+    };
+    const event = redactPrismaEvent({
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type: 'PrismaClientValidationError',
+            value: 'email: "ada@example.com"',
+          },
+          { type: 'DriverAdapterError', value: 'ada@example.com' },
+          { type: 'TypeError', value: 'x is undefined' },
+        ],
+      },
+    });
+    const values = event.exception!.values!;
+    expect(values[0].value).toBe('(message redacted)');
+    expect(values[1].value).toBe('(message redacted)');
+    expect(values[2].value).toBe('x is undefined');
+    expect(JSON.stringify(event)).not.toContain('ada@example.com');
+  });
+});

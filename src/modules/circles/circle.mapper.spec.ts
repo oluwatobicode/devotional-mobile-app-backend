@@ -226,11 +226,15 @@ describe('ownership handover order', () => {
 });
 
 describe('invite codes', () => {
-  it('makes LAMBA- + 4 of the app’s letters (no 0 O 1 I L)', () => {
+  it('makes LAMBA-XXXX-XXXX from 8 of the app’s letters (no 0 O 1 I L)', () => {
+    const seen = new Set<string>();
     for (let i = 0; i < 200; i++) {
       const code = makeInviteCode();
-      expect(code).toMatch(/^LAMBA-[A-HJKMNP-Z2-9]{4}$/);
+      expect(code).toMatch(/^LAMBA-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+      expect(normalizeInviteCode(code)).toBe(code);
+      seen.add(code);
     }
+    expect(seen.size).toBe(200);
     expect(INVITE_CODE_LETTERS).not.toMatch(/[01OIL]/);
     expect(INVITE_CODE_LETTERS).toHaveLength(31);
   });
@@ -251,8 +255,24 @@ describe('invite codes', () => {
       'LAMBA-7Q2',
       'LAMBA-7Q2KX',
       'LAMBA-0OIL',
+      'LAMBA-7Q2K-M4X',
+      'LAMBA-7Q2K-M4XPA',
+      'LAMBA-7Q2K-M4X0',
     ]) {
       expect(normalizeInviteCode(input)).toBeNull();
+    }
+  });
+
+  it('normalises 8-character codes to LAMBA-XXXX-XXXX however they are typed', () => {
+    for (const input of [
+      'LAMBA-7Q2K-M4XP',
+      'lamba-7q2k-m4xp',
+      'LAMBA-7Q2KM4XP',
+      'LAMBA7Q2KM4XP',
+      ' 7q2k m4xp ',
+      '7Q2K-M4XP',
+    ]) {
+      expect(normalizeInviteCode(input)).toBe('LAMBA-7Q2K-M4XP');
     }
   });
 });

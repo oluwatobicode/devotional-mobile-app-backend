@@ -318,7 +318,7 @@ export class CircleDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    example: 'LAMBA-7Q2K',
+    example: 'LAMBA-7Q2K-M4XP',
     description:
       'The live invite code, shown to every member; null when it expired (an owner or admin renews it)',
   })
@@ -422,7 +422,7 @@ export class InvitePreviewDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ example: 'LAMBA-7Q2K' })
+  @ApiProperty({ example: 'LAMBA-7Q2K-M4XP' })
   code!: string;
 
   @ApiProperty({ example: 'Adeyemi family' })

@@ -1,6 +1,6 @@
 import type { LocalDate } from '../../common/utils/dates';
 import type { StreakProgress } from '../sync/streak';
-import { pickFromTop, pickSeed, rankVerses, sharedListPick } from './picker';
+import { pickFromTop, pickSeed, sharedListPick, topVerses } from './picker';
 import { reasonFacts, reasonText } from './reasons';
 import { detectMoment, type ScorableVerse, weighted } from './scorer';
 import {
@@ -91,7 +91,7 @@ export function computeWord(input: WordInput): WordChoice | null {
     moment,
     lastShown,
   };
-  const ranked = rankVerses(input.verses, ctx);
+  const ranked = topVerses(input.verses, ctx);
   const winner = pickFromTop(ranked, pickSeed(input.userId, input.date))!;
   const facts = reasonFacts(winner, ctx);
   if (!facts) return shared('noSignals', profile);

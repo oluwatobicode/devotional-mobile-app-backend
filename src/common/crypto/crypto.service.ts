@@ -1,20 +1,12 @@
-import {
-  HttpStatus,
-  Inject,
-  Injectable,
-  Logger,
-  Optional,
-} from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ERROR } from '../constants/messages.config';
 import { AppException } from '../errors/app.exception';
 import {
   Bytes,
-  DecryptionError,
   DETACHED_KEY_AAD,
   generateDataKey,
-  LEGACY_DEK_AAD,
   userDekAad,
 } from './aes-gcm';
 import { envKeyring, unwrapKey, wrapKey } from './master-key';
@@ -45,7 +37,6 @@ interface CachedKey {
 // per-user encryption; unwrapped keys stay in memory only, forget() on delete
 @Injectable()
 export class CryptoService {
-  private readonly logger = new Logger(CryptoService.name);
   private readonly cache = new Map<string, CachedKey>();
   private readonly loading = new Map<string, Promise<UserKey>>();
   private readonly keyring: MasterKeyring;
@@ -165,50 +156,10 @@ export class CryptoService {
     if (!user) {
       throw new AppException(HttpStatus.UNAUTHORIZED, ERROR.ACCOUNT_NOT_FOUND);
     }
-    try {
-      return new UserKey(
-        unwrapKey(user.dekWrapped, userDekAad(userId), this.keyring),
-      );
-    } catch (err) {
-      if (!(err instanceof DecryptionError)) throw err;
-      // Maybe a key wrapped before keys were bound to their user (dev data).
-      const dek = this.unwrapLegacy(user.dekWrapped);
-      if (!dek) throw err;
-      await this.rewrap(userId, user.dekWrapped, dek);
-      return new UserKey(dek);
-    }
-  }
-
-  // unwrap with the old unbound v1 aad, or null; remove once none remain
-  private unwrapLegacy(wrapped: Uint8Array): Buffer | null {
-    try {
-      return unwrapKey(wrapped, LEGACY_DEK_AAD, this.keyring);
-    } catch {
-      return null;
-    }
-  }
-
-  // Rewraps a legacy key for its user. Best effort: it's read either way.
-  private async rewrap(
-    userId: string,
-    old: Uint8Array,
-    dek: Buffer,
-  ): Promise<void> {
-    try {
-      // Only if the row still holds the key just read.
-      await this.prisma.user.updateMany({
-        where: { id: userId, dekWrapped: { equals: Uint8Array.from(old) } },
-        data: {
-          dekWrapped: Uint8Array.from(
-            wrapKey(dek, userDekAad(userId), this.keyring),
-          ),
-        },
-      });
-    } catch (err) {
-      this.logger.warn(
-        `Data key of user ${userId} not rewrapped: ${err instanceof Error ? err.name : 'unknown error'}`,
-      );
-    }
+    // bound to the user only (the unbound v1 fallback was removed in block 6.4)
+    return new UserKey(
+      unwrapKey(user.dekWrapped, userDekAad(userId), this.keyring),
+    );
   }
 
   private remember(userId: string, key: UserKey): void {

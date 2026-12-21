@@ -8,7 +8,7 @@ import type { Testimony, TestimonyPage } from '../../../types/circle.types';
 import { ReportTarget } from '../../../generated/prisma/enums';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { deleteReportsAbout } from '../../reports/report-cleanup';
-import { lockReportTarget } from '../../reports/report-rules';
+import { lockReportTarget, openReporters } from '../../reports/report-rules';
 import type { CircleMembership } from '../guards/circle-member.guard';
 import { assertCanRemove, memberInTx, otherMembers } from '../shared-access';
 import {
@@ -94,21 +94,34 @@ export class TestimoniesService {
     );
 
     const { id, created } = await this.prisma.$transaction(async (tx) => {
+      const pointKey = input.pointId
+        ? { circleId, userId, pointId: input.pointId }
+        : null;
+      // a rewrite takes the item's report lock first (report → circle order)
+      const seen = pointKey
+        ? await tx.testimony.findUnique({
+            where: { circleId_userId_pointId: pointKey },
+            select: { id: true },
+          })
+        : null;
+      if (seen) await lockReportTarget(tx, ReportTarget.TESTIMONY, seen.id);
       const me = await memberInTx(tx, circleId, userId);
-      if (input.pointId) {
+      if (pointKey) {
         // One testimony per (author, point): two requests at once queue here.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`testimony:${circleId}:${userId}:${input.pointId}`}))`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`testimony:${circleId}:${userId}:${pointKey.pointId}`}))`;
         const existing = await tx.testimony.findUnique({
-          where: {
-            circleId_userId_pointId: {
-              circleId,
-              userId,
-              pointId: input.pointId,
-            },
-          },
-          select: { id: true },
+          where: { circleId_userId_pointId: pointKey },
+          select: { id: true, hiddenAt: true },
         });
+        // made by a parallel request after the first read: too new to be reported yet
         if (existing) {
+          // hidden or reported: the moderator must judge the words that were reported
+          if (
+            existing.hiddenAt ||
+            (await openReporters(tx, ReportTarget.TESTIMONY, existing.id)) > 0
+          ) {
+            throw new AppException(HttpStatus.CONFLICT, ERROR.TESTIMONY_LOCKED);
+          }
           await tx.testimony.update({
             where: { id: existing.id },
             data: { answeredEnc, textEnc },

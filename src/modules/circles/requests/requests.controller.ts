@@ -46,7 +46,10 @@ import {
   sharedPageQuerySchema,
   type SharedPageQuery,
 } from '../shared-text';
-import { SHARED_POST_RATE_LIMIT } from '../testimonies/testimonies.controller';
+import {
+  REACTION_RATE_LIMIT,
+  SHARED_POST_RATE_LIMIT,
+} from '../testimonies/testimonies.controller';
 import {
   createRequestSchema,
   CreateRequestBodyDto,
@@ -133,6 +136,8 @@ export class RequestsController {
   @Post(':requestId/prayers')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
+  @Throttle(REACTION_RATE_LIMIT)
+  @ApiTooManyRequestsResponse({ description: 'RATE_LIMITED (60 an hour)' })
   @ApiOperation({
     summary:
       '"I prayed for this": once a day per member, on your own calendar (again the same day changes nothing). Never ticks Prayer. Returns the request. Needs an Idempotency-Key.',

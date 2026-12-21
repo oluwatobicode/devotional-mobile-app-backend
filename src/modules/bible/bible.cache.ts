@@ -1,10 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  AppException,
+  type ErrorBody,
+} from '../../common/errors/app.exception';
 import { withTimeout } from '../../common/utils/timeout';
 import { RedisService } from '../../redis/redis.service';
 
 // redis cache for youversion answers; any redis error is a miss
 
 const REDIS_TIMEOUT_MS = 500;
+// an upstream 404 is remembered this long, so made-up ids don't spend the quota
+export const NOT_FOUND_CACHE_SECONDS = 10 * 60;
+// where a 404 for `key` is remembered
+export const notFoundKey = (key: string): string => `${key}:404`;
 
 export interface Cached<T> {
   value: T;
@@ -70,7 +78,18 @@ export class BibleCache {
   ): Promise<Cached<T>> {
     const hit = await this.get<T>(key);
     if (hit) return hit;
-    const fresh = await load();
+    const miss = await this.get<ErrorBody>(notFoundKey(key));
+    if (miss) throw new AppException(HttpStatus.NOT_FOUND, miss.value);
+    let fresh: { data: T; ttlSeconds: number };
+    try {
+      fresh = await load();
+    } catch (err) {
+      // only a 404 is kept, briefly; outages and other errors never are
+      if (err instanceof AppException && err.getStatus() === 404) {
+        await this.set(notFoundKey(key), err.error, NOT_FOUND_CACHE_SECONDS);
+      }
+      throw err;
+    }
     const ttlSeconds = Math.max(0, Math.min(fresh.ttlSeconds, maxSeconds));
     await this.set(key, fresh.data, ttlSeconds);
     return { value: fresh.data, ttlSeconds };

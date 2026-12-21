@@ -34,10 +34,22 @@ const SOCIAL_SIGN_IN_KEYS = [
 
 export const envSchema = z
   .object({
-    NODE_ENV: z
-      .enum(['development', 'test', 'production'])
-      .default('development'),
+    // Required: a missing NODE_ENV must never mean development in production
+    NODE_ENV: z.enum(['development', 'test', 'production'], {
+      error: 'must be development, test or production',
+    }),
     PORT: z.coerce.number().int().positive().default(3000),
+    // Interface to listen on; defaults to loopback in production (see listenHost)
+    HOST: optional(z.string().min(1)),
+
+    // Prisma pool size per process (API 15, worker 8 by default)
+    DATABASE_POOL_MAX: optional(z.coerce.number().int().min(1).max(100)),
+    WORKER_DATABASE_POOL_MAX: optional(z.coerce.number().int().min(1).max(100)),
+    // How long a query waits for a pool connection (or a new one to open) before 503
+    DATABASE_CONNECT_TIMEOUT_MS: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.coerce.number().int().min(100).max(60_000).default(10_000),
+    ),
 
     DATABASE_URL: z.url(),
     REDIS_URL: z.url(),
@@ -112,7 +124,64 @@ export const envSchema = z
         message: 'is required in production',
       });
     }
+    if (env.NODE_ENV === 'production') {
+      for (const issue of productionSecretIssues(env)) ctx.addIssue(issue);
+    }
   });
+
+// The fake secrets in .github/workflows/ci.yml: public, so never valid in production
+export const CI_JWT_SECRET = 'ci-only-fake-jwt-secret-not-a-real-secret-0000';
+export const CI_ENCRYPTION_MASTER_KEY =
+  'Y2ktb25seS1mYWtlLW1hc3Rlci1rZXktMzJieXRlcyE=';
+// The dev Postgres password in docker-compose.yml and .env.example
+export const DEV_POSTGRES_PASSWORD = 'lamba';
+
+type SecretIssue = { code: 'custom'; path: string[]; message: string };
+
+// production refuses known public secrets, the dev db password and a Redis without one
+export function productionSecretIssues(env: {
+  JWT_SECRET: string;
+  ENCRYPTION_MASTER_KEY: string;
+  DATABASE_URL: string;
+  REDIS_URL: string;
+}): SecretIssue[] {
+  const issues: SecretIssue[] = [];
+  const add = (key: string, message: string) =>
+    issues.push({ code: 'custom', path: [key], message });
+  if (env.JWT_SECRET === CI_JWT_SECRET || /ci-only/i.test(env.JWT_SECRET)) {
+    add('JWT_SECRET', 'is the public CI value; generate a fresh one');
+  }
+  const masterKeyText = Buffer.from(
+    env.ENCRYPTION_MASTER_KEY,
+    'base64',
+  ).toString('latin1');
+  if (
+    env.ENCRYPTION_MASTER_KEY === CI_ENCRYPTION_MASTER_KEY ||
+    /ci-only/i.test(masterKeyText)
+  ) {
+    add(
+      'ENCRYPTION_MASTER_KEY',
+      'is the public CI value; generate a fresh one',
+    );
+  }
+  const db = safeUrl(env.DATABASE_URL);
+  if (db && decodeURIComponent(db.password) === DEV_POSTGRES_PASSWORD) {
+    add('DATABASE_URL', 'uses the dev password "lamba"; set a strong one');
+  }
+  const redis = safeUrl(env.REDIS_URL);
+  if (redis && !redis.password) {
+    add('REDIS_URL', 'has no password; use redis://:<password>@host:6379');
+  }
+  return issues;
+}
+
+function safeUrl(value: string): URL | null {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
 
 export type Env = z.infer<typeof envSchema>;
 
@@ -134,3 +203,36 @@ export function validateEnv(raw: NodeJS.ProcessEnv): Env {
 export const env: Env = validateEnv(process.env);
 
 export const isProduction = env.NODE_ENV === 'production';
+
+// API listen address: HOST, else loopback in production (nginx in front), else every interface
+export function listenHost(config: Pick<Env, 'HOST' | 'NODE_ENV'>): string {
+  if (config.HOST) return config.HOST;
+  return config.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0';
+}
+
+// True for 127.0.0.0/8, ::1 and localhost
+export function isLoopbackHost(host: string): boolean {
+  return (
+    host === 'localhost' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    /^127(?:\.\d{1,3}){3}$/.test(host)
+  );
+}
+
+// Default pool sizes; DATABASE_POOL_MAX / WORKER_DATABASE_POOL_MAX override them
+export const DEFAULT_DATABASE_POOL_MAX = { api: 15, worker: 8 } as const;
+
+export type ProcessRole = keyof typeof DEFAULT_DATABASE_POOL_MAX;
+
+// pool size for this process role
+export function databasePoolMax(
+  config: Pick<Env, 'DATABASE_POOL_MAX' | 'WORKER_DATABASE_POOL_MAX'>,
+  role: ProcessRole,
+): number {
+  const override =
+    role === 'worker'
+      ? config.WORKER_DATABASE_POOL_MAX
+      : config.DATABASE_POOL_MAX;
+  return override ?? DEFAULT_DATABASE_POOL_MAX[role];
+}

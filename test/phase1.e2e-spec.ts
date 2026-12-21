@@ -18,7 +18,10 @@ import {
 import { SermonSyncModule } from '../src/modules/sermons/sermon-sync.module';
 import { SermonSyncService } from '../src/modules/sermons/sermon-sync.service';
 import { todaysSermonIndex } from '../src/modules/sermons/todays-sermon';
-import { TODAY_SERMON_SETTING } from '../src/modules/sermons/sermons.service';
+import {
+  invalidateSermonListCache,
+  TODAY_SERMON_SETTING,
+} from '../src/modules/sermons/sermons.service';
 import {
   type PlaylistItem,
   YoutubeApiError,
@@ -154,6 +157,9 @@ const STATUS: AppStatusSetting = {
 };
 
 describe('Phase 1 (e2e)', () => {
+  // tests write sermons straight to the database, so start each with no cached list
+  beforeEach(() => invalidateSermonListCache());
+
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -557,6 +563,8 @@ describe('Phase 1 (e2e)', () => {
                   ? { removedAt: new Date() }
                   : { embeddable: false },
           });
+          // a direct database write: drop this process's cached list
+          invalidateSermonListCache();
           try {
             const visible = sermonsOf(
               await http().get('/v1/sermons').expect(200),
@@ -1189,11 +1197,13 @@ describe('Phase 1 (e2e)', () => {
       expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
     });
 
-    it('/v1/health and /v1/app-status are not throttled', async () => {
+    // block 6.4: /v1/health is limited to 60 a minute per IP (was unlimited)
+    it('/v1/health is limited per IP; /v1/app-status is not throttled', async () => {
       const server = app.getHttpServer();
-      for (let i = 1; i <= 130; i++) {
+      for (let i = 1; i <= 60; i++) {
         expect((await request(server).get('/v1/health')).status).toBe(200);
       }
+      expect((await request(server).get('/v1/health')).status).toBe(429);
       for (let i = 1; i <= 130; i++) {
         expect((await request(server).get('/v1/app-status')).status).toBe(200);
       }
@@ -1208,6 +1218,9 @@ describe('Phase 1 (e2e)', () => {
 });
 
 describe('Phase 1 with Redis down (e2e)', () => {
+  // tests write sermons straight to the database, so start each with no cached list
+  beforeEach(() => invalidateSermonListCache());
+
   let app: INestApplication<App>;
   let deadRedis: Redis;
   let prisma: PrismaService;

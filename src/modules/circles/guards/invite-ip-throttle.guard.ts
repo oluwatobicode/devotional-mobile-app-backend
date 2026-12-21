@@ -9,32 +9,14 @@ import type { Response } from 'express';
 import { ERROR } from '../../../common/constants/messages.config';
 import { AppException } from '../../../common/errors/app.exception';
 import type { AppRequest } from '../../../common/types/request.types';
+import { ipBucket } from '../../../common/utils/ip-bucket';
 import { RedisService } from '../../../redis/redis.service';
 
 // invite look-up/accept: 30 an hour per ip on top of per-user; fails open
 export const INVITE_IP_LIMIT = { limit: 30, ttlMs: 60 * 60_000 } as const;
 
-// per-ip key: ipv4 as is, ipv6 by its /64
-export function ipBucket(ip: string | undefined): string {
-  if (!ip) return 'unknown';
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
-  if (mapped) return mapped[1];
-  if (!ip.includes(':')) return ip;
-  const [head, tail = ''] = ip.toLowerCase().split('%')[0].split('::');
-  const left = head ? head.split(':') : [];
-  const right = tail ? tail.split(':') : [];
-  const groups = ip.includes('::')
-    ? [
-        ...left,
-        ...Array<string>(8 - left.length - right.length).fill('0'),
-        ...right,
-      ]
-    : left;
-  return `${groups
-    .slice(0, 4)
-    .map((g) => g.replace(/^0+(?=.)/, '') || '0')
-    .join(':')}::/64`;
-}
+// shared with the global limiter and the sign-in lockout
+export { ipBucket };
 
 // KEYS[1] counter; ARGV[1] window in ms. Returns [count, ms left in the window].
 const COUNT_SCRIPT = `

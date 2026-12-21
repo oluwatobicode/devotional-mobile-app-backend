@@ -67,16 +67,19 @@ function discardBody(req: express.Request, done: () => void): void {
   req.resume();
 }
 
-// http setup shared by main.ts and the e2e tests
-export function configureApp(app: NestExpressApplication): void {
+// http setup shared by main.ts and the e2e tests; `production` only for tests
+export function configureApp(
+  app: NestExpressApplication,
+  { production = isProduction }: { production?: boolean } = {},
+): void {
   app.useLogger(app.get(Logger));
 
-  // one proxy in front: req.ip is the real client ip (rate limiter needs it)
+  // one proxy in front (nginx sets X-Forwarded-For $remote_addr); API bound to loopback
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
   // JSON-only API for a mobile app: no CORS, no CSP needed outside Swagger.
-  app.use(helmet({ contentSecurityPolicy: isProduction ? undefined : false }));
+  app.use(helmet({ contentSecurityPolicy: production ? undefined : false }));
 
   // before app.init() so it runs ahead of nest's 100 kb parser
   app.use(SYNC_PUSH_PATH, syncPushBodyParser(app.get(AccessTokenService)));
@@ -84,7 +87,8 @@ export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix(API_PREFIX);
   app.enableShutdownHooks();
 
-  if (!isProduction) {
+  // never in production: /docs maps every route
+  if (!production) {
     const config = new DocumentBuilder()
       .setTitle('Lamba API')
       .setVersion('1')

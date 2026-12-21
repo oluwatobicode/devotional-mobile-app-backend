@@ -9,7 +9,13 @@ import {
   parseVerseRef,
   verseRefName,
 } from '../verse-refs';
-import { APPLIED, type SyncApplier, iso, registerApplier } from './applier';
+import {
+  APPLIED,
+  type SyncApplier,
+  iso,
+  registerApplier,
+  reject,
+} from './applier';
 import {
   TEXT_CONTEXT,
   open,
@@ -78,7 +84,7 @@ export const prayerPointApplier: SyncApplier<PrayerPointChange> = {
   schema: prayerPointChangeSchema,
   key: ({ data }) => data.id,
 
-  async apply({ tx, userId, userKey, now }, change) {
+  async apply({ tx, userId, userKey, now, reserveRow }, change) {
     const { id, updatedAt } = change.data;
     const deleting = change.op === 'delete';
     const where = { userId_id: { userId, id } };
@@ -94,6 +100,10 @@ export const prayerPointApplier: SyncApplier<PrayerPointChange> = {
       )
     ) {
       return APPLIED;
+    }
+    // a new row (a delete of an unknown id leaves a tombstone too) needs room
+    if (!existing && reserveRow && !(await reserveRow('prayerPoint'))) {
+      return reject('SYNC_LIMIT_REACHED');
     }
 
     const key = await userKey();

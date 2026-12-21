@@ -1095,6 +1095,61 @@ All eight test-agent bugs fixed in the code; their tests are renamed `Fixed: …
 
 - Full e2e pass; load test of sync push / pull; security review; database backups and a restore test; alerts (error rate, queue backlog, failed sync runs); production deploy and a short runbook.
 
+**As built** (fix pass, 2026-12-21; no migration). The status of each finding is in `docs/security-review.md`, and deployment steps are in `docs/runbook-notes.md`.
+
+**Security fixes**
+- **H1 listen host:**
+  - `HOST` (default `127.0.0.1` in production, `0.0.0.0` elsewhere), with a warning if production isn't on loopback.
+  - `trust proxy 1` kept.
+- **H2 stores:**
+  - `docker-compose.yml` ports bound to `127.0.0.1`. Run `docker compose up -d` to apply.
+  - Production refuses a Redis URL without a password and Postgres password `lamba`.
+- **H3 idempotency:**
+  - Replies over 8 KB are stored as status plus hash only; a replay answers with `Idempotent-Body: omitted` and `data: null`.
+  - 500 records per user per 24 h, then `429 RATE_LIMITED`.
+  - Amen and pray limited to 60 an hour each.
+- **M1 sign-in limits:**
+  - IPv6 grouped by `/64` in the global limiter and the sign-in lockout (`src/common/utils/ip-bucket.ts`).
+  - 20 failures an hour per email, then `429`.
+- **M2 invite codes:** `LAMBA-XXXX-XXXX` (8 characters); 4-character codes still accepted.
+- **M3 environment:**
+  - `NODE_ENV` required.
+  - Production refuses the CI and example secrets.
+  - Swagger off in production.
+- **M4 sync caps:** 3,000 prayer points and 10,000 sessions per user; over the cap, a new row is rejected `SYNC_LIMIT_REACHED`.
+- **M5 public routes:**
+  - Sermon list cached 60 s per process; sermon routes limited to 600 a minute per IP.
+  - Health cached 5 s, 60 a minute per IP.
+- **Low findings:**
+  - L2: legacy AAD removed.
+  - L4: Prisma errors redacted in logs and Sentry.
+  - L5: invite codes masked in logs.
+  - L8: `409 TESTIMONY_LOCKED`.
+  - L10: listed translation ids only, and 404s cached 10 min.
+  - L11: CI permissions and pinned actions.
+
+**Speed and reliability fixes**
+- Pool size: `DATABASE_POOL_MAX` (API 15) and `WORKER_DATABASE_POOL_MAX` (8), with `DATABASE_CONNECT_TIMEOUT_MS` (10 s).
+- **Busy answers:** pool, connection and transaction-start failures answer `503 SERVER_BUSY` with `Retry-After: 3`.
+- **Sync lock wait:** the user's sync lock waits at most 5 s (`lock_timeout`), then answers `503 SERVER_BUSY`.
+- **Caches:**
+  - per-zone `Intl.DateTimeFormat` cache in `dates.ts`;
+  - approved-verse cache of 60 s, checked against a count plus latest `updatedAt` so database edits show at once.
+- **Word picker:** top 5 without a full sort (`topVerses`).
+
+**Not done:** push batching; L1, L3, L6, L9 (later); L7 (accepted for now).
+
+**Tests changed:**
+- Phase 1 health is now rate-limited.
+- The crypto legacy-AAD tests now expect refusal.
+- The invite code patterns expect 8 characters.
+- The idempotency mock argument indexes moved.
+- Env spec fixtures gained `NODE_ENV` and production store values.
+- The sermon e2e suites reset the list cache.
+- "Hidden outside the sync" now expects the change after the cache ends.
+
+New suite: `test/hardening.e2e-spec.ts`.
+
 ---
 
 ## Later — Church portal

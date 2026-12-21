@@ -5,6 +5,7 @@ import type { AppRequest } from '../../../../common/types/request.types';
 import type { Prisma, Verse } from '../../../../generated/prisma/client';
 import { VerseStatus } from '../../../../generated/prisma/enums';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { invalidateApprovedVerseCache } from '../../../word-of-the-day/word-of-the-day.service';
 import type {
   AdminPage,
   AdminVerse,
@@ -104,6 +105,7 @@ export class AdminVersesService {
       }
       throw err;
     }
+    invalidateApprovedVerseCache();
     return this.get(ref.id);
   }
 
@@ -129,6 +131,7 @@ export class AdminVersesService {
       data.reviewedAt = null;
     }
     await this.prisma.verse.update({ where: { id }, data });
+    invalidateApprovedVerseCache();
     this.audit.summarize(req, {
       changed: Object.keys(patch).sort(),
       ...(status !== current.status && {
@@ -180,6 +183,7 @@ export class AdminVersesService {
     this.audit.summarize(req, {
       status: { from: current.status, to: VerseStatus.APPROVED },
     });
+    invalidateApprovedVerseCache();
     return this.get(id);
   }
 

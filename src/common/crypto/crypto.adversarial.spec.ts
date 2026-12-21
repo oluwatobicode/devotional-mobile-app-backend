@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import {
   Bytes,
@@ -269,45 +268,38 @@ describe('crypto (adversarial)', () => {
       );
     });
 
-    it('a legacy v1-wrapped key still opens, and is rewrapped for its user on first read', async () => {
+    // block 6.4 (L2): the unbound v1 fallback is gone; such a key is refused, never rewrapped
+    it('a legacy v1-wrapped key is refused and left as it is', async () => {
       const { service, rows, updateMany } = setup();
       const dek = generateDataKey();
       const legacy = wrapKey(dek, LEGACY_DEK_AAD, keyring);
       rows.set('old-user', legacy);
       const blob = encrypt(dek, 'from before', 'ctx');
 
-      expect(await service.decryptFor('old-user', blob, 'ctx')).toBe(
-        'from before',
-      );
-      expect(updateMany).toHaveBeenCalledTimes(1);
-      const rewrapped = rows.get('old-user')!;
-      expect(Buffer.from(rewrapped).equals(Buffer.from(legacy))).toBe(false);
-      // Now bound to the user: it unwraps with the v2 AAD only.
-      expect(
-        unwrapKey(rewrapped, userDekAad('old-user'), keyring).equals(dek),
-      ).toBe(true);
-      expect(() => unwrapKey(rewrapped, LEGACY_DEK_AAD, keyring)).toThrow(
+      await expect(
+        service.decryptFor('old-user', blob, 'ctx'),
+      ).rejects.toBeInstanceOf(DecryptionError);
+      await expect(service.forUser('old-user')).rejects.toBeInstanceOf(
         DecryptionError,
       );
-      // A fresh read uses the rewrapped key, without rewrapping again.
-      service.forget('old-user');
-      expect(await service.decryptFor('old-user', blob, 'ctx')).toBe(
-        'from before',
-      );
-      expect(updateMany).toHaveBeenCalledTimes(1);
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(
+        Buffer.from(rows.get('old-user')!).equals(Buffer.from(legacy)),
+      ).toBe(true);
     });
 
-    it('a failed rewrap doesn’t fail the read', async () => {
-      const { service, rows, updateMany } = setup();
-      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-      updateMany.mockRejectedValueOnce(new Error('db down'));
+    it('a v1 key copied from another row doesn’t open either', async () => {
+      const { service, addUser, rows } = setup();
+      addUser('alice');
       const dek = generateDataKey();
-      rows.set('old-user', wrapKey(dek, LEGACY_DEK_AAD, keyring));
-      const blob = encrypt(dek, 'still here', 'ctx');
-      expect(await service.decryptFor('old-user', blob, 'ctx')).toBe(
-        'still here',
+      rows.set('alice', wrapKey(dek, LEGACY_DEK_AAD, keyring));
+      service.forget('alice');
+      await expect(service.forUser('alice')).rejects.toBeInstanceOf(
+        DecryptionError,
       );
-      jest.restoreAllMocks();
+      expect(() =>
+        unwrapKey(rows.get('alice')!, userDekAad('alice'), keyring),
+      ).toThrow(DecryptionError);
     });
   });
 });

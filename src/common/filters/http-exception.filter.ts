@@ -10,6 +10,11 @@ import * as Sentry from '@sentry/nestjs';
 import type { Response } from 'express';
 import { ERROR } from '../constants/messages.config';
 import { AppException, ErrorBody } from '../errors/app.exception';
+import {
+  isPrismaError,
+  isServerBusyError,
+  redactPrismaError,
+} from '../errors/db-errors';
 
 // Fallback code + message for HttpExceptions that aren't AppExceptions.
 const BY_STATUS: Partial<Record<number, ErrorBody>> = {
@@ -26,7 +31,10 @@ const BY_STATUS: Partial<Record<number, ErrorBody>> = {
 // 5xx codes for expected upstream outages: no sentry, a throttled warning instead
 export const UNREPORTED_CODES: ReadonlySet<string> = new Set([
   ERROR.BIBLE_UNAVAILABLE.code,
+  ERROR.SERVER_BUSY.code,
 ]);
+// seconds the app waits before retrying a 503 SERVER_BUSY
+export const SERVER_BUSY_RETRY_AFTER_SEC = 3;
 // at most one warning per unreported code per minute per process
 export const UNREPORTED_WARN_INTERVAL_MS = 60_000;
 const lastWarnedAt = new Map<string, number>();
@@ -47,11 +55,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (status >= 500) {
       if (UNREPORTED_CODES.has(body.code)) this.warnThrottled(body, exception);
       else {
-        this.logger.error(exception);
-        Sentry.captureException(exception);
+        // Prisma messages can quote arguments (emails, names): never logged or sent
+        const reported = isPrismaError(exception)
+          ? redactPrismaError(exception)
+          : exception;
+        this.logger.error(reported);
+        Sentry.captureException(reported);
       }
     }
 
+    if (body.code === ERROR.SERVER_BUSY.code) {
+      res.setHeader('Retry-After', String(SERVER_BUSY_RETRY_AFTER_SEC));
+    }
     res.status(status).json({ error: body });
   }
 
@@ -60,10 +75,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const last = lastWarnedAt.get(body.code);
     if (last !== undefined && now - last < UNREPORTED_WARN_INTERVAL_MS) return;
     lastWarnedAt.set(body.code, now);
-    const reason =
-      exception instanceof AppException && exception.reason
-        ? exception.reason
-        : 'no reason given';
+    const reason = reasonOf(exception);
     this.logger.warn(`${body.code}: ${reason}`);
   }
 
@@ -85,6 +97,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const clientError = bodyParserError(exception);
     if (clientError) return clientError;
+
+    // pool, connection or transaction-start timeouts: retryable, not a bug
+    if (isServerBusyError(exception)) {
+      return {
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        body: copy(ERROR.SERVER_BUSY),
+      };
+    }
 
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -118,6 +138,20 @@ function bodyParserError(
   );
   if (code === undefined) return null;
   return { status: code, body: copy(BY_STATUS[code] ?? ERROR.BAD_REQUEST) };
+}
+
+// what a throttled warning says: the AppException's reason, or a (redacted) error message
+function reasonOf(exception: unknown): string {
+  if (exception instanceof AppException) {
+    return exception.reason || 'no reason given';
+  }
+  if (exception instanceof Error) {
+    const shown = isPrismaError(exception)
+      ? redactPrismaError(exception)
+      : exception;
+    return shown.message.slice(0, 200) || 'no reason given';
+  }
+  return 'no reason given';
 }
 
 const copy = (e: ErrorBody): ErrorBody => ({

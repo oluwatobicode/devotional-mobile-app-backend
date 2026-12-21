@@ -195,6 +195,12 @@ export const ERROR = {
     message:
       'We couldn’t save that private note right now. It’s still on your phone; we’ll try again.',
   },
+  // per-user cap on stored rows of one type (block 6.4)
+  SYNC_LIMIT_REACHED: {
+    code: 'SYNC_LIMIT_REACHED',
+    message:
+      'You’ve saved as many of these as Lamba can keep. Delete some old ones to save new ones.',
+  },
   // Idempotency-Key (block 4.0)
   IDEMPOTENCY_KEY_INVALID: {
     code: 'IDEMPOTENCY_KEY_INVALID',
@@ -252,6 +258,12 @@ export const ERROR = {
       'The circle’s owner can’t be removed or made an admin. If they leave, the oldest admin takes over.',
   },
   // Testimonies and requests (block 4.8)
+  // an author can't rewrite a testimony that is hidden or reported (block 6.4)
+  TESTIMONY_LOCKED: {
+    code: 'TESTIMONY_LOCKED',
+    message:
+      'This testimony is being reviewed, so it can’t be changed right now.',
+  },
   TESTIMONY_NOT_FOUND: {
     code: 'TESTIMONY_NOT_FOUND',
     message: 'That testimony isn’t on the wall any more.',
@@ -488,6 +500,11 @@ export const ERROR = {
   WORD_DATE_OUT_OF_RANGE: {
     code: 'WORD_DATE_OUT_OF_RANGE',
     message: 'Ask for yesterday’s, today’s or tomorrow’s verse.',
+  },
+  // pool or lock wait ran out under load: retry after Retry-After (block 6.4)
+  SERVER_BUSY: {
+    code: 'SERVER_BUSY',
+    message: 'Lamba is busy right now. Please try again in a moment.',
   },
   INTERNAL: {
     code: 'INTERNAL',

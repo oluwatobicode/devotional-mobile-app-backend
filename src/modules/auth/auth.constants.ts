@@ -10,6 +10,9 @@ export const SESSION_TTL_SEC = 30 * 24 * 60 * 60;
 export const SESSION_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 export const SIGN_IN_MAX_FAILURES = 5;
 export const SIGN_IN_LOCK_SEC = 15 * 60;
+// failures for one email from every ip together, per hour; then 429 for an hour
+export const SIGN_IN_EMAIL_MAX_FAILURES = 20;
+export const SIGN_IN_EMAIL_WINDOW_SEC = 60 * 60;
 export const CHANGE_PASSWORD_MAX_FAILURES = 5;
 export const CHANGE_PASSWORD_LOCK_SEC = 15 * 60;
 export const VERIFY_EMAIL_TTL_MS = 24 * 60 * 60 * 1000;
@@ -31,6 +34,8 @@ export const REDIS_KEYS = {
   sessionSuspended: (sid: string) => `session-suspended:${sid}`,
   signInFails: (emailHash: string, ip: string) =>
     `sign-in-fails:${emailHash}:${ip}`,
+  // one email's failures across every ip (not matched by the per-ip scan)
+  signInEmailFails: (emailHash: string) => `sign-in-email-fails:${emailHash}`,
   forgotPassword: (emailHash: string) => `forgot-password:${emailHash}`,
   changePasswordFails: (userId: string) => `change-password-fails:${userId}`,
 } as const;

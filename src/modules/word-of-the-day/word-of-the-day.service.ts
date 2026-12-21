@@ -90,6 +90,17 @@ const VERSE_SELECT = {
   seasons: true,
 } as const;
 
+// approved verses kept in memory at most this long per process (and only while unchanged)
+export const APPROVED_VERSE_CACHE_MS = 60_000;
+let verseCache:
+  | { verses: Promise<LibraryVerse[]>; expiresAt: number; fingerprint: string }
+  | undefined;
+
+// forget the cached verse list (admin create / edit / approve / retire in this process)
+export function invalidateApprovedVerseCache(): void {
+  verseCache = undefined;
+}
+
 // computes, saves and reads words of the day; never reads private text
 @Injectable()
 export class WordOfTheDayService {
@@ -150,6 +161,42 @@ export class WordOfTheDayService {
     return { zone, today: localToday(zone, now) };
   }
 
+  // on-request word: cached list, reused while count + newest updatedAt of approved verses match
+  async cachedApprovedVerses(): Promise<LibraryVerse[]> {
+    const now = Date.now();
+    // one small aggregate instead of loading and mapping the whole library
+    const fingerprint = await this.approvedFingerprint();
+    if (
+      verseCache &&
+      verseCache.expiresAt > now &&
+      verseCache.fingerprint === fingerprint
+    ) {
+      return verseCache.verses;
+    }
+    const verses = this.approvedVerses();
+    const entry = {
+      verses,
+      expiresAt: now + APPROVED_VERSE_CACHE_MS,
+      fingerprint,
+    };
+    verseCache = entry;
+    // a failed load is never kept
+    verses.catch(() => {
+      if (verseCache === entry) verseCache = undefined;
+    });
+    return verses;
+  }
+
+  // changes when a verse is approved, retired, edited or deleted, in any process
+  private async approvedFingerprint(): Promise<string> {
+    const agg = await this.prisma.verse.aggregate({
+      where: { status: VerseStatus.APPROVED },
+      _count: { _all: true },
+      _max: { updatedAt: true },
+    });
+    return `${agg._count._all}:${agg._max.updatedAt?.getTime() ?? 0}`;
+  }
+
   // every approved verse (the job loads it once per run)
   approvedVerses(): Promise<LibraryVerse[]> {
     return this.prisma.verse.findMany({
@@ -174,7 +221,7 @@ export class WordOfTheDayService {
       // opted out: a future personal word is picked again (shared list)
     }
 
-    const verses = opts.verses ?? (await this.approvedVerses());
+    const verses = opts.verses ?? (await this.cachedApprovedVerses());
     if (!verses.length) return null;
     const input = await this.loadInput(userId, date, opts.today, opts.now);
     const choice = computeWord({ ...input, verses });

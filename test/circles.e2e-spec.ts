@@ -184,7 +184,7 @@ describe('Circles (e2e)', () => {
         name: 'Adeyemi family',
         type: 'family',
         inviteCode: expect.stringMatching(
-          /^LAMBA-[A-HJKMNP-Z2-9]{4}$/,
+          /^LAMBA-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/,
         ) as string,
         inviteExpiresOn: addDays(today, 7),
         maxMembers: 12,

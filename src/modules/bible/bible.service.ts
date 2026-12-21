@@ -94,6 +94,11 @@ export class BibleService {
     chapter: number,
   ): Promise<Cached<BibleChapter>> {
     this.assertConfigured();
+    // only ids in the (cached) list go upstream: made-up ids can't spend the quota
+    const listed = await this.listedIds();
+    if (!listed.has(id)) {
+      throw new AppException(HttpStatus.NOT_FOUND, ERROR.TRANSLATION_NOT_FOUND);
+    }
     const version = await this.version(id);
     if (!isOffered(version.value)) {
       throw new AppException(HttpStatus.NOT_FOUND, ERROR.TRANSLATION_NOT_FOUND);
@@ -121,6 +126,16 @@ export class BibleService {
       },
       ttlSeconds: Math.min(version.ttlSeconds, text.ttlSeconds),
     };
+  }
+
+  // ids in YouVersion's list for our key (the same cached list as translations())
+  private async listedIds(): Promise<Set<number>> {
+    const list = await this.cache.through(
+      bibleCacheKeys.list(BIBLE_LANGUAGE),
+      BIBLE_CACHE_MAX_SECONDS.list,
+      () => this.youversion.listBibles(BIBLE_LANGUAGE),
+    );
+    return new Set(list.value.map((b) => b.id));
   }
 
   private version(id: number): Promise<Cached<VersionInfo>> {

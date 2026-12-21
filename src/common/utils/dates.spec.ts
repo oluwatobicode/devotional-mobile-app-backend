@@ -153,3 +153,41 @@ describe('normalizeTimeZone', () => {
     expect(normalizeTimeZone('  ')).toBeNull();
   });
 });
+
+describe('time zone formatter cache (block 6.4)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('builds one formatter per zone and gives the same answers', () => {
+    const spy = jest.spyOn(Intl, 'DateTimeFormat');
+    const at = new Date('2026-12-12T23:30:00Z');
+    const first = localToday('Pacific/Kiritimati', at);
+    const builds = spy.mock.calls.length;
+    for (let i = 0; i < 50; i++) {
+      expect(localToday('Pacific/Kiritimati', at)).toBe(first);
+    }
+    expect(spy.mock.calls.length).toBe(builds);
+    expect(first).toBe('2026-12-13');
+  });
+
+  it('caches zone names, good and bad, without changing the answers', () => {
+    const spy = jest.spyOn(Intl, 'DateTimeFormat');
+    expect(normalizeTimeZone('asia/tokyo')).toBe('Asia/Tokyo');
+    expect(normalizeTimeZone('Not/AZone')).toBeNull();
+    const builds = spy.mock.calls.length;
+    expect(normalizeTimeZone('asia/tokyo')).toBe('Asia/Tokyo');
+    expect(normalizeTimeZone('Not/AZone')).toBeNull();
+    expect(spy.mock.calls.length).toBe(builds);
+  });
+
+  it('a bad zone still throws on every call and is not kept', () => {
+    expect(() => localToday('Mars/Olympus')).toThrow(RangeError);
+    expect(() => localToday('Mars/Olympus')).toThrow(RangeError);
+  });
+
+  it('stays correct after more zones than the cache holds', () => {
+    const at = new Date('2026-06-01T12:00:00Z');
+    for (let i = 0; i < 1_100; i++) normalizeTimeZone(`Fake/Zone${i}`);
+    expect(normalizeTimeZone('europe/london')).toBe('Europe/London');
+    expect(localToday('Africa/Lagos', at)).toBe('2026-06-01');
+  });
+});

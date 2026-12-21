@@ -10,10 +10,12 @@ import { PrismaService } from '../../prisma/prisma.service';
 import {
   type ApplyContext,
   type ApplyOutcome,
+  type LimitedSyncType,
   type PreparedChange,
   type PulledRow,
   REJECTION,
   type RejectionCode,
+  SYNC_ROW_LIMITS,
   type UserKeySource,
 } from './appliers/applier';
 import { APPLIERS, APPLIER_BY_TYPE } from './appliers';
@@ -97,6 +99,7 @@ export class SyncService {
           boardChanged: () => {
             boardChanged = true;
           },
+          reserveRow: rowReserver(tx, userId),
         };
 
         let applied = 0;
@@ -363,6 +366,29 @@ export class SyncService {
       now,
     );
   }
+}
+
+// counts the user's rows of a capped type once per push (under the sync lock), then tracks new ones
+export function rowReserver(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): (type: LimitedSyncType) => Promise<boolean> {
+  const counts = new Map<LimitedSyncType, Promise<number>>();
+  const count = (type: LimitedSyncType): Promise<number> =>
+    type === 'prayerPoint'
+      ? tx.prayerPoint.count({ where: { userId } })
+      : tx.prayerSession.count({ where: { userId } });
+  return async (type) => {
+    let current = counts.get(type);
+    if (!current) {
+      current = count(type);
+      counts.set(type, current);
+    }
+    const n = await current;
+    if (n >= SYNC_ROW_LIMITS[type]) return false;
+    counts.set(type, Promise.resolve(n + 1));
+    return true;
+  };
 }
 
 // import applies grace days in date order so the monthly limit matches the app

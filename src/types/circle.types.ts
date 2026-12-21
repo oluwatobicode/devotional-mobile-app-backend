@@ -135,7 +135,7 @@ export type Circle = {
   id: string;
   name: string;
   type: CircleTypeId;
-  // `LAMBA-` + 4 characters, upper case; `null` when there is no live code
+  // `LAMBA-XXXX-XXXX` (older codes `LAMBA-XXXX`), upper case; `null` when there is no live code
   inviteCode: string | null;
   // The day the code stops working (`YYYY-MM-DD`, the caller's time zone)
   inviteExpiresOn: string | null;

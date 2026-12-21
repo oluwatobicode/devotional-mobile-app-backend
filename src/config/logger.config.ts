@@ -11,6 +11,15 @@ export function requestId(header: string | string[] | undefined): string {
     : randomUUID();
 }
 
+// /v1/invites/<code>[/accept] → /v1/invites/:code: a live code opens a circle
+const INVITE_PATH = /^(\/v1\/invites\/)[^/?#]+/i;
+
+// the request path as logged: no query string, invite codes masked
+export function logPath(url: string | undefined): string | undefined {
+  const path = url?.split('?')[0];
+  return path?.replace(INVITE_PATH, '$1:code');
+}
+
 export const loggerConfig: Params = {
   pinoHttp: {
     level: env.NODE_ENV === 'test' ? 'silent' : isProduction ? 'info' : 'debug',
@@ -30,7 +39,7 @@ export const loggerConfig: Params = {
       req: (req: { id: string; method: string; url: string }) => ({
         id: req.id,
         method: req.method,
-        url: req.url?.split('?')[0],
+        url: logPath(req.url),
       }),
     },
     autoLogging: {

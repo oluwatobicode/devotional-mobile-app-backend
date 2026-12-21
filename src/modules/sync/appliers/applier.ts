@@ -25,7 +25,16 @@ export interface ApplyContext {
   importing: boolean;
   // call when board data changes; push clears cached boards after commit
   boardChanged?: () => void;
+  // false when the user already stores the most rows of this type (SYNC_ROW_LIMITS)
+  reserveRow?: (type: LimitedSyncType) => Promise<boolean>;
 }
+
+// per-user row caps on the types whose ids are free (block 6.4, backend.md §3); tombstones count
+export const SYNC_ROW_LIMITS = {
+  prayerPoint: 3_000,
+  prayerSession: 10_000,
+} as const;
+export type LimitedSyncType = keyof typeof SYNC_ROW_LIMITS;
 
 // Why a single change was refused. Codes and messages come from messages.config.ts.
 export const REJECTION = {
@@ -41,6 +50,7 @@ export const REJECTION = {
   PRAYER_NEEDS_SESSION: ERROR.PRAYER_NEEDS_SESSION,
   CLOCK_AHEAD: ERROR.CLOCK_AHEAD,
   KEY_UNAVAILABLE: ERROR.KEY_UNAVAILABLE,
+  SYNC_LIMIT_REACHED: ERROR.SYNC_LIMIT_REACHED,
 } as const;
 export type RejectionCode = keyof typeof REJECTION;
 

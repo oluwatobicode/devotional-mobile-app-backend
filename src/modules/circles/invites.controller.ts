@@ -48,7 +48,7 @@ export const INVITE_RATE_LIMITS = {
 
 const CODE = {
   name: 'code',
-  example: 'LAMBA-7Q2K',
+  example: 'LAMBA-7Q2K-M4XP',
   description: 'Any case; with or without "LAMBA-"',
 } as const;
 

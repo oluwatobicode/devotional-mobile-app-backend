@@ -24,18 +24,39 @@ export function seededUnit(text: string): number {
 export const pickSeed = (userId: string, date: LocalDate): string =>
   `${userId}:${date}`;
 
+// best first; ties by id so the order never wobbles
+export function compareScores(a: VerseScore, b: VerseScore): number {
+  return (
+    b.total - a.total ||
+    (a.verseId < b.verseId ? -1 : a.verseId > b.verseId ? 1 : 0)
+  );
+}
+
 // every verse scored, best first; ties by id so the order never wobbles
 export function rankVerses(
   verses: readonly ScorableVerse[],
   ctx: ScoreContext,
 ): VerseScore[] {
-  return verses
-    .map((v) => scoreVerse(v, ctx))
-    .sort(
-      (a, b) =>
-        b.total - a.total ||
-        (a.verseId < b.verseId ? -1 : a.verseId > b.verseId ? 1 : 0),
-    );
+  return verses.map((v) => scoreVerse(v, ctx)).sort(compareScores);
+}
+
+// the first n of rankVerses without sorting the whole library (one pass, small sorted list)
+export function topVerses(
+  verses: readonly ScorableVerse[],
+  ctx: ScoreContext,
+  n: number = TOP_N,
+): VerseScore[] {
+  const top: VerseScore[] = [];
+  if (n <= 0) return top;
+  for (const v of verses) {
+    const score = scoreVerse(v, ctx);
+    if (top.length === n && compareScores(score, top[n - 1]) >= 0) continue;
+    let i = top.length;
+    while (i > 0 && compareScores(score, top[i - 1]) < 0) i--;
+    top.splice(i, 0, score);
+    if (top.length > n) top.pop();
+  }
+  return top;
 }
 
 // weighted random choice from the top 5 (score = weight), seeded

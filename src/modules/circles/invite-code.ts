@@ -1,10 +1,12 @@
 import { randomInt } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client';
 
-// invite codes: LAMBA- + 4 chars without 0 O 1 I L; stored upper case
+// invite codes: LAMBA-XXXX-XXXX, 8 chars without 0 O 1 I L; stored upper case
 export const INVITE_CODE_PREFIX = 'LAMBA-';
 export const INVITE_CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const INVITE_CODE_LENGTH = 4;
+export const INVITE_CODE_LENGTH = 8;
+// codes made before block 6.4 (LAMBA-XXXX) keep working until renewed or expired
+export const LEGACY_INVITE_CODE_LENGTH = 4;
 
 // A code works for 7 days from the moment it is made.
 export const INVITE_TTL_MS = 7 * 24 * 3600_000;
@@ -12,12 +14,19 @@ export const INVITE_TTL_MS = 7 * 24 * 3600_000;
 // codes dead 30 days may be reused, so old chat codes can't open new circles
 export const INVITE_REUSE_AFTER_MS = 30 * 24 * 3600_000;
 
-// Tries to find a free code before giving up (each try collides with odds ≈ live / 923,000).
+// Tries to find a free code before giving up (31^8 ≈ 852 billion codes).
 const MAX_CODE_TRIES = 10;
 
 const BODY_PATTERN = new RegExp(
-  `^[${INVITE_CODE_LETTERS}]{${INVITE_CODE_LENGTH}}$`,
+  `^(?:[${INVITE_CODE_LETTERS}]{${INVITE_CODE_LENGTH}}|[${INVITE_CODE_LETTERS}]{${LEGACY_INVITE_CODE_LENGTH}})$`,
 );
+
+// LAMBA- + the body, an 8-char body split 4-4 for reading aloud
+function formatCode(body: string): string {
+  return body.length === INVITE_CODE_LENGTH
+    ? `${INVITE_CODE_PREFIX}${body.slice(0, 4)}-${body.slice(4)}`
+    : INVITE_CODE_PREFIX + body;
+}
 
 // A new random code, from a cryptographic source.
 export function makeInviteCode(): string {
@@ -25,15 +34,15 @@ export function makeInviteCode(): string {
   for (let i = 0; i < INVITE_CODE_LENGTH; i++) {
     body += INVITE_CODE_LETTERS[randomInt(INVITE_CODE_LETTERS.length)];
   }
-  return INVITE_CODE_PREFIX + body;
+  return formatCode(body);
 }
 
-// normalize typed code to LAMBA-XXXX, or null (treated as INVITE_INVALID)
+// typed code → LAMBA-XXXX-XXXX (or an old LAMBA-XXXX), else null (INVITE_INVALID)
 export function normalizeInviteCode(input: string): string | null {
   if (input.length > 64) return null;
   const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const body = raw.startsWith('LAMBA') ? raw.slice(5) : raw;
-  return BODY_PATTERN.test(body) ? INVITE_CODE_PREFIX + body : null;
+  return BODY_PATTERN.test(body) ? formatCode(body) : null;
 }
 
 // Where a code is live: not revoked, not expired, in a circle that isn't closed.
@@ -81,6 +90,6 @@ export async function issueInvite(
       RETURNING code`;
     if (rows.length) return { code, expiresAt };
   }
-  // ~923,000 codes: only reachable if nearly all are live at once.
+  // 31^8 codes: unreachable unless the random source is broken.
   throw new Error('Could not find a free invite code');
 }

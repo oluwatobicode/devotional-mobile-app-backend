@@ -5,17 +5,40 @@ export const LOCAL_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 // Default time zone for users who haven't told us theirs.
 export const DEFAULT_TIMEZONE = 'Africa/Lagos';
 
+// formatters are costly to build: one per zone, kept (a bad zone throws and isn't kept)
+const MAX_CACHED_ZONES = 1_000;
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+const canonicalZones = new Map<string, string | null>();
+
+// forget a cache once it holds more than MAX_CACHED_ZONES keys (input can be any text)
+function remember<V>(cache: Map<string, V>, key: string, value: V): V {
+  if (cache.size >= MAX_CACHED_ZONES) cache.clear();
+  cache.set(key, value);
+  return value;
+}
+
+function dayFormat(timeZone: string): Intl.DateTimeFormat {
+  return (
+    dayFormats.get(timeZone) ??
+    remember(
+      dayFormats,
+      timeZone,
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }),
+    )
+  );
+}
+
 // Today's date in an IANA time zone, e.g. `localToday('Africa/Lagos')` → `"2026-12-12"`.
 export function localToday(
   timeZone: string = DEFAULT_TIMEZONE,
   now: Date = new Date(),
 ): LocalDate {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
+  return dayFormat(timeZone).format(now);
 }
 
 // True for a real calendar day in `YYYY-MM-DD` form (rejects `2026-02-30`).
@@ -42,13 +65,17 @@ export function normalizeTimeZone(
 ): string | null {
   const zone = value?.trim();
   if (!zone) return null;
+  const known = canonicalZones.get(zone);
+  if (known !== undefined) return known;
+  let canonical: string | null;
   try {
-    return new Intl.DateTimeFormat('en-US', {
+    canonical = new Intl.DateTimeFormat('en-US', {
       timeZone: zone,
     }).resolvedOptions().timeZone;
   } catch {
-    return null;
+    canonical = null;
   }
+  return remember(canonicalZones, zone, canonical);
 }
 
 // calendar day `days` after date; dst never shifts it

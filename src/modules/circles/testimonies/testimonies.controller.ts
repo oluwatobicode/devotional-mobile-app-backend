@@ -59,6 +59,11 @@ export const SHARED_POST_RATE_LIMIT = {
   default: { limit: 30, ttl: 60 * 60_000 },
 } as const;
 
+// Amen and "I prayed for this": per user, each route its own count (keeps idempotency records few)
+export const REACTION_RATE_LIMIT = {
+  default: { limit: 60, ttl: 60 * 60_000 },
+} as const;
+
 const CIRCLE_ID = { name: 'id', format: 'uuid' } as const;
 const TESTIMONY_ID = { name: 'testimonyId', format: 'uuid' } as const;
 
@@ -141,6 +146,8 @@ export class TestimoniesController {
   @Post(':testimonyId/amen')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
+  @Throttle(REACTION_RATE_LIMIT)
+  @ApiTooManyRequestsResponse({ description: 'RATE_LIMITED (60 an hour)' })
   @ApiOperation({
     summary:
       'Say Amen, once per member (again changes nothing). Returns the testimony. Needs an Idempotency-Key.',

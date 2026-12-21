@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+# read-only token: CI only checks out and tests
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -38,8 +42,9 @@ jobs:
       ENCRYPTION_MASTER_KEY: Y2ktb25seS1mYWtlLW1hc3Rlci1rZXktMzJieXRlcyE= # "ci-only-fake-master-key-32bytes!"
 
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      # actions pinned to a commit (tags can be moved); bump SHA and comment together
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
           cache: npm

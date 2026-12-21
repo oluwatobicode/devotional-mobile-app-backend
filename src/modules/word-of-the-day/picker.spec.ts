@@ -6,6 +6,7 @@ import {
   seededUnit,
   SHARED_SEASON_MIN,
   sharedListPick,
+  topVerses,
 } from './picker';
 import type { ScoreContext, VerseScore } from './scorer';
 
@@ -155,5 +156,57 @@ describe('shared list', () => {
 
   it('nothing approved → null', () => {
     expect(sharedListPick([], DATE, null)).toBeNull();
+  });
+});
+
+describe('topVerses (block 6.4: top 5 without a full sort)', () => {
+  const THEMES = ['joy', 'peace', 'hope', 'healing', 'wisdom', 'comfort'];
+  const BOOKS = ['PSA', 'JHN', 'ISA', 'ROM'];
+  // a small seeded generator so the cases are the same every run
+  const rng = (seed: number) => () => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31;
+    return seed / 2 ** 31;
+  };
+
+  it('is the first n of rankVerses on 200 random libraries and profiles', () => {
+    for (let run = 0; run < 200; run++) {
+      const r = rng(run + 1);
+      const size = Math.floor(r() * 400);
+      const lib = Array.from({ length: size }, (_, i) => ({
+        id: `V${Math.floor(r() * 1000)}.${i}`,
+        book: BOOKS[Math.floor(r() * BOOKS.length)],
+        themes: THEMES.filter(() => r() < 0.3),
+        seasons: r() < 0.1 ? ['advent'] : [],
+      }));
+      const scores: Record<string, number> = {};
+      for (const t of THEMES)
+        if (r() < 0.5) scores[t] = Math.round(r() * 4) / 2;
+      const ctx: ScoreContext = {
+        date: DATE,
+        profile: { scores, parts: {} },
+        readingBook: r() < 0.5 ? 'PSA' : null,
+        season: null,
+        moment: null,
+        lastShown: new Map(),
+      };
+      for (const n of [1, 5, 7]) {
+        expect(topVerses(lib, ctx, n)).toEqual(
+          rankVerses(lib, ctx).slice(0, n),
+        );
+      }
+    }
+  });
+
+  it('handles an empty library and n = 0', () => {
+    const ctx: ScoreContext = {
+      date: DATE,
+      profile: { scores: {}, parts: {} },
+      readingBook: null,
+      season: null,
+      moment: null,
+      lastShown: new Map(),
+    };
+    expect(topVerses([], ctx)).toEqual([]);
+    expect(topVerses(verses(3), ctx, 0)).toEqual([]);
   });
 });

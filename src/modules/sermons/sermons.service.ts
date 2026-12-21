@@ -26,6 +26,20 @@ const NEWEST_FIRST: Prisma.SermonOrderByWithRelationInput[] = [
   { id: 'asc' },
 ];
 
+// public list kept in memory this long per process (no database read per call)
+export const SERMON_LIST_CACHE_MS = 60_000;
+
+interface ListCache {
+  value: Promise<{ etag: string; list: SermonList }>;
+  expiresAt: number;
+}
+let listCache: ListCache | undefined;
+
+// forget the cached list (sermon sync, staff edits); other processes catch up within a minute
+export function invalidateSermonListCache(): void {
+  listCache = undefined;
+}
+
 @Injectable()
 export class SermonsService {
   private readonly logger = new Logger(SermonsService.name);
@@ -34,6 +48,25 @@ export class SermonsService {
 
   get playlistId(): string {
     return env.YOUTUBE_PLAYLIST_ID ?? '';
+  }
+
+  // list and its ETag, from the per-process cache
+  async cachedList(): Promise<{ etag: string; list: SermonList }> {
+    const now = Date.now();
+    if (listCache && listCache.expiresAt > now) return listCache.value;
+    const value = Promise.all([this.etag(), this.list()]).then(
+      ([etag, list]) => ({ etag, list }),
+    );
+    const entry: ListCache = {
+      value,
+      expiresAt: now + SERMON_LIST_CACHE_MS,
+    };
+    listCache = entry;
+    // a failed load is never kept
+    value.catch(() => {
+      if (listCache === entry) listCache = undefined;
+    });
+    return value;
   }
 
   async list(): Promise<SermonList> {

@@ -20,6 +20,17 @@ export const IDEMPOTENT_REPLAYED_HEADER = 'Idempotent-Replayed';
 export const IDEMPOTENCY_TTL_SEC = 24 * 60 * 60;
 // claim lifetime, so a dead server frees the key
 export const IDEMPOTENCY_LOCK_SEC = 60;
+// bodies up to this many bytes (JSON) are kept for replay; bigger ones only status + hash
+export const IDEMPOTENCY_MAX_BODY_BYTES = 8 * 1024;
+// live records per user in the 24 h window; over it the request is 429 (Redis stays small)
+export const IDEMPOTENCY_USER_MAX_RECORDS = 500;
+// set on a replay whose body was too big to keep: the action is done, refetch it
+export const IDEMPOTENT_BODY_HEADER = 'Idempotent-Body';
+export const IDEMPOTENT_BODY_OMITTED = 'omitted';
+
+// redis key counting a user's records in the current 24 h window
+export const idempotencyCountKey = (userId: string): string =>
+  `idempotency-count:${userId}`;
 
 // 8–128 of `A–Z a–z 0–9 _ -`: a UUID (with or without dashes) fits.
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
@@ -111,6 +122,14 @@ export type IdempotencyRecord =
       status: number;
       // The response body as JSON, encrypted with the caller's key (base64).
       sealed: string;
+    }
+  | {
+      state: 'done';
+      fingerprint: string;
+      status: number;
+      // body over IDEMPOTENCY_MAX_BODY_BYTES: not kept, only its hash
+      omitted: true;
+      bodyHash: string;
     };
 
 export function parseRecord(raw: string): IdempotencyRecord | null {
@@ -118,7 +137,10 @@ export function parseRecord(raw: string): IdempotencyRecord | null {
     const record = JSON.parse(raw) as IdempotencyRecord;
     return record &&
       (record.state === 'pending' ||
-        (record.state === 'done' && typeof record.sealed === 'string')) &&
+        (record.state === 'done' &&
+          ('sealed' in record
+            ? typeof record.sealed === 'string'
+            : record.omitted === true))) &&
       typeof record.fingerprint === 'string'
       ? record
       : null;

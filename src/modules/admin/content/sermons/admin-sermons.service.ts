@@ -1,4 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
+import { invalidateSermonListCache } from '../../../sermons/sermons.service';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { ERROR } from '../../../../common/constants/messages.config';
@@ -127,6 +128,7 @@ export class AdminSermonsService {
     if (patch.hidden !== undefined) data.hidden = patch.hidden;
 
     const row = await this.prisma.sermon.update({ where: { id }, data });
+    invalidateSermonListCache();
     this.audit.summarize(req, {
       changed: Object.keys(data).sort(),
       ...(patch.hidden !== undefined &&

@@ -8,7 +8,10 @@ import { configureApp } from '../src/app.setup';
 import { env } from '../src/config/env.validation';
 import { SermonSyncModule } from '../src/modules/sermons/sermon-sync.module';
 import { SermonSyncService } from '../src/modules/sermons/sermon-sync.service';
-import { TODAY_SERMON_SETTING } from '../src/modules/sermons/sermons.service';
+import {
+  invalidateSermonListCache,
+  TODAY_SERMON_SETTING,
+} from '../src/modules/sermons/sermons.service';
 import {
   type PlaylistItem,
   YoutubeApiError,
@@ -82,6 +85,9 @@ describe('Sermons (e2e)', () => {
     });
     await redis.client.del('sermon-sync:lock');
   };
+
+  // tests write sermons straight to the database, so start each with no cached list
+  beforeEach(() => invalidateSermonListCache());
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -265,12 +271,16 @@ describe('Sermons (e2e)', () => {
       expect(res.headers.etag).toBe(etag);
     });
 
-    it('a sermon hidden outside the sync leaves the list and changes the ETag at once', async () => {
+    it('a sermon hidden outside the app stays listed until the cache ends, then leaves and changes the ETag', async () => {
+      await http().get('/v1/sermons').set('If-None-Match', etag).expect(304);
       await prisma.sermon.update({
         where: { id: 'second' },
         data: { hidden: true },
       });
       try {
+        // the per-process list cache still answers for up to a minute
+        await http().get('/v1/sermons').set('If-None-Match', etag).expect(304);
+        invalidateSermonListCache();
         const res = await http()
           .get('/v1/sermons')
           .set('If-None-Match', etag)
@@ -285,6 +295,7 @@ describe('Sermons (e2e)', () => {
           where: { id: 'second' },
           data: { hidden: false },
         });
+        invalidateSermonListCache();
       }
       // Unhiding bumps updatedAt, so the tag is new again rather than the old one.
       const res = await http()

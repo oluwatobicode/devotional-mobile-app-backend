@@ -69,6 +69,9 @@ export const prayerSessionApplier: SyncApplier<PrayerSessionChange> = {
     if (!existing) {
       const date = checkImportedLocalDate(data.date, today);
       if (!date.ok) return reject(date.reason);
+      if (ctx.reserveRow && !(await ctx.reserveRow('prayerSession'))) {
+        return reject('SYNC_LIMIT_REACHED');
+      }
       const key = await userKey();
       await tx.prayerSession.create({
         data: {

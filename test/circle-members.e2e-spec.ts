@@ -44,7 +44,7 @@ const PASSWORD = 'quiet morning bread 7';
 const CHALLENGES_FILE = JSON.parse(
   readFileSync(join(__dirname, '../prisma/data/challenges.json'), 'utf8'),
 ) as unknown;
-const CODE_PATTERN = /^LAMBA-[A-HJKMNP-Z2-9]{4}$/;
+const CODE_PATTERN = /^LAMBA-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/;
 
 type ErrorBody = { error: { code: string; message: string } };
 const dataOf = <T>(res: request.Response) => (res.body as { data: T }).data;

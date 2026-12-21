@@ -10,6 +10,9 @@ import {
   canonicalRoutePath,
   idempotencyRedisKey,
   IDEMPOTENT_KEY,
+  IDEMPOTENCY_MAX_BODY_BYTES,
+  IDEMPOTENCY_USER_MAX_RECORDS,
+  IDEMPOTENT_BODY_HEADER,
   parseRecord,
   readIdempotencyKey,
   requestFingerprint,
@@ -226,7 +229,7 @@ describe('IdempotencyInterceptor', () => {
     });
     await expect(lastValueFrom(out)).rejects.toBe(boom);
     expect(evalFn).toHaveBeenCalledTimes(2);
-    expect(evalFn.mock.calls[1][4]).toBe('');
+    expect(evalFn.mock.calls[1][5]).toBe('');
   });
 
   it('keeps the body sealed with the caller’s key, never as plain JSON', async () => {
@@ -237,7 +240,7 @@ describe('IdempotencyInterceptor', () => {
     await expect(lastValueFrom(out)).resolves.toEqual({
       text: 'my private prayer',
     });
-    const stored = evalFn.mock.calls[1][4] as string;
+    const stored = evalFn.mock.calls[1][5] as string;
     expect(stored).not.toContain('my private prayer');
     const record = parseRecord(stored);
     expect(record).toMatchObject({ state: 'done', status: 201 });
@@ -255,7 +258,82 @@ describe('IdempotencyInterceptor', () => {
       handle: () => of({ id: 1 }),
     });
     await expect(lastValueFrom(out)).resolves.toEqual({ id: 1 });
-    expect(evalFn.mock.calls[1][4]).toBe('');
+    expect(evalFn.mock.calls[1][5]).toBe('');
+  });
+
+  // block 6.4 (H3): small records only, and a cap per user
+  it('a body over 8 KB keeps only status and hash; a replay answers the status and no body', async () => {
+    const { interceptor, context, evalFn } = setup(() => Promise.resolve(null));
+    const big = { text: 'x'.repeat(IDEMPOTENCY_MAX_BODY_BYTES) };
+    const out = await interceptor.intercept(context, { handle: () => of(big) });
+    await expect(lastValueFrom(out)).resolves.toEqual(big);
+    const stored = evalFn.mock.calls[1][5] as string;
+    expect(stored.length).toBeLessThan(400);
+    expect(stored).not.toContain('xxxx');
+    const record = parseRecord(stored);
+    expect(record).toMatchObject({ state: 'done', status: 201, omitted: true });
+
+    const replay = setup(() => Promise.resolve(stored));
+    const res = (
+      replay.context.switchToHttp() as unknown as {
+        getResponse: () => { status: jest.Mock; setHeader: jest.Mock };
+      }
+    ).getResponse();
+    const handle = jest.fn(() => of(big));
+    const again = await replay.interceptor.intercept(replay.context, {
+      handle,
+    });
+    await expect(lastValueFrom(again)).resolves.toBeNull();
+    expect(handle).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.setHeader).toHaveBeenCalledWith(
+      IDEMPOTENT_BODY_HEADER,
+      'omitted',
+    );
+    expect(res.setHeader).toHaveBeenCalledWith('Idempotent-Replayed', 'true');
+  });
+
+  it('a body at the limit is still kept sealed', async () => {
+    const { interceptor, context, evalFn } = setup(() => Promise.resolve(null));
+    const body = 'y'.repeat(IDEMPOTENCY_MAX_BODY_BYTES - 2);
+    expect(Buffer.byteLength(JSON.stringify(body))).toBe(
+      IDEMPOTENCY_MAX_BODY_BYTES,
+    );
+    const out = await interceptor.intercept(context, {
+      handle: () => of(body),
+    });
+    await lastValueFrom(out);
+    expect(parseRecord(evalFn.mock.calls[1][5] as string)).toHaveProperty(
+      'sealed',
+    );
+  });
+
+  it('over the per-user record cap: 429 with Retry-After, and the handler never runs', async () => {
+    const { interceptor, context } = setup(() => Promise.resolve(3600));
+    const res = (
+      context.switchToHttp() as unknown as {
+        getResponse: () => { setHeader: jest.Mock };
+      }
+    ).getResponse();
+    const handle = jest.fn(() => of({ id: 1 }));
+    await expect(
+      interceptor
+        .intercept(context, { handle })
+        .catch((e: AppException) => [e.getStatus(), e.error.code]),
+    ).resolves.toEqual([429, 'RATE_LIMITED']);
+    expect(handle).not.toHaveBeenCalled();
+    expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '3600');
+  });
+
+  it('passes the user’s count key and the cap to the claim', async () => {
+    const { interceptor, context, evalFn } = setup(() => Promise.resolve(null));
+    await lastValueFrom(
+      await interceptor.intercept(context, { handle: () => of(1) }),
+    );
+    const claim = evalFn.mock.calls[0];
+    expect(claim[1]).toBe(2);
+    expect(claim[3]).toBe('idempotency-count:u1');
+    expect(claim[6]).toBe(IDEMPOTENCY_USER_MAX_RECORDS);
   });
 
   it('refuses a route without a signed-in user', async () => {

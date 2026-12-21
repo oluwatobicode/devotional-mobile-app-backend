@@ -8,6 +8,7 @@ import {
   type SermonRow,
   type SkipReason,
 } from './sermon-sync.rules';
+import { invalidateSermonListCache } from './sermons.service';
 import { YoutubeProvider } from './youtube.provider';
 
 export type SyncResult =
@@ -183,6 +184,8 @@ export class SermonSyncService {
     );
 
     await this.prisma.$transaction(writes);
+    // only clears this process's copy (the API's catches up within a minute)
+    invalidateSermonListCache();
 
     return {
       status: 'ok',

@@ -22,5 +22,13 @@ describe('UserThrottlerGuard tracker', () => {
 
   it('counts other requests per IP', async () => {
     await expect(track({ ip: '1.1.1.1' })).resolves.toBe('ip:1.1.1.1');
+    await expect(track({ ip: '::ffff:1.1.1.1' })).resolves.toBe('ip:1.1.1.1');
+  });
+
+  it('counts an IPv6 /64 as one address', async () => {
+    const a = await track({ ip: '2001:db8:85a3:1::1' });
+    expect(a).toBe('ip:2001:db8:85a3:1::/64');
+    await expect(track({ ip: '2001:db8:85a3:1:ffff::9' })).resolves.toBe(a);
+    await expect(track({ ip: '2001:db8:85a3:2::1' })).resolves.not.toBe(a);
   });
 });

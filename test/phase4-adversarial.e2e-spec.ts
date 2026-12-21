@@ -505,7 +505,7 @@ describe('Phase 4 adversarial (e2e)', () => {
         minutes: 20,
         startedOn: today,
       });
-      expect(circle.inviteCode).toMatch(/^LAMBA-[A-Z2-9]{4}$/);
+      expect(circle.inviteCode).toMatch(/^LAMBA-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
       const code = circle.inviteCode!;
 
       // Look-up in the app's loose spelling, then accept (idempotent).

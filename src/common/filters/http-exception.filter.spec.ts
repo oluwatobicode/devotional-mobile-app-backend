@@ -2,9 +2,11 @@ import { HttpStatus, Logger, type ArgumentsHost } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { ERROR } from '../constants/messages.config';
 import { AppException } from '../errors/app.exception';
+import { Prisma } from '../../generated/prisma/client';
 import {
   HttpExceptionFilter,
   resetUnreportedWarnings,
+  SERVER_BUSY_RETRY_AFTER_SEC,
   UNREPORTED_CODES,
   UNREPORTED_WARN_INTERVAL_MS,
 } from './http-exception.filter';
@@ -161,5 +163,107 @@ describe('HttpExceptionFilter: unreported codes', () => {
     expect(Sentry.captureException).toHaveBeenCalledTimes(3);
     expect(error).toHaveBeenCalledTimes(3);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('HttpExceptionFilter: database pressure and Prisma redaction (block 6.4)', () => {
+  let error: jest.SpyInstance;
+  let warn: jest.SpyInstance;
+
+  function respondWithHeaders(exception: unknown) {
+    const json = jest.fn();
+    const headers: Record<string, string> = {};
+    const res = {
+      status: jest.fn(() => ({ json })),
+      setHeader: jest.fn((k: string, v: string) => (headers[k] = v)),
+    };
+    const host = {
+      switchToHttp: () => ({ getResponse: () => res }),
+    } as unknown as ArgumentsHost;
+    new HttpExceptionFilter().catch(exception, host);
+    const [[status]] = res.status.mock.calls as unknown as [[number]];
+    const [[body]] = json.mock.calls as unknown as [[{ error: unknown }]];
+    return { status, body, headers };
+  }
+
+  const known = (message: string, code: string) =>
+    new Prisma.PrismaClientKnownRequestError(message, {
+      code,
+      clientVersion: 'test',
+    });
+
+  beforeEach(() => {
+    resetUnreportedWarnings();
+    (Sentry.captureException as jest.Mock).mockClear();
+    error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    [
+      'transaction start timeout (P2028)',
+      known(
+        'Transaction API error: Unable to start a transaction in the given time.',
+        'P2028',
+      ),
+    ],
+    [
+      'pool connect timeout (pg)',
+      new Error('timeout exceeded when trying to connect'),
+    ],
+    ['pool timeout (P2024)', known('Timed out fetching a connection', 'P2024')],
+    ['too many connections', new Error('sorry, too many clients already')],
+  ])('%s → 503 SERVER_BUSY with Retry-After, no Sentry', (_, exception) => {
+    const { status, body, headers } = respondWithHeaders(exception);
+    expect(status).toBe(503);
+    expect(body).toEqual({ error: ERROR.SERVER_BUSY });
+    expect(headers['Retry-After']).toBe(String(SERVER_BUSY_RETRY_AFTER_SEC));
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('SERVER_BUSY warnings are throttled like other unreported codes', () => {
+    for (let i = 0; i < 20; i++) {
+      respondWithHeaders(new Error('timeout exceeded when trying to connect'));
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(UNREPORTED_CODES.has('SERVER_BUSY')).toBe(true);
+  });
+
+  it('a P2028 that is not about load stays a reported 500', () => {
+    const { status, headers } = respondWithHeaders(
+      known('Transaction API error: Transaction not found.', 'P2028'),
+    );
+    expect(status).toBe(500);
+    expect(headers['Retry-After']).toBeUndefined();
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('Prisma errors reach logs and Sentry without their message (arguments, emails)', () => {
+    const leak = new Prisma.PrismaClientValidationError(
+      'Invalid `prisma.user.create()` invocation: { email: "ada@example.com" }',
+      { clientVersion: 'test' },
+    );
+    const { status } = respondWithHeaders(leak);
+    expect(status).toBe(500);
+    const sent = (Sentry.captureException as jest.Mock).mock.calls as [[Error]];
+    const logged = error.mock.calls as [[Error]];
+    for (const e of [sent[0][0], logged[0][0]]) {
+      expect(e.message).not.toContain('ada@example.com');
+      expect(e.stack).not.toContain('ada@example.com');
+      expect(e.name).toBe('PrismaClientValidationError');
+    }
+  });
+
+  it('other errors are reported unchanged', () => {
+    const boom = new Error('boom');
+    respondWithHeaders(boom);
+    expect(Sentry.captureException).toHaveBeenCalledWith(boom);
   });
 });

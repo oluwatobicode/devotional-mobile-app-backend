@@ -8,7 +8,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { SkipThrottle } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { etagMatches } from '../../common/utils/etag';
@@ -23,7 +23,12 @@ import { SermonsService } from './sermons.service';
 
 const CACHE_CONTROL = 'public, max-age=300';
 
-// public reads not rate limited; errors never cached
+// per ip (an ipv6 /64 counts once): generous, church wi-fi shares one address
+export const SERMON_RATE_LIMIT = {
+  default: { limit: 600, ttl: 60_000 },
+} as const;
+
+// public reads, limited per ip; the list comes from a 60 s in-process cache; errors never cached
 @ApiTags('sermons')
 @Controller('sermons')
 export class SermonsController {
@@ -31,7 +36,7 @@ export class SermonsController {
 
   @Get()
   @Public()
-  @SkipThrottle()
+  @Throttle(SERMON_RATE_LIMIT)
   @ApiOperation({
     summary:
       'The sermon list, newest first (same shape as the app’s sermons.json). ' +
@@ -44,14 +49,13 @@ export class SermonsController {
     @Headers('if-none-match') ifNoneMatch: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SermonList | undefined> {
-    const etag = await this.sermons.etag();
+    const { etag, list } = await this.sermons.cachedList();
     if (etagMatches(ifNoneMatch, etag)) {
       res.setHeader('ETag', etag);
       res.setHeader('Cache-Control', CACHE_CONTROL);
       res.status(304);
       return undefined;
     }
-    const list = await this.sermons.list();
     res.setHeader('ETag', etag);
     res.setHeader('Cache-Control', CACHE_CONTROL);
     return list;
@@ -59,7 +63,7 @@ export class SermonsController {
 
   @Get('today')
   @Public()
-  @SkipThrottle()
+  @Throttle(SERMON_RATE_LIMIT)
   @ApiOperation({
     summary:
       'Today’s sermon: the one staff picked (AppSetting today_sermon), else one a day cycling through the list (same rule as the app).',
